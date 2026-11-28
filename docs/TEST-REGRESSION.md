@@ -20,7 +20,7 @@ node tools/test-full.mjs
 
 | 组 | 条数 | 覆盖 | 来源 |
 |---|---|---|---|
-| `site_core.py selftest` | 48 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 | 06 台账 |
+| `site_core.py selftest` | 53 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 | 06 台账 |
 | `grid-scan.py --self-test` | 17 | 网格评分纯函数 | 06 台账 |
 | `test-grid.mjs` | 30 | 网格编号公式 + 候选评分双口径 + sidecar 可复算 | 06 台账 |
 | `grid-registry.py --self-test` | 12 | 注册表状态机 / 编号唯一性 / 枚举完整性 | 06 台账 |

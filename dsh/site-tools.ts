@@ -15,6 +15,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
+import { SPACE_PRESETS } from './space-presets.ts'
 
 export const name = 'site-tools'
 
@@ -1448,37 +1449,16 @@ function gradeTurnoverRisk(
   }
 }
 
-const SPACE_DEFAULTS_BY_FORMAT: ReadonlyArray<{
-  match: RegExp
-  kitchenRatio: number
-  seatAreaSqm: number
-  /** 业态常规翻台（次/日，按座位计）——用于判断输入营收是否与面积自洽 */
-  normalTurnover: number
-  /** 产能上限（次/日）——超过即物理不可能 */
-  turnoverCap: number
-  revenuePerSqmBenchmark: number
-  /** 典型客单价区间（元/人），用于校验业态标签是否被贴错 */
-  ticketMin: number
-  ticketMax: number
-}> = [
-  { match: /tea_drink|milk_tea|奶茶|茶饮|咖啡/, kitchenRatio: 0.18, seatAreaSqm: 1.2, normalTurnover: 6, turnoverCap: 10, revenuePerSqmBenchmark: 2500, ticketMin: 10, ticketMax: 35 },
-  { match: /convenience|便利店/, kitchenRatio: 0.1, seatAreaSqm: 0, normalTurnover: 0, turnoverCap: 0, revenuePerSqmBenchmark: 3000, ticketMin: 5, ticketMax: 25 },
-  { match: /fast_food|fastfood|快餐|粉面|小吃/, kitchenRatio: 0.25, seatAreaSqm: 1.5, normalTurnover: 4, turnoverCap: 6, revenuePerSqmBenchmark: 1500, ticketMin: 15, ticketMax: 45 },
-  // 全天茶楼：只喝茶吃点心，没有正餐 → 客单低、翻台高、占座时间长
-  { match: /tea_house|yumcha|早茶|茶楼|茶居|点心/, kitchenRatio: 0.32, seatAreaSqm: 3.2, normalTurnover: 2.5, turnoverCap: 3.5, revenuePerSqmBenchmark: 800, ticketMin: 60, ticketMax: 130 },
-  // 大型正餐/粤菜酒楼：有正餐，客单高、翻台低
-  { match: /large_dining|large_yuecai|large_|酒楼|正餐大店|宴会/, kitchenRatio: 0.35, seatAreaSqm: 2.8, normalTurnover: 2, turnoverCap: 3, revenuePerSqmBenchmark: 700, ticketMin: 150, ticketMax: 400 },
-  { match: /mid_dining|dinner|正餐|餐厅/, kitchenRatio: 0.3, seatAreaSqm: 2.2, normalTurnover: 2.5, turnoverCap: 3.5, revenuePerSqmBenchmark: 900, ticketMin: 60, ticketMax: 150 },
-]
-
+// 业态空间参数唯一真相源：space-presets.ts（由 data/space-presets.json 自动生成）。
+// 代码内不再保留第二套硬编码表，避免「参数源丢失就静默回退旧值」。
 const SPACE_DEFAULTS_FALLBACK = {
-  kitchenRatio: 0.3,
-  seatAreaSqm: 2.4,
-  normalTurnover: 2.5,
-  turnoverCap: 3.5,
-  revenuePerSqmBenchmark: 900,
-  ticketMin: 40,
-  ticketMax: 200,
+  kitchenRatio: SPACE_PRESETS.fallback.kitchen,
+  seatAreaSqm: SPACE_PRESETS.fallback.seat,
+  normalTurnover: SPACE_PRESETS.fallback.turn,
+  turnoverCap: SPACE_PRESETS.fallback.cap,
+  revenuePerSqmBenchmark: SPACE_PRESETS.fallback.rps,
+  ticketMin: SPACE_PRESETS.fallback.tmin,
+  ticketMax: SPACE_PRESETS.fallback.tmax,
 } as const
 
 /** 桌均人数缺省值：只用于把「座翻台」换算成行业口语的「桌翻台」。 */
@@ -1649,14 +1629,23 @@ function buildSpaceModel(
     return { ...empty, note: '未提供建筑面积，无法计算厨房/营业面积、座位数、翻台率与坪效' }
   }
 
-  const presetBase = SPACE_DEFAULTS_BY_FORMAT.find((item) => item.match.test(formatCode)) ?? SPACE_DEFAULTS_FALLBACK
+  // 单一参数源：外部 formats.json（经 overrides）> space-presets > 内置硬编码兜底
+  const sharedRule = (SPACE_PRESETS.rules as ReadonlyArray<{ pattern: string; kitchen: number; seat: number; turn: number; cap: number; rps: number; tmin: number; tmax: number }>)
+    .find((r) => new RegExp(r.pattern).test(formatCode))
+  const presetBase = sharedRule
+    ? { kitchenRatio: sharedRule.kitchen, seatAreaSqm: sharedRule.seat,
+        normalTurnover: sharedRule.turn, turnoverCap: sharedRule.cap,
+        revenuePerSqmBenchmark: sharedRule.rps, ticketMin: sharedRule.tmin, ticketMax: sharedRule.tmax }
+    : SPACE_DEFAULTS_FALLBACK
+  // 坪效精确匹配优先级高于 pattern 规则（与 Python 引擎一致）
+  const rpsExact = (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
   const preset = {
     kitchenRatio: overrideNumber(overridesRaw, 'kitchen_ratio') ?? presetBase.kitchenRatio,
     seatAreaSqm: overrideNumber(overridesRaw, 'seat_area_sqm') ?? presetBase.seatAreaSqm,
     normalTurnover: overrideNumber(overridesRaw, 'normal_turnover') ?? presetBase.normalTurnover,
     turnoverCap: overrideNumber(overridesRaw, 'turnover_cap') ?? presetBase.turnoverCap,
     revenuePerSqmBenchmark:
-      overrideNumber(overridesRaw, 'revenue_per_sqm_benchmark') ?? presetBase.revenuePerSqmBenchmark,
+      overrideNumber(overridesRaw, 'revenue_per_sqm_benchmark') ?? rpsExact ?? presetBase.revenuePerSqmBenchmark,
     ticketMin: overrideNumber(overridesRaw, 'typical_ticket_min') ?? presetBase.ticketMin,
     ticketMax: overrideNumber(overridesRaw, 'typical_ticket_max') ?? presetBase.ticketMax,
   }

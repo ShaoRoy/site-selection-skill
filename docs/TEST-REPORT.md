@@ -37,7 +37,7 @@
 | 1 | `check-text.mjs` | **控制字符 0 / 徽章 12 / TAB 0 / docs 白名单 6/6** | 0 |
 | 2 | `grid-scan.py --self-test` | **17/17 通过**（FORMULA_VERSION=grid-v1） | 0 |
 | 3 | `py_compile`（9 个脚本） | **0 错误** | 0 |
-| 4 | `site_core.py selftest` | **48/48 通过** | 0 |
+| 4 | `site_core.py selftest` | **53/53 通过** | 0 |
 | 5 | 网格夹具 + `grid-scan --rescore` | **正常**，0 次接口调用，参数来源逐项打印 | 0 |
 | 6 | `test-grid.mjs` | **30/30 通过** | 0 |
 | 7 | `test-tools-smoke.mjs` | **14/14 通过** | 0 |

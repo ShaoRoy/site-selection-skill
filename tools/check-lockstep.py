@@ -4,11 +4,17 @@
 
 > 本项目只有 01 技能包与 03 源码包，两包共享同一套引擎与文档。
 
-现行检查三项：
+现行检查四项：
   1. 01 ↔ 03 同源文件（README 除外）CRLF→LF 归一后逐字节相同 ← 强制
   1b. 01 ↔ 03 的 README.md 全文逐字节相同 ← 强制
   2. release/ 两副本与根包同哈希 ← 强制
   3. 工作副本 ↔ 03 源码树同名文件逐字节相同 ← 强制（防「改工作副本再打包 = 静默回退」）
+  4. .dsh 已安装技能副本 ↔ 01 打包源逐字节相同 ← 强制
+     （2026-11-28 补：前三项全绿但 .dsh 落后 15 文件、缺 space-presets.json，
+      导致「发包了本地却还在跑旧引擎」。此前的门禁从不覆盖安装位。）
+  5. scratch 开发工作区 ↔ 工作副本的同源引擎逐字节相同 ← 强制
+     （2026-11-28 补：run-site.mjs 优先加载 scratch/src/site-tools.ts，
+      但它长期不在门禁内，曾落后到 19 城旧基准 + 缺 label 的旧引擎。）
 
 用法：
   python tools/check-lockstep.py
@@ -27,8 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_UPLOAD = os.path.abspath(os.path.join(HERE, '..', '..', 'upload'))
 
 PACKS = [
-    ('01', '01-skill-导入技能.zip', 'site-report', 'site-selection-workbuddy-v2.10.55.zip'),
-    ('03', '03-github-仓库源码.zip', '', 'site-selection-dsh-v2.10.55.zip'),
+    ('01', '01-skill-导入技能.zip', 'site-report', 'site-selection-workbuddy-v2.10.56.zip'),
+    ('03', '03-github-仓库源码.zip', '', 'site-selection-dsh-v2.10.56.zip'),
 ]
 
 
@@ -170,6 +176,59 @@ def main():
             fails += 1
         else:
             print(f'  ✅ 全部一致（{len(common_w)} 个）')
+
+    print('\n=== 4. .dsh 已安装技能副本 ↔ 01 打包源 ← 强制')
+    # 安装副本不参与打包，但用户实际跑的就是它。此前从未纳入门禁，
+    # 出现「01/03/工作副本三处全绿、.dsh 却停在旧引擎」而无人发现。
+    ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+    DSL = os.path.join(ROOT, '.dsh', 'skills', 'site-report')
+    ONE_SRC = os.path.join(ROOT, 'dist', 'upload', '_src', '01-skill', 'site-report')
+    if not os.path.isdir(DSL):
+        print('  ⚠️ 未找到 .dsh 安装副本，跳过（该环境可能未安装技能）')
+    elif not os.path.isdir(ONE_SRC):
+        print('  ❌ 缺 01 打包源，无法校验安装副本')
+        fails += 1
+    else:
+        m_dsl, m_one = _walk(DSL), _walk(ONE_SRC)
+        d_diff = [r for r in sorted(m_dsl & m_one)
+                  if open(os.path.join(DSL, r), 'rb').read().replace(b'\r\n', b'\n')
+                  != open(os.path.join(ONE_SRC, r), 'rb').read().replace(b'\r\n', b'\n')]
+        d_missing = sorted(m_one - m_dsl)
+        d_extra = sorted(m_dsl - m_one)
+        print(f'  同名 {len(m_dsl & m_one)}；不一致 {len(d_diff)}；'
+              f'.dsh 缺 {len(d_missing)}；.dsh 独有 {len(d_extra)}')
+        if d_diff or d_missing or d_extra:
+            print('  ❌ 安装副本与 01 打包源不同步（本地跑的将不是待发布版本）:')
+            for r in (d_diff[:6] + ['(缺)' + x for x in d_missing[:6]] + ['(独有)' + x for x in d_extra[:6]]):
+                print(f'       {r}')
+            print('     修复：python _patches/sync-dsh-from-01pkg.py')
+            fails += 1
+        else:
+            print(f'  ✅ 全部一致（{len(m_dsl & m_one)} 个）')
+
+    print('\n=== 5. scratch 开发工作区 ↔ 工作副本同源引擎 ← 强制')
+    # 主链 run-site.mjs 优先加载 ../src/site-tools.ts（即 scratch-plugin/src），
+    # 但前四项都不覆盖它。曾落后到 19 城旧基准、缺 label 字段的旧引擎而无人发现。
+    SCRATCH = os.path.join(ROOT, 'scratch-plugin', 'src')
+    WSH_DSH = os.path.join(ROOT, 'dist', 'site-selection', 'dsh')
+    ENGINE_FILES = ['site-tools.ts', 'space-presets.ts', 'benchmark-data.ts']
+    if not os.path.isdir(SCRATCH):
+        print('  ⚠️ 未找到 scratch 开发工作区，跳过（纯发布环境可能没有）')
+    else:
+        s_diff = []
+        for f in ENGINE_FILES:
+            pa, pb = os.path.join(SCRATCH, f), os.path.join(WSH_DSH, f)
+            if not os.path.exists(pa) or not os.path.exists(pb):
+                s_diff.append('%s（缺文件）' % f)
+                continue
+            if open(pa, 'rb').read().replace(b'\r\n', b'\n') != open(pb, 'rb').read().replace(b'\r\n', b'\n'):
+                s_diff.append(f)
+        if s_diff:
+            print('  ❌ 开发工作区引擎与工作副本不同步（本地主链跑的将不是发布版本）: %s' % s_diff)
+            print('     修复：python _patches/sync-scratch-from-work.py --force')
+            fails += 1
+        else:
+            print(f'  ✅ {len(ENGINE_FILES)} 个同源引擎全部一致')
 
     print(f'\n=== 结果：{"全部通过" if fails == 0 else f"{fails} 项失败"}')
     return 0 if fails == 0 else 1

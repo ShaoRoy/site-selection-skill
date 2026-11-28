@@ -7,7 +7,7 @@
 
 ```bash
 # 技能包内可直接跑（零依赖、离线）
-python scripts/site_core.py selftest         # 48/48
+python scripts/site_core.py selftest         # 53/53
 python scripts/grid-scan.py --self-test      # 17/17（评分纯函数，不联网、不需要 Key）
 python scripts/grid-registry.py --self-test  # 12/12（注册表，不联网）
 
@@ -23,7 +23,7 @@ node tools/check-text.mjs                                                 # 发�
 
 | 组 | 条数 | 覆盖 |
 |---|---|---|
-| `site_core.py selftest` | 48 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 |
+| `site_core.py selftest` | 53 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 |
 | `grid-scan.py --self-test` | 17 | 网格评分纯函数（权重、归一、缺字段、公式版本） |
 | `test-grid.mjs` | 30 | 网格编号公式 + 候选评分双口径 + sidecar 可复算 |
 | `grid-registry.py --self-test` | 12 | 注册表状态机、编号唯一性、枚举完整性 |
@@ -34,7 +34,7 @@ node tools/check-text.mjs                                                 # 发�
 | `test-parity.mjs` | 136 | TS ↔ Python 逐字段比对，口径不许分叉 |
 | **合计** | **303** | 2 条因缺 GDAL 跳过，不算通过 |
 
-**基线：303/303 通过 + typecheck 0 error + Python selftest 48/48 + grid-scan self-test 17/17。**
+**基线：303/303 通过 + typecheck 0 error + Python selftest 53/53 + grid-scan self-test 17/17。**
 
 ## 二、失败模式台账（踩过的坑，按症状索引）
 

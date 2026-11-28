@@ -1,3 +1,23 @@
+## 2.10.56
+
+### 修正
+
+- **业态空间参数硬编码彻底移除**：`SPACE_BY_FORMAT` / `SPACE_DEFAULTS_BY_FORMAT` 第二套硬编码表从 Python 与 TS 引擎中删除，`data/space-presets.json` 成为唯一真相源；参数源缺失时明确报错，不再静默回退到旧值。
+- **缺营业额路径修复**：`estimate_daily_revenue` 的 `fmt` 变量未定义导致 `NameError`，改为按业态坪效基准估算并在台账标注「估算」；补 selftest 断言覆盖该路径。
+- **`.dsh` 安装副本失同步**：`check-lockstep` 新增第 4 项强制检查安装副本 ↔ 01 打包源；此前发包后本地仍跑旧引擎（落后 15 文件、缺 space-presets.json），现已整棵对齐。
+- **`scratch-plugin/src` 门禁盲区**：主链 `run-site.mjs` 优先加载的开发工作区引擎长期不在门禁内，曾落后到 19 城旧基准；新增第 5 项检查并同步三引擎文件。
+- **`simulate_lease` 测试盲区**：租期现金流 50+ 行分支从不被 selftest/CI 覆盖（fixture 全传显式参数）；补 4 条断言，selftest 48 → 53。
+- **文档口径同步**：`selftest` 条数从 48 更新的 53 在 README / SKILL / CONTRIBUTING / INSTALL-CLAUDE / references / docs / issue 模板等 21 个文件同步；README「业态基准值」改为单一真相源表述。
+
+### 门禁
+
+- selftest 53/53（新增 5 条：1 缺营业额 + 4 租期现金流）；TS ↔ Python 契约 136/136；`check:release` 全绿；`preflight` 5/5。
+- 跨包锁步新增两项（`.dsh` ↔ 01、scratch/src ↔ 工作副本），反向测试确认篡改即报红。
+
+### 说明
+
+- 计算内核口径（财务公式、报告结构、基准数据）不变；本版修复工程一致性与测试盲区。
+
 ## 2.10.55
 
 ### 新增

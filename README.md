@@ -4,7 +4,7 @@
 
 <p align="center"><a href="#安装">安装</a> · <a href="#凭证配置高德--腾讯各一把-key">凭证配置</a> · <a href="#跑通第一条任务从请求到报告">跑通第一条</a> · <a href="#核心能力总览商圈网格扫描--竞品格局分析--财务双口径测算">核心能力</a> · <a href="#双源数据源技术架构高德--腾讯">数据源</a> · <a href="#命令行参考脚本与参数">命令行参考</a> · <a href="#常见问题">常见问题</a> · <a href="https://github.com/ShaoRoy/site-selection-skill/discussions">讨论区</a> · <a href="https://github.com/ShaoRoy/site-selection-skill/issues/new/choose">提交问题</a></p>
 
-> 参数驱动的实体门店选址分析框架 · v2.10.55
+> 参数驱动的实体门店选址分析框架 · v2.10.56
 >
 > 把连锁选址经验拆成可复现的计算模块：输入铺位地址、业态与租金预算，输出带公式、代入值与数据源标注的选址报告。高德 + 腾讯双源 POI 交叉校验，计算内核纯 Python，可作为 Agent 技能或命令行工具独立运行。
 
@@ -27,7 +27,7 @@
 
 ```bash
 cd <仓库或技能目录>
-python scripts/site_core.py selftest      # 48/48，零网络、零 Key
+python scripts/site_core.py selftest      # 53/53，零网络、零 Key
 ```
 
 只做财务测算时不需要任何 Key；采集类脚本才要高德 / 腾讯凭证，见[安装](#安装)与[凭证配置](#凭证配置高德--腾讯各一把-key)。
@@ -95,7 +95,7 @@ python scripts/site_core.py selftest      # 48/48，零网络、零 Key
 | 类别 | 有哪几个 | 改了影响 |
 |---|---|---|
 | **A · 你自己给的数** | 毛利率、月租金、月人力、月其他固定、初始投资、租期、年递增、目标回本周期 | 直接决定回本与极限租金——这 8 项里有 7 项是你能拿单据核实的 |
-| **B · 业态基准值** | 回本 24 个月、租售比 12%/18%、厨房 30%、每座 2.4 ㎡、翻台 2.5/3.5、每㎡营收 900 元等 | **基准取自行业平均数**（`data/benchmarks.json`，行业基数 × 城市系数；内置值只是缺省代入），不是你拍的也不是某家店的最好成绩；不对就换档案或改键，并在 `param_source` 写明依据 |
+| **B · 业态基准值** | 回本 24 个月、租售比 12%/18%、厨房 30%、每座 2.4 ㎡、翻台 2.5/3.5、每㎡营收基准等 | **单一真相源**：空间参数（厨房／座位／翻台／坪效）在 `data/space-presets.json`，回本／租售比在 `formats.json`，行业基数在 `benchmarks.json`；均取自行业平均，缺失会明确报错而非静默用内置值。要改就改参数源或在 `overrides` 里覆盖，并写明依据 |
 | **C · 找点位的旋钮** | 半径 1000 米（大店 1500/小店 800）、候选 30 个、竞争惩罚 0.8/0.4、需求四项权重（和为 1）、竞品关键词 | 只影响筛哪些点，不影响财务结论 |
 
 **规矩**：算出来难看就原样呈现；改过的数必须在报告「待确认假设」里能看到来源。
@@ -268,8 +268,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.55.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，35 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.55.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，98 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.56.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，36 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.56.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，101 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -289,7 +289,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.55.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.56.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -333,7 +333,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.55.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.56.zip，不要自己打包
 ```
 
 
@@ -359,7 +359,7 @@ cd <技能目录>      # DSH: ~/.dsh/skills/restaurant-location-analysis；Claud
 python scripts/site_core.py selftest
 ```
 
-看到 `48/48 通过` / 全绿，说明计算内核 OK。如果报错，先看是不是 Python 版本低于 3.9。
+看到 `53/53 通过` / 全绿，说明计算内核 OK。如果报错，先看是不是 Python 版本低于 3.9。
 
 #### Claude Code 与 claude.ai：三处必须知道的差异
 
@@ -494,7 +494,7 @@ python scripts/site_core.py finance \
 
 ```bash
 # ── 先自检：引擎能不能跑（零网络、零 Key）─────────────────────────
-python scripts/site_core.py selftest          # 48 条断言
+python scripts/site_core.py selftest          # 53 条断言
 
 # ── 判断该进哪一筛：从口语里识别月租金 ────────────────────────────
 python scripts/site_core.py rent --text "租金2万一个月"
@@ -592,7 +592,7 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 
 | 层 | 内容 | 条数 |
 |---|---|---|
-| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 | 48 |
+| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 | 53 |
 | 网格评分 | `grid-scan.py --self-test` 纯函数断言，加「夹具 → 打分 → 链路」端到端（**0 次接口调用**） | 17 + 30 |
 | 网格注册表 | `grid-registry.py --self-test`：状态机、编号唯一性、枚举完整性 | 12 |
 | 调研表解析 | `test-survey-csv.mjs`：千分位、引号、空尾列、年份开头等边界——锁死一次真实的「12750 → NaN → 默认值」误判 | 12 |

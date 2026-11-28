@@ -82,11 +82,10 @@ CATCHMENT = {
     "L3": ("中等截流（B 类·基准）", 1.00, "1.00"), "L4": ("弱截流（C 类点）", 0.65, "0.60~0.70"),
     "L5": ("极低截流（D 类·慎选）", 0.15, "0.10~0.20"),
 }
-SPACE_BY_FORMAT = [(r"large_|大型|酒楼", dict(kitchen=0.35, seat=2.8, turn=2.0, cap=3.0, rps=700, tmin=150, tmax=400)),
-                   (r"tea_house|茶楼", dict(kitchen=0.32, seat=2.6, turn=2.5, cap=3.5, rps=600, tmin=50, tmax=110)),
-                   (r"tea_drink|茶饮|咖啡", dict(kitchen=0.25, seat=1.6, turn=4.0, cap=6.0, rps=2000, tmin=10, tmax=40)),
-                   (r"convenience|便利店", dict(kitchen=0.10, seat=0.0, turn=0, cap=0, rps=1500, tmin=8, tmax=30))]
-SPACE_FALLBACK = dict(kitchen=0.30, seat=2.4, turn=2.5, cap=3.5, rps=900, tmin=40, tmax=200)
+# 业态空间参数唯一真相源：data/space-presets.json（见 load_space_presets）。
+# 代码内不再保留第二套硬编码表；缺参数源时明确报错，避免静默回退到旧值。
+SPACE_BY_FORMAT = []
+SPACE_FALLBACK = None
 LEASE_DEFAULTS = dict(term_years=5, rent_escalation_pct=0.03, renovation_cycle_years=5, renovation_cost_ratio=0.25)
 MIN_TERM_BY_AREA = [(1000, 7), (300, 5), (0, 2)]
 
@@ -94,6 +93,28 @@ MIN_TERM_BY_AREA = [(1000, 7), (300, 5), (0, 2)]
 # ───────────────────────── 外部业态规则（可替换） ─────────────────────────
 FORMATS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                             "data", "formats.json")
+SPACE_PRESETS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "data", "space-presets.json")
+
+
+def load_space_presets(path=None):
+    """读取单一业态参数源。返回 (rules, fallback, rps_by_format)；缺失时返回空。"""
+    p = path or SPACE_PRESETS_FILE
+    if not os.path.exists(p):
+        return [], None, {}
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return [], None, {}
+    rules = []
+    for r in d.get("rules") or []:
+        pat = r.get("pattern")
+        if not pat:
+            continue
+        rules.append((pat, {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax")
+                            if k in r}))
+    return rules, d.get("fallback"), d.get("rps_by_format") or {}
 # 用户业态名 -> 基准库业态名（来自 data/formats.json 的 benchmark_format 字段）
 FORMAT_ALIASES = {}
 
@@ -153,6 +174,15 @@ def load_format_rules(path=None):
     return len(d.get("formats") or [])
 
 
+# 先载参数源（唯一真相），再载 formats.json 外部规则（优先级更高）。
+# 参数源缺失 => 立即失败，绝不静默回退到代码内的旧硬编码值。
+_PRESET_RULES, _PRESET_FALLBACK, _RPS_BY_FORMAT = load_space_presets()
+if not _PRESET_FALLBACK:
+    raise RuntimeError(
+        "缺业态参数源 data/space-presets.json；"
+        "请运行 python _patches/build-space-presets.py 生成后再启动")
+SPACE_FALLBACK = _PRESET_FALLBACK
+SPACE_BY_FORMAT = list(_PRESET_RULES)
 FORMAT_RULE_COUNT = load_format_rules()
 
 
@@ -193,7 +223,7 @@ def space_preset(code):
     return SPACE_FALLBACK
 
 
-def estimate_daily_revenue(code, area, space=None, overrides=None):
+def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
     """按业态坪效基准估日营业额（选址阶段本来没有营业额，用它当基数并标为估算）。
 
     口径：建筑面积 × 该业态每㎡月营收基准 ÷ 30。
@@ -209,8 +239,11 @@ def estimate_daily_revenue(code, area, space=None, overrides=None):
     if a <= 0:
         return 0.0
     cfg = space_preset(code or "")
+    # 优先级：用户 overrides > space > 基准库精确匹配 > 业态规则 > 兜底
+    rps_exact = _RPS_BY_FORMAT.get(fmt) if '_RPS_BY_FORMAT' in globals() else None
     rps = (overrides.get("revenue_per_sqm_benchmark")
            or space.get("revenue_per_sqm_benchmark")
+           or rps_exact
            or cfg.get("rps") or 900)
     try:
         rps = float(rps)
@@ -444,7 +477,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     # 并在台账里标明「估算」，让读者一眼看出这不是实测值。
     revenue_basis = "input"
     if "daily_revenue" in defaulted:
-        est = estimate_daily_revenue(code, area, space, overrides)
+        est = estimate_daily_revenue(code, area, space, overrides, fmt=code)
         if est > 0:
             p["daily_revenue"] = est
             revenue_basis = "benchmark_estimate"
@@ -871,6 +904,27 @@ def selftest():
     chk("比值校验 4 项", len(r["ratio_checks"]) == 4)
     chk("台账含截流力一行", any(x["item"] == "点位截流力" for x in r["assumption_ledger"]))
     chk("口径台账 ≥ 13 行", len(r["formula_trace"]) >= 13)
+
+    # 缺日营业额：必须按业态坪效基准估算，不回退到通用占位。
+    # 历史 bug：estimate_daily_revenue 传错 fmt 触发 NameError，48 条 selftest 全漏过。
+    P_norev = {k: v for k, v in P.items() if k != "daily_revenue"}
+    r_norev = finance(P_norev, area=800, space={"avg_ticket": 60}, code="tea_drink")
+    chk("缺营业额走坪效估算（不回退占位）",
+        r_norev.get("revenue_basis") == "benchmark_estimate"
+        and r_norev["per_scenario"]["base"]["revenue"] > 0)
+
+    # 租期现金流（--lease 路径）：此前 selftest 与 CI 财务回归都显式传全量参数，
+    # 从不进入 simulate_lease——与 fmt NameError 同类的测试盲区。期望值来自实跑。
+    P_lease = {**P, "monthly_labor": 50000, "monthly_other_fixed": 20000,
+               "initial_investment": 2000000, "tax_rate": 0.045, "amortization_months": 60}
+    r_lease = finance(P_lease, area=1200, target=24, code="large_yuecai",
+                      lease={"term_years": 5, "rent_escalation_pct": 3, "renovation_cycle_years": 5})
+    L = r_lease["lease_model"]
+    chk("租期递增 3% 自动折算为 0.03", abs(L["rent_escalation_pct"] - 0.03) < 1e-6)
+    chk("租期表 5 年且租金逐年递增",
+        len(L["yearly"]) == 5 and L["yearly"][-1]["rent_monthly"] > L["yearly"][0]["rent_monthly"])
+    chk("租期覆盖投资 verdict=healthy", L["covers_investment"] and L["verdict"] == "healthy")
+    chk("租期短于面积建议下限给出警告", "建议下限 7 年" in (L["term_warning"] or ""))
 
     c = crs_guard([{"name": "t", "lat": 23.1035, "lng": 113.2361}], "wgs84")
     chk("WGS84→GCJ02 偏移 100~800m", 100 < c["points"][0]["shift_m"] < 800)

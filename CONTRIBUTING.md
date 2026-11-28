@@ -8,7 +8,7 @@
 
 ```bash
 cd <本 SKILL.md 所在目录>
-python scripts/site_core.py selftest        # 期望 48/48
+python scripts/site_core.py selftest        # 期望 53/53
 python scripts/site_core.py formats         # 期望 业态规则可加载
 python scripts/grid-scan.py --self-test     # 期望 17/17
 python scripts/grid-registry.py --self-test # 期望 12/12
