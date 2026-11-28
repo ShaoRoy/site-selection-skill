@@ -38,7 +38,7 @@ const SKIP_DIR_PATTERNS = [/^release$/, /^_backup-/, /^_archive-/]
 // U+0000–0008 / 000B / 000C / 000E–001F / 007F
 const FATAL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
 const BADGE_HOST = 'img.shields.io'
-const EXPECTED_BADGES = 11
+const EXPECTED_BADGES = 10
 
 /**
  * 已知历史存档豁免（docs/ 下实测存在的 6 处表格列数不齐）。
@@ -83,35 +83,47 @@ const warnHits = []
 const tabReport = []
 const badgeReports = []
 
-/** 徽章守卫：只针对含 shields.io 徽章的 README（主文档），子目录 README 不涉及 */
+/** 徽章守卫：只针对含 shields.io 徽章的 README（主文档），子目录 README 不涉及
+ *
+ * 允许 1~2 个显式徽章块（事实行 + 能力行），合并计数后比对 EXPECTED_BADGES；
+ * 3 行及以上判碎片化，多个块之间必须相邻（不能夹正文）。
+ * 2026-11-28 改：原实现只认单行，两行布局会误报「被换行拆成多行」。
+ */
 function checkBadges(rel, raw) {
   if (basename(rel) !== 'README.md') return
   if (!raw.includes(BADGE_HOST)) return
 
   const lines = raw.split('\n')
-  const idx = lines.findIndex((l) => l.includes(BADGE_HOST))
-  if (idx < 0) return
-  const line = lines[idx]
+  const idxs = []
+  lines.forEach((l, i) => {
+    if (l.includes(BADGE_HOST)) idxs.push(i)
+  })
+  if (!idxs.length) return
 
-  const badgeCount = (line.match(/<img\b/g) || []).length
-  badgeReports.push(`${rel} @L${idx + 1} 徽章 ${badgeCount} 个`)
+  if (idxs.length > 2) {
+    fatalHits.push(`${rel} 徽章被拆成 ${idxs.length} 行（最多 2 行：事实行 + 能力行）`)
+  }
+  if (!idxs.every((v, k) => k === 0 || v === idxs[k - 1] + 1)) {
+    fatalHits.push(`${rel} 徽章块不连续（行 ${idxs.map((i) => i + 1).join(', ')}），应紧邻排列`)
+  }
+
+  const badgeCount = idxs.reduce((n, i) => n + (lines[i].match(/<img\b/g) || []).length, 0)
+  badgeReports.push(`${rel} @L${idxs[0] + 1} 徽章 ${badgeCount} 个（${idxs.length} 行）`)
 
   if (badgeCount !== EXPECTED_BADGES) {
-    fatalHits.push(`${rel} @L${idx + 1} 徽章数 ${badgeCount}，期望 ${EXPECTED_BADGES}`)
+    fatalHits.push(`${rel} @L${idxs[0] + 1} 徽章数 ${badgeCount}，期望 ${EXPECTED_BADGES}`)
   }
-  // 徽章块必须在同一物理行：首行之后紧跟的行若还含徽章标签，说明被拆行了
-  const next = lines[idx + 1] || ''
-  if (next.includes('<img') || next.includes(BADGE_HOST)) {
-    fatalHits.push(`${rel} @L${idx + 2} 徽章被换行拆成多行（应压在同一行 <p> 内）`)
-  }
-  // href 必须绝对 https
-  for (const m of line.matchAll(/<a\s+href="([^"]*)"/g)) {
-    const href = m[1]
-    if (!/^https:\/\//.test(href)) {
-      fatalHits.push(`${rel} @L${idx + 1} 徽章链接非绝对 https：${href}`)
-    }
-    if (href.includes('vercel.app')) {
-      fatalHits.push(`${rel} @L${idx + 1} 徽章链接指向已下线的 vercel.app：${href}`)
+
+  // href 必须绝对 https（遍历所有徽章行）
+  for (const i of idxs) {
+    for (const m of lines[i].matchAll(/<a\s+href="([^"]*)"/g)) {
+      const href = m[1]
+      if (!/^https:\/\//.test(href)) {
+        fatalHits.push(`${rel} @L${i + 1} 徽章链接非绝对 https：${href}`)
+      }
+      if (href.includes('vercel.app')) {
+        fatalHits.push(`${rel} @L${i + 1} 徽章链接指向已下线的 vercel.app：${href}`)
+      }
     }
   }
 }

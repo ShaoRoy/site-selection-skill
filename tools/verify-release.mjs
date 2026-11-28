@@ -12,7 +12,7 @@
  *   5. 发布文本控制字符 0（README / CHANGELOG / 看板）
  *   6. README-先看我.md 里的两包 SHA-12 与实际 zip 自洽
  *   7. 线上 Release 两附件 digest = 本地
- *   8. GitHub homepage 合规（禁 vercel.app 死链 / 空或白名单值，强制 no-cache）、description / topics 未变
+ *   8. GitHub homepage 合规（禁 vercel.app 死链 / 空或白名单值，强制 no-cache）、topics 与基线集合一致（集合级，非计数）
  *
  * 判定：
  *   · 本地项任一不过 → exit 1
@@ -42,13 +42,13 @@ const BOARD = join(UPLOAD, 'README-先看我.md')
 const ARGS = process.argv.slice(2)
 const ONLINE = !ARGS.includes('--no-online')
 
-const EXPECT_VERSION = '2.10.56'
+const EXPECT_VERSION = '2.10.57'
 const EXPECT_LICENSE_SHA = '32bc0352284c'
 const EXPECT_LICENSE_BYTES = 4543
 
 const PACKS = [
-  { file: '01-skill-导入技能.zip', prefix: 'site-report', rel: 'site-selection-workbuddy-v2.10.56.zip', srcDir: '01-skill/site-report' },
-  { file: '03-github-仓库源码.zip', prefix: '', rel: 'site-selection-dsh-v2.10.56.zip', srcDir: '03-source' },
+  { file: '01-skill-导入技能.zip', prefix: 'site-report', rel: 'site-selection-workbuddy-v2.10.57.zip', srcDir: '01-skill/site-report' },
+  { file: '03-github-仓库源码.zip', prefix: '', rel: 'site-selection-dsh-v2.10.57.zip', srcDir: '03-source' },
 ]
 
 const fails = []
@@ -337,13 +337,30 @@ if (!ONLINE) {
         'https://github.com/ShaoRoy/site-selection-skill#readme',
         'https://shaoroy.github.io/site-selection-skill/',
       ]
+      // topics 基线（2026-11-28 实读线上：20 个，已达 GitHub 上限）
+      // 改 topics 请同步此表，否则下次发布会被 note 提示
+      const EXPECT_TOPICS = [
+        'agent-skill', 'agent-tools', 'ai-agent', 'amap', 'deepseek',
+        'franchise', 'geomarketing', 'geospatial', 'gis', 'llm',
+        'location-analysis', 'location-intelligence', 'poi', 'python',
+        'retail-analytics', 'site-selection', 'store-location',
+        'tencent-map', 'trade-area', 'unit-economics',
+      ]
       const hp = repo.homepage || ''
       if (/vercel\.app/i.test(hp)) bad(`homepage 含已失效 vercel.app 死链：${JSON.stringify(hp)}（ETag ${etag}）`)
       else if (HOMEPAGE_ALLOW.includes(hp)) ok(`homepage 合规：${hp === '' ? '""（空）' : '白名单值'}（ETag ${etag} / X-GitHub-Request-Id ${rid}）`)
       else bad(`homepage = ${JSON.stringify(hp)}，不在白名单；期望空或 ${JSON.stringify(HOMEPAGE_ALLOW[1])}`)
-      const topics = (repo.topics || []).length
-      if (topics === 8) ok('topics 8 个')
-      else note(`topics ${topics} 个（基线 8 个，请人工确认是否有意调整）`)
+      const topics = repo.topics || []
+      const tMissing = EXPECT_TOPICS.filter((t) => !topics.includes(t))
+      const tExtra = topics.filter((t) => !EXPECT_TOPICS.includes(t))
+      if (!tMissing.length && !tExtra.length) {
+        ok(`topics ${topics.length} 个与基线完全一致`)
+      } else {
+        const parts = []
+        if (tMissing.length) parts.push(`基线有而线上无：${tMissing.join(', ')}`)
+        if (tExtra.length) parts.push(`线上有而基线无：${tExtra.join(', ')}`)
+        note(`topics 与基线不符（线上 ${topics.length} / 基线 ${EXPECT_TOPICS.length}）；${parts.join('；')}`)
+      }
       if (repo.license?.spdx_id === 'NOASSERTION') ok('license NOASSERTION')
       else note(`license ${repo.license?.spdx_id}（基线 NOASSERTION）`)
       // [6d] main HEAD 与索引登记是否一致
