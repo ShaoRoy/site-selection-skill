@@ -1,3 +1,19 @@
+## 2.10.61
+
+### 变更
+
+- **演示片改为 README 内直接播放**：改用 GitHub 网页端上传生成的 `user-attachments` 附件地址，
+  由 GitHub 渲染成原生 `<video controls>` 播放器，不再跳出 README。v2.10.60 的自托管播放页
+  需要点击跳转，已撤除。
+- **移除网页替代方案**：删除 `assets/promo-v15-720p.mp4`（2.71 MB）、`assets/promo-cover.png`
+  （175 KB）、`docs/promo.html`；源码包由 4.44 MB 回落到约 1.77 MB，条目 104 → 101。
+- 1080p 原片（22.6 MB）仍保留在预发布 `promo-v15` 供下载；README 内播放的附件为 3.85 MB / 1080p。
+
+### 说明
+
+- 计算内核、基准数据、报告结构、CLI 口径、仓库 topics 均不变。
+- 附件播放器由 GitHub 渲染，默认 `muted`，点击控件可开声（浏览器自动播放策略所致）。
+
 ## 2.10.60
 
 ### 变更
