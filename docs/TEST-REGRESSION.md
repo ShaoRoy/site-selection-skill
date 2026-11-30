@@ -8,7 +8,7 @@
 ## 一、自动化测试（必须全绿）
 
 > **计数口径的唯一基准是 `references/06-regression-and-failure-modes.md`**（该文件是随包分发的生效台账）。
-> 本文件只做「怎么跑」的清单，不另立一套数字——历史上这里写过 212/213、246、250，都与 06 打架，现按实测统一为 **613 通过 + 2 跳过 = 615**。
+> 本文件只做「怎么跑」的清单，不另立一套数字——历史上这里写过 212/213、246、250，都与 06 打架。**现行口径一律以 `references/06-regression-and-failure-modes.md` 的表格与 `python scripts/site_core.py selftest` 的运行输出为准，本文件不重复记录断言总数。**
 
 ```powershell
 cd <源码包>
@@ -22,7 +22,7 @@ node tools/test-full.mjs
 |---|---|---|---|
 | `site_core.py selftest` | 82 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型（产能模型分流 · 达标线含固定成本与摊销 · 套内口径链 · 翻台风险分级） | 06 台账 |
 | `grid-scan.py --self-test` | 17 | 网格评分纯函数 | 06 台账 |
-| `test-grid.mjs` | 30 | 网格编号公式 + 候选评分双口径 + sidecar 可复算 | 06 台账 |
+| `test-grid.mjs` | 30 | 网格编号公式 + 候选评分双口径 + sidecar 可复算 · **其中 18 条依赖 `out/` 里的 grid-scan 产物** | 06 台账 |
 | `grid-registry.py --self-test` | 12 | 注册表状态机 / 编号唯一性 / 枚举完整性 | 06 台账 |
 | `test-survey-csv.mjs` | 12 | 调研表解析（千分位 / 引号 / 空尾列 / 年份开头） | 06 台账 |
 | `test-worldpop.py` | 18（+2 跳过） | WGS84 ↔ 栅格行列换算；缺 GDAL 显式跳过 | 06 台账 |
@@ -45,6 +45,13 @@ node tools/test-full.mjs
 
 > 617 与 380 不是同一件事：617 是 10 组测试之和；380 只是其中跨引擎比对那一组。
 > 早期版本 parity 只有 78 项且未覆盖 `sensitivity`，v2.10.36 补齐至 136。
+
+> **617 是「开发工作区完整口径」**（`out/` 里存有 grid-scan 产物）。
+> 在**干净解压的源码包**里跑，`test-grid.mjs` 只会执行 12 条，其余 18 条依赖
+> `out/grid/candidates-广州-天河.csv` 与 `.score.json`，会显式记为 `SKIP` 而不是 `FAIL`
+> （v2.10.72 起；此前是 3 条硬编码 `FAIL`，导致包内跑测试必然退出码 1）。
+> 同理 `test-parity.mjs` 需要本机已装 `@deepseek-ai/dsh-tools`，干净包内会因缺依赖退出。
+> **两条都属环境前置条件，不是测试失败。**
 
 ## 二、A / B 业态对照（验证「业态不污染财务」）
 

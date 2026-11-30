@@ -312,8 +312,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.71.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，39 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.71.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，110 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.72.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，39 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.72.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，110 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -333,7 +333,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.71.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.72.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -377,7 +377,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.71.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.72.zip，不要自己打包
 ```
 
 
@@ -650,7 +650,7 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 
 ### CI 流程
 
-CI 共 20 个 `run` 步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
+CI 共 21 个 `run` 步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
 
 ### 跨引擎契约校验
 
@@ -660,8 +660,9 @@ CI 共 20 个 `run` 步骤（`.github/workflows/ci.yml`，含独立契约 job）
 
 `verify-release.mjs` 8 类核对——两包 ↔ `_src` ↔ `release` ↔ 线上附件 digest 逐字节比对、看板哈希自洽、homepage 回读；`check-lockstep.py` 强制 01 ↔ 03 同源、两份 README 全文逐字节一致、工作副本不得落后于已发布源码。
 
-> 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 380 项契约 + 16 项端到端，约 4 秒）；
-> 完整门禁以 `.github/workflows/ci.yml` 为准：20 个 `run` 步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
+> 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 380 项契约 + 16 项端到端，约 4 秒）。
+> **注意**：契约段（`test-parity.mjs`）需要本机已装 `@deepseek-ai/dsh-tools` 运行时；干净解压的源码包里没有它，会以退出码 1 结束并提示缺依赖——这属于环境前置条件，不是测试失败。
+> 完整门禁以 `.github/workflows/ci.yml` 为准：21 个 `run` 步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
 
 
 ## 附录：目录结构 · 跨城市适配 · 报告说明

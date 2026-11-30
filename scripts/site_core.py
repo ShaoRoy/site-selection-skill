@@ -223,15 +223,35 @@ def _match(table, code, default):
     return default
 
 
+def _alias_match(code):
+    """别名预检：命中**最长**别名的规则优先。
+
+    v2.10.72：此前按 SPACE_BY_FORMAT 顺序先到先得，宽泛别名会抢走专属别名——
+    「市井小火锅」先被川渝火锅的裸别名「火锅」捕获，回本取 22 而非它自己的 19。
+    改成按命中文本长度取最大，让「市井小火锅」压过「火锅」，且不依赖规则顺序。
+    """
+    import re
+    best, best_len = None, 0
+    c = code or ""
+    for _pat, cfg in SPACE_BY_FORMAT:
+        al = cfg.get("aliases")
+        if not al:
+            continue
+        for m in re.finditer(al, c):
+            n = len(m.group(0))
+            if n > best_len:
+                best, best_len = cfg, n
+    return best
+
+
 def _preset_by_pattern(code, key):
     """按 pattern 在 presets 规则里找字段；别名预检优先；payback_overrides 兜底。"""
-    # 与 space_profile 同序：别名预检 → 普通 pattern，保证回本与空间参数来自同一条规则
-    for pat, cfg in SPACE_BY_FORMAT:
-        al = cfg.get("aliases")
-        if al and re.search(al, code or ""):
-            v = cfg.get(key)
-            if v is not None:
-                return v
+    # 与 space_profile 同序：别名预检（最长优先）→ 普通 pattern，保证回本与空间参数来自同一条规则
+    hit = _alias_match(code)
+    if hit is not None:
+        v = hit.get(key)
+        if v is not None:
+            return v
     for pat, cfg in SPACE_BY_FORMAT:
         if re.search(pat, code or ""):
             v = cfg.get(key)
@@ -249,9 +269,9 @@ def _preset_by_pattern(code, key):
 
 
 def _preset_label(code):
-    for pat, cfg in SPACE_BY_FORMAT:
-        if cfg.get("aliases") and re.search(cfg["aliases"], code or ""):
-            return cfg.get("label")
+    hit = _alias_match(code)
+    if hit is not None:
+        return hit.get("label")
     for pat, cfg in SPACE_BY_FORMAT:
         if re.search(pat, code or ""):
             return cfg.get("label")
@@ -269,11 +289,7 @@ def payback_for(code):
 def rent_line(code):
     """唯一真相源：space-presets.json 的 rent_ratio_healthy/warning。
     两个值必须来自【同一条规则】，否则会出现「茶饮健康线取 A 规则、警戒线取 B 规则」的混搭。"""
-    hit = None
-    for pat, cfg in SPACE_BY_FORMAT:
-        if cfg.get("aliases") and re.search(cfg["aliases"], code or ""):
-            hit = cfg
-            break
+    hit = _alias_match(code)
     if hit is None:
         for pat, cfg in SPACE_BY_FORMAT:
             if re.search(pat, code or ""):
@@ -301,10 +317,10 @@ def space_profile(code):
     c = code or ""
     # v2.10.69：别名预检先于普通 pattern。解决「西餐厅」被“餐厅”抢到中餐、
     # 「酒楼/食堂」落兜底、「粤菜馆」未建模。别名命中视为专属规则。
-    for pat, cfg in SPACE_BY_FORMAT:
-        al = cfg.get("aliases")
-        if al and re.search(al, c):
-            return cfg, (cfg.get("capacity_mode") or "seat_turnover"), (cfg.get("rps") is not None)
+    # v2.10.72：改为**最长别名**优先，避免宽泛别名抢专属别名（市井小火锅 vs 火锅）。
+    hit = _alias_match(c)
+    if hit is not None:
+        return hit, (hit.get("capacity_mode") or "seat_turnover"), (hit.get("rps") is not None)
     for pat, cfg in SPACE_BY_FORMAT:
         if re.search(pat, c):
             return cfg, (cfg.get("capacity_mode") or "seat_turnover"), (cfg.get("rps") is not None)
@@ -751,6 +767,20 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     turn_cap = cfg.get("cap") or 0
     tmin, tmax = cfg["tmin"], cfg["tmax"]
 
+    # 客单价标签校验与「营业额是否实测」无关：只比对 ticket 与业态典型区间。
+    # v2.10.72：此前放在 not certified 分支里，导致「给了客单价却报未提供」的假陈述。
+    ticket_ok = None if ticket <= 0 else (tmin <= ticket <= tmax)
+    ticket_note = ""
+    if ticket <= 0:
+        ticket_note = "未提供客单价，客单价校验未计算"
+    elif not ticket_ok:
+        ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
+                       f"先确认业态归类再算，两类业态的产能基准不同")
+
+    # 目标翻台是否在业态物理上限内：只依赖成本 / 客单 / 座位，与实测营业额无关。
+    # v2.10.72：此前 not certified 分支无条件写 False，与报告同行的「✅ 门槛在上限内」正面冲突。
+    target_within_capacity = (tgt_turn <= turn_cap) if (tgt_turn is not None and turn_cap > 0) else False
+
     not_evaluated_items = []
     if not certified:
         not_evaluated_items = [
@@ -759,10 +789,9 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             {"item": "翻台风险五档", "reason": "同上，判定无实测依据"},
             {"item": "容量利用率", "reason": "分母含由估算营业额推出的堂食客流"},
         ]
+        if ticket <= 0:
+            not_evaluated_items.append({"item": "客单价校验", "reason": "未提供 avg_ticket"})
         consistency = "not_evaluated"
-        ticket_ok = None
-        ticket_note = "未提供客单价，客单价校验未计算"
-        target_within_capacity = False
         risk, risk_note, band = "not_evaluated", "营业额为业态坪效估算，翻台/产能判定不参与评价；填入实测营业额后重算", None
         warns = []
     else:
@@ -772,14 +801,7 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         elif ratio >= 0 and ratio < 0.4:
             consistency = "revenue_too_low"
 
-        # 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
-        ticket_ok = None if ticket <= 0 else (tmin <= ticket <= tmax)
-        ticket_note = ""
-        if ticket <= 0:
-            ticket_note = "未提供客单价，客单价校验未计算"
-        elif not ticket_ok:
-            ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
-                           f"先确认业态归类再算，两类业态的产能基准不同")
+        # 客单价标签校验已在分支外算好（v2.10.72），这里只补 not_evaluated 记账
         if ticket <= 0:
             not_evaluated_items.append({"item": "客单价校验", "reason": "未提供 avg_ticket"})
 
@@ -794,7 +816,6 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             warns.append(f"翻台率 {r2(turnover, 2)} 次/日，低于该业态常规 {_jsnum(cfg['turn'])}：营收偏保守或面积偏大")
         if rps < (cfg["rps"] or 0) * 0.6 and (cfg["rps"] or 0) > 0:
             warns.append(f"坪效 {r2(rps, 0)} 元/㎡/月，低于该业态经验基准 {r2(cfg['rps'], 0)}：面积利用率偏低")
-        target_within_capacity = (tgt_turn <= turn_cap) if (tgt_turn is not None and turn_cap > 0) else False
         if tgt_turn is not None and not target_within_capacity:
             warns.append(f"按当前租金与面积，达到 {int(target or 0)} 个月回本需 {r2(tgt_turn, 2)} 次/日翻台，"
                          f"超过该业态上限 {_jsnum(turn_cap)}：这个「面积 × 租金」组合做不出来")

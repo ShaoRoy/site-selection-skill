@@ -766,20 +766,31 @@ function financeSection(md) {
       }
       if (sp.implied_daily_revenue_normal > 0) {
         const ratioPct = (sp.revenue_vs_normal_ratio * 100).toFixed(1)
-        out.push(`| 面积产能校验 | 该面积常规可做 ${num(sp.implied_daily_revenue_normal)} 元/日（${num(sp.seats)} 座 × 常规 ${num(sp.normal_turnover_per_day)} 次/日 × 客单 ${num(sp.avg_ticket)} 元）；当前假设为其 **${ratioPct}%**${sp.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'} |`)
+        const consistMark = sp.input_consistency === 'ok'
+          ? ''
+          : (sp.input_consistency === 'not_evaluated'
+              ? '（上限参考，不作匹配判定）'
+              : ' ⚠️ 不自洽')
+        out.push(`| 面积产能校验 | 该面积常规产能上限 ${num(sp.implied_daily_revenue_normal)} 元/日（${num(sp.seats)} 座 × 常规 ${num(sp.normal_turnover_per_day)} 次/日 × 客单 ${num(sp.avg_ticket)} 元）；当前假设为其 **${ratioPct}%**${consistMark} |`)
       }
       if (sp.breakeven_turnover_per_day >= 0) {
         const capOk = sp.turnover_cap_per_day > 0 && sp.target_turnover_per_day <= sp.turnover_cap_per_day
         out.push(`| 建议翻台率 | 保本 ${num(sp.breakeven_turnover_per_day)} 次/日 ｜ ${num(sp.target_payback_months)} 个月回本需 ${num(sp.target_turnover_per_day)} 次/日（会计口径） ｜ 业态上限 ${num(sp.turnover_cap_per_day)} → ${capOk ? '✅ 门槛在上限内' : '⛔ 超过上限，这个「面积 × 租金」组合做不出来'} |`)
       }
       if (sp.typical_ticket_max > 0) {
-        out.push(`| 客单价校验 | ${sp.avg_ticket >= 0 ? `${sp.avg_ticket} 元` : '未提供'} ｜ 该业态典型 ${sp.typical_ticket_min}~${sp.typical_ticket_max} 元 ｜ ${sp.ticket_matches_format === null || sp.ticket_matches_format === undefined ? '未校验（缺客单价）' : sp.ticket_matches_format ? '匹配' : '⚠️ 与业态标签不符'} |`)
+        // 客单价三态（v2.10.72）：给了且命中 / 给了但超区间 / 没给。与 revenue_basis 解耦。
+        const ticketCell = sp.avg_ticket > 0
+          ? (sp.ticket_matches_format === true ? '匹配' : '⚠️ 与业态标签不符')
+          : '未提供客单价，未校验'
+        out.push(`| 客单价校验 | ${sp.avg_ticket > 0 ? `${sp.avg_ticket} 元` : '未提供'} ｜ 该业态典型 ${sp.typical_ticket_min}~${sp.typical_ticket_max} 元 ｜ ${ticketCell} |`)
       }
-      if (sp.turnover_risk && sp.turnover_risk !== 'unknown') {
-        const mark = {
-          red: '⛔ 现实可行性低', yellow: '⚠️ 偏低薄利', green: '✅ 合理',
-          high: '⚠️ 高于常态', impossible: '⛔ 超物理上限',
-        }[sp.turnover_risk]
+      const RISK_MARK_MD = {
+        red: '⛔ 现实可行性低', yellow: '⚠️ 偏低薄利', green: '✅ 合理',
+        high: '⚠️ 高于常态', impossible: '⛔ 超物理上限',
+        not_evaluated: '— 未评价',
+      }
+      if (sp.turnover_risk && RISK_MARK_MD[sp.turnover_risk]) {
+        const mark = RISK_MARK_MD[sp.turnover_risk]
         out.push(`| 翻台风险判定 | **${mark}**：${sp.turnover_risk_note} |`)
         const tb = sp.turnover_band
         if (tb) {
@@ -1577,14 +1588,18 @@ ${spLm.turnover_per_day >= 0 ? (() => {
     : `<tr><td>日均客流 / 容量利用率</td><td>${num(spLm.daily_customers)} 人 / ${spLm.utilization_pct}%（分母：${spLm.utilization_basis ?? '座位数 × 业态翻台上限'}；越接近上限说明营收已顶到座位容量）</td></tr>`
   return `<tr><td>翻台率</td><td>座口径 ${num(spLm.turnover_per_day)} 次/日${tbl}</td></tr>` + utilRow
 })() : ''}
-${spLm.implied_daily_revenue_normal > 0 ? `<tr><td>面积产能校验</td><td>该面积常规可做 ${num(spLm.implied_daily_revenue_normal)} 元/日（${num(spLm.seats)} 座 × 常规 ${num(spLm.normal_turnover_per_day)} 次/日 × 客单 ${num(spLm.avg_ticket)} 元）；当前假设为其 <b>${(spLm.revenue_vs_normal_ratio * 100).toFixed(1)}%</b>${spLm.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'}</td></tr>` : ''}
+${spLm.implied_daily_revenue_normal > 0 ? `<tr><td>面积产能校验</td><td>该面积常规产能上限 ${num(spLm.implied_daily_revenue_normal)} 元/日（${num(spLm.seats)} 座 × 常规 ${num(spLm.normal_turnover_per_day)} 次/日 × 客单 ${num(spLm.avg_ticket)} 元）；当前假设为其 <b>${(spLm.revenue_vs_normal_ratio * 100).toFixed(1)}%</b>${spLm.input_consistency === 'ok' ? '' : (spLm.input_consistency === 'not_evaluated' ? '（上限参考，不作匹配判定）' : ' ⚠️ 不自洽')}</td></tr>` : ''}
 ${spLm.breakeven_turnover_per_day >= 0 ? `<tr><td>建议翻台率</td><td>保本 ${num(spLm.breakeven_turnover_per_day)} 次/日（会计口径） ｜ ${num(spLm.target_payback_months)} 个月回本需 ${num(spLm.target_turnover_per_day)} 次/日 ｜ 业态上限 ${num(spLm.turnover_cap_per_day)} → ${spLm.turnover_cap_per_day > 0 && spLm.target_turnover_per_day <= spLm.turnover_cap_per_day ? '✅ 门槛在上限内' : '⛔ 超过上限，这个「面积 × 租金」组合做不出来'}</td></tr>` : ''}
-${spLm.ticket_matches_format === false ? `<tr><td>客单价校验</td><td style="color:var(--danger)">${spLm.avg_ticket} 元 ｜ 该业态典型 ${spLm.typical_ticket_min}~${spLm.typical_ticket_max} 元 ｜ ⚠️ 与业态标签不符</td></tr>` : ''}
-${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
-  const mk = {
+${spLm.avg_ticket > 0 && spLm.ticket_matches_format !== true ? `<tr><td>客单价校验</td><td style="color:var(--danger)">${spLm.avg_ticket} 元 ｜ 该业态典型 ${spLm.typical_ticket_min}~${spLm.typical_ticket_max} 元 ｜ ⚠️ 与业态标签不符</td></tr>` : ''}
+${spLm.avg_ticket > 0 && spLm.ticket_matches_format === true ? `<tr><td>客单价校验</td><td>${spLm.avg_ticket} 元 ｜ 该业态典型 ${spLm.typical_ticket_min}~${spLm.typical_ticket_max} 元 ｜ 匹配</td></tr>` : ''}
+${(() => {
+  const RISK_MARK_HTML = {
     red: "⛔ 现实可行性低", yellow: "⚠️ 偏低薄利", green: "✅ 合理",
     high: "⚠️ 高于常态", impossible: "⛔ 超物理上限",
-  }[spLm.turnover_risk]
+    not_evaluated: "— 未评价",
+  }
+  if (!(spLm.turnover_risk && RISK_MARK_HTML[spLm.turnover_risk])) return ""
+  const mk = RISK_MARK_HTML[spLm.turnover_risk]
   const tb = spLm.turnover_band
   const bandRow = tb
     ? `<tr><td>翻台基准（座位翻台）</td><td>${esc(tb.label)}：告警 &lt;${n2(tb.alert_below)}`
@@ -1596,7 +1611,7 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
     ? `<tr><td>营收拆分</td><td>堂食占比 <b>${(spLm.dine_in_share * 100).toFixed(0)}%</b>：堂食 ${num(spLm.dine_in_revenue_daily)} 元/日、外带 ${num(spLm.takeaway_revenue_daily)} 元/日；<b>翻台/产能只用堂食那一份</b>，外带部分不占座位、只走坪效门槛。占比来源：${spLm.dine_in_share_source === 'input' ? '实测值（调用方提供）' : '经验预设，可传入实测值覆盖'}</td></tr>`
     : ''
   return `<tr><td>翻台风险判定</td><td><b>${mk}</b>：${esc(spLm.turnover_risk_note)}</td></tr>` + bandRow + shareRow
-})() : ""}
+})()}
 <tr><td><b>保本坪效</b></td><td>${num(spLm.breakeven_revenue_per_sqm_month)} 元/㎡/月（按<b>建筑面积</b>）—— 每平米每月做不到这个数就是亏；由租金、人力、摊销反推，<b>不是本店预测值</b></td></tr>
 <tr><td><b>达标坪效</b></td><td>${num(spLm.target_revenue_per_sqm_month)} 元/㎡/月（按<b>建筑面积</b>）—— ${num(spLm.target_payback_months)} 个月回本需要做到的坪效</td></tr>
 <tr><td>单方造价</td><td>${num(spLm.investment_per_sqm)} 元/㎡</td></tr>

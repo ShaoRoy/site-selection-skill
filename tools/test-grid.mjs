@@ -13,7 +13,11 @@ const OUT = new URL('../out/', import.meta.url)
 const p = (u) => fileURLToPath(u)
 
 const checks = []
-const check = (label, ok) => checks.push([label, Boolean(ok)])
+const check = (label, ok) => checks.push({ label, ok: Boolean(ok) })
+/** v2.10.72：依赖 out/ 运行产物的断言，缺产物时记为 SKIP，不算通过也不算失败。
+ *  原因：干净解压的源码包里没有 out/（grid-scan 产物），此前这三处硬编码 false 会让
+ *  「发布包内跑测试」必然出现 3 条 FAIL，与台账的 30 条对不上，看起来像测试坏了。 */
+const skip = (label, why) => checks.push({ label, ok: null, why })
 
 // ── A. Python registry 自测
 const selfTest = spawnSync('python', [p(new URL('../scripts/grid-registry.py', TOOLS)), '--self-test'], { encoding: 'utf8' })
@@ -36,7 +40,7 @@ if (existsSync(regPath)) {
   check('状态取值合法', grids.every((g) => ['未扫描', '已扫描', '已评估', '已现场', '候选池', '已否决', '已签约'].includes(g.status)))
   check('已接触网格有 history', grids.filter((g) => g.status !== '未扫描').every((g) => g.history.length > 0))
 } else {
-  check('registry 文件存在', false)
+  skip('registry 文件存在', '需先跑一次 grid-scan 生成 out/grid/registry.json')
 }
 
 // ── D. 看板生成
@@ -105,7 +109,7 @@ if (existsSync(cand)) {
   check('公式版本标记为 grid-v1',
     rows.every((r) => r[idx('score_formula_version')] === 'grid-v1'))
 } else {
-  check('候选表存在（先跑一次 grid-scan --rescore）', false)
+  skip('候选表存在', '需先跑一次 grid-scan --rescore 生成 out/grid/candidates-广州-天河.csv')
 }
 
 // ── F. sidecar：分数必须可纸上复算
@@ -146,15 +150,24 @@ if (existsSync(sidecar)) {
   })
   check('按 sidecar 基准可纸上复算还原 rank_score', scoreOk)
 } else {
-  check('sidecar 存在（先跑一次 grid-scan --rescore）', false)
+  skip('sidecar 存在', '需先跑一次 grid-scan --rescore 生成 out/grid/candidates-广州-天河.score.json')
 }
 
-// ── 汇总
+// ── 汇总（v2.10.72：三态 pass / fail / skip）
 console.log('\n--- 断言 ---')
 let pass = 0
-for (const [label, ok] of checks) {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`)
-  if (ok) pass += 1
+let fail = 0
+let skipped = 0
+for (const c of checks) {
+  if (c.ok === null) {
+    console.log(`SKIP  ${c.label}${c.why ? '（' + c.why + '）' : ''}`)
+    skipped += 1
+  } else {
+    console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.label}`)
+    if (c.ok) pass += 1
+    else fail += 1
+  }
 }
-console.log(`\n${pass}/${checks.length} 通过`)
-if (pass !== checks.length) process.exitCode = 1
+const total = checks.length
+console.log(`\n${pass} 通过 / ${fail} 失败 / ${skipped} 跳过（共 ${total} 条）`)
+if (fail > 0) process.exitCode = 1
