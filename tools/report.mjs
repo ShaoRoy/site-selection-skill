@@ -44,7 +44,7 @@ const GLOSSARY = [
   ['直接 / 替代 / 间接竞品', 'sec-tier|sec-2',
     '直接＝同类同价，客人只能二选一；替代＝同类不同价，平时不抢、办宴席时会流动；间接＝不同品类，抢的是同一笔"吃饭预算"'],
   ['翻台率', 'sec-space|sec-7',
-    '一个座位一天被坐了几轮。1.998 次 ≈ 每座一天接待两拨客人。**座位翻台 ≠ 桌翻台**：一桌 4 人，空 1 个座就拉低座位翻台。外带业态按**堂食营收**算（占多少看报告「营收拆分」行），外带不占座位'],
+    '一个座位一天被坐了几轮。约 2 次 ≈ 每座一天接待两拨客人。**座位翻台 ≠ 桌翻台**：一桌 4 人，空 1 个座就拉低座位翻台。外带业态按**堂食营收**算（占多少看报告「营收拆分」行），外带不占座位'],
   ['坪效', 'sec-space|sec-7',
     '本报告只用**门槛口径**：把「必须做到多少营业额」摊到每平米。**保本坪效**＝不亏本的下限，**达标坪效**＝按目标回本期需要的水平；两个都由租金、人力、摊销反推，**不是本店营业额预测**'],
   ['保本日营业额', 'sec-6|sec-space',
@@ -773,7 +773,7 @@ function financeSection(md) {
         out.push(`| 建议翻台率 | 保本 ${num(sp.breakeven_turnover_per_day)} 次/日 ｜ ${num(sp.target_payback_months)} 个月回本需 ${num(sp.target_turnover_per_day)} 次/日（会计口径） ｜ 业态上限 ${num(sp.turnover_cap_per_day)} → ${capOk ? '✅ 门槛在上限内' : '⛔ 超过上限，这个「面积 × 租金」组合做不出来'} |`)
       }
       if (sp.typical_ticket_max > 0) {
-        out.push(`| 客单价校验 | ${sp.avg_ticket >= 0 ? `${sp.avg_ticket} 元` : '未提供'} ｜ 该业态典型 ${sp.typical_ticket_min}~${sp.typical_ticket_max} 元 ｜ ${sp.ticket_matches_format ? '匹配' : '⚠️ 与业态标签不符'} |`)
+        out.push(`| 客单价校验 | ${sp.avg_ticket >= 0 ? `${sp.avg_ticket} 元` : '未提供'} ｜ 该业态典型 ${sp.typical_ticket_min}~${sp.typical_ticket_max} 元 ｜ ${sp.ticket_matches_format === null || sp.ticket_matches_format === undefined ? '未校验（缺客单价）' : sp.ticket_matches_format ? '匹配' : '⚠️ 与业态标签不符'} |`)
       }
       if (sp.turnover_risk && sp.turnover_risk !== 'unknown') {
         const mark = {
@@ -794,8 +794,11 @@ function financeSection(md) {
       // v2.10.68：外带业态的营收大头不经过座位，必须把拆分摆出来，
       // 否则读者拿「全部营收 ÷ 客单 ÷ 座位」去复核翻台会对不上。
       if (typeof sp.dine_in_share === 'number' && sp.dine_in_share < 1) {
+        const shareSrc = sp.dine_in_share_source === 'input'
+          ? '实测值（调用方提供）'
+          : '经验预设，可传入实测值覆盖'
         out.push(`| 营收拆分 | 堂食占比 **${(sp.dine_in_share * 100).toFixed(0)}%**：堂食 ${num(sp.dine_in_revenue_daily)} 元/日、外带 ${num(sp.takeaway_revenue_daily)} 元/日；` +
-          '**翻台/产能只用堂食那一份**，外带部分不占座位、只走坪效门槛 |')
+          `**翻台/产能只用堂食那一份**，外带部分不占座位、只走坪效门槛。占比来源：${shareSrc} |`)
       }
       out.push(`| **保本坪效** | ${num(sp.breakeven_revenue_per_sqm_month)} 元/㎡/月（按**建筑面积**）—— 每平米每月做不到这个数就是亏；由租金、人力、摊销反推，**不是本店预测值** |`)
       out.push(`| **达标坪效** | ${num(sp.target_revenue_per_sqm_month)} 元/㎡/月（按**建筑面积**）—— ${num(sp.target_payback_months)} 个月回本需要做到的坪效 |`)
@@ -809,6 +812,13 @@ function financeSection(md) {
       if ((sp.defaults_used ?? []).length > 0) out.push(`> 空间模型缺省系数：${sp.defaults_used.join('、')}`)
       for (const w of sp.warnings ?? []) out.push(`> ⚠️ ${w}`)
       if ((sp.defaults_used ?? []).length > 0 || (sp.warnings ?? []).length > 0) out.push('')
+      const ne = sp.not_evaluated_items ?? []
+      if (ne.length > 0) {
+        out.push('**未计算项及原因**', '')
+        out.push('| 未计算项 | 原因 |', '| --- | --- |')
+        for (const it of ne) out.push(`| ${it.item} | ${it.reason} |`)
+        out.push('> 营业额为按业态坪效基准估算值（非实测），不拿它反推翻台并判定红档；填入实测营业额后重算。', '')
+      }
     } else if (sp.capacity_mode === 'per_sqm') {
       // 非餐饮：座位×翻台不成立。原来这里只写「未计算」，等于把唯一能给的坪效也吞掉了。
       out.push('**坪效门槛与投入对账（该业态不做座位产能评估）**', '')
@@ -1017,7 +1027,7 @@ export function buildReport(data, profile) {
       [spq.capacity_mode === 'per_sqm'
         ? '业态基准值（坪效、租售比）'
         : '业态基准值（翻台、每座面积、坪效、租售比）',
-      '行业平均（20 城 × 51 业态）', '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
+      '行业平均（20 城 × 51 业态；部分为按样本缩放估算 scaled_estimate）', '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
       ['日 / 月营业额', revSrc, revKind],
       ['保本业绩（每日 / 每月最低）', beSrc, '**估算**：是门槛不是预测，没开业也能算'],
       ['回本周期 / 极限租金 / 敏感度', '由上面几项推算', '推算值：输入一变结论就变，「会翻转」的那几项必须先实测'],
@@ -1583,7 +1593,7 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
       + `<tr><td>口径提醒</td><td>本表是<b>座位翻台率</b>，不是桌翻台率；座位翻台受空座、拼台影响，同店同经营下低于桌翻台，两套口径不可混用</td></tr>`
     : ""
   const shareRow = (typeof spLm.dine_in_share === 'number' && spLm.dine_in_share < 1)
-    ? `<tr><td>营收拆分</td><td>堂食占比 <b>${(spLm.dine_in_share * 100).toFixed(0)}%</b>：堂食 ${num(spLm.dine_in_revenue_daily)} 元/日、外带 ${num(spLm.takeaway_revenue_daily)} 元/日；<b>翻台/产能只用堂食那一份</b>，外带部分不占座位、只走坪效门槛</td></tr>`
+    ? `<tr><td>营收拆分</td><td>堂食占比 <b>${(spLm.dine_in_share * 100).toFixed(0)}%</b>：堂食 ${num(spLm.dine_in_revenue_daily)} 元/日、外带 ${num(spLm.takeaway_revenue_daily)} 元/日；<b>翻台/产能只用堂食那一份</b>，外带部分不占座位、只走坪效门槛。占比来源：${spLm.dine_in_share_source === 'input' ? '实测值（调用方提供）' : '经验预设，可传入实测值覆盖'}</td></tr>`
     : ''
   return `<tr><td>翻台风险判定</td><td><b>${mk}</b>：${esc(spLm.turnover_risk_note)}</td></tr>` + bandRow + shareRow
 })() : ""}
@@ -1592,6 +1602,7 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
 <tr><td>单方造价</td><td>${num(spLm.investment_per_sqm)} 元/㎡</td></tr>
 <tr><td><b>保本业绩（估算）</b></td><td>每日最低 <b>${num(Math.round(spLm.breakeven_revenue_monthly / 30))} 元</b> / 每月最低 <b>${num(spLm.breakeven_revenue_monthly)} 元</b> —— 卖不到这个数就是亏；用月租、人力、毛利率反推，不是预测值</td></tr>
 ${spLm.breakeven_customers_daily >= 0 ? `<tr><td>保本客单量</td><td>${spLm.breakeven_customers_daily} 单/日</td></tr>` : ''}</table>
+${(spLm.not_evaluated_items ?? []).length > 0 ? `<p><b>未计算项及原因</b>（营业额为坪效基准估算，非实测）：${(spLm.not_evaluated_items ?? []).map((it) => esc(it.item) + '—' + esc(it.reason)).join('；')}。填入实测营业额后重算。</p>` : ''}
 ${(spLm.defaults_used ?? []).length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">空间模型缺省系数（${spLm.defaults_used.length} 项）<span class="tt-body">空间模型缺省系数：${esc(spLm.defaults_used.join('、'))}</span></span></p>` : ''}
 ${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`).join('')}`
     : (spacePerSqmHtml || (spLm ? `<h3 id="sec-space">空间容量</h3><p style="color:var(--ink3)">未计算（${esc(spLm.note)}）</p>` : ''))

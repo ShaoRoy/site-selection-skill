@@ -1,3 +1,53 @@
+## 2.10.69
+
+> **本版修外部审查报告 P0 全部 6 项 + P1 关键项，不采纳「废 turn 改派生」重构方案。**
+> 物理锚（seat/turn/cap）、面积口径链、dine_in_share 拆分全部保留。
+
+### 修正（P0）
+
+- **P0-1 自证矛盾**：营业额为 `benchmark_estimate` 时，引擎此前拿自己估的营收判自己红/不可能
+  （火锅自估 3916 元判「仅为产能 39.2%」）。现 `revenue_basis` 透传到双引擎，估算来源时
+  `input_consistency = not_evaluated`、不出翻台/红档，报告列「未计算项及原因」。填实测营业额后判定才启用。
+  注意 TS 此前**根本没有 `revenue_basis` 字段**，report.mjs 的分支是死代码——本版补齐。
+- **P0-2 回本双源**：删 `PAYBACK_BY_FORMAT` / `RENT_RATIO_BY_FORMAT` 硬编码表，
+  `payback_for` / `rent_line` / TS `suggestTargetPayback` 全改读 `space-presets.json` 的
+  `payback_months` / `rent_ratio_*`。19/19 一致（面馆 11.5 不再被 int 截成 11）。
+  咖啡从茶饮回本规则拆出（17 而非 12）；无 space 覆盖但有专属回本目标的业态放 `payback_overrides`，不抢路由。
+- **P0-3 路由错配**：新增 `aliases` 别名预检先于普通 pattern。西餐厅→西式简餐（原中餐）、
+  酒楼→大型酒楼、食堂→食堂、火锅店/烧烤/咖啡店/粤菜馆等 11 类全部命中专属规则；
+  兜底 rps 由 1460（全库最高）改为 null，通用餐饮词只给物理锚、不给坪效基准。
+  报告新增 `match_kind`，兜底/未建模会明确提示。
+- **P0-4 非餐饮静默 900**：删 `or 900`，`has_rps` 语义改「rps 非 None」；便利店无基准时
+  与 TS 一致返回 `missing_benchmark`。假溯源「按业态坪效基准估算」消除。
+- **P0-5 缺客单价**：Python `avg_ticket` 缺失由 0 改 -1（与 TS 统一），
+  `ticket_matches_format` 三态 true/false/null；报告不再输出「0 元｜匹配」，改「未校验（缺客单价）」。
+- **P0-6 跨引擎分叉**：CASE-C 不再排除 `util_rate` / `indoor_area_sqm` 等 5 字段；
+  per_sqm 的 `util_rate` 统一 4 位/1.0，`revenue_per_sqm_benchmark` 哨兵统一。
+
+### 新增
+
+- **`dine_in_share_source: 'preset'|'input'`**：报告「营收拆分」行按来源显示小字——
+  经验预设提示可覆盖，实测值标注来源。Python + TS + schema + 契约同步。
+- **`tools/test-integration.mjs`**（第 10 组，14 条）：用真引擎输出驱动 report.mjs，
+  端到端验证估算不判红、缺客单不谎报、非餐饮只出坪效、别名路由正确。
+- **包完整性**：01 技能包加最小 `package.json` 明确「不含源码测试」；03 源码包补 `tools/preflight-release.py`。
+- **别名门禁**：`check-space-params.py` 增加 16 条别名路由断言与 `payback_months` 单源断言。
+
+### 一致性
+
+- **计数口径**：`总计 = 通过 + 跳过`，跳过不计通过。613 通过 + 2 跳过 = 615（此前 596 把跳过算进通过）。
+  README / TEST-REGRESSION / SKILL / 看板顶部块全部对齐；看板历史发布记录不动。
+- 文档残留修正：SKILL 旧阈值 `< 0.5 次/日` → `turn × 0.6`；`formats.json` 的 `kitchen_ratio`
+  注释「占建筑面积」→「占套内」；术语表删硬编码「1.998 次」；基准标注 `scaled_estimate`。
+- 发布文案落地：非餐饮无基准数据集只给坪效门槛；`dine_in_share` 经验预设可被实测覆盖。
+
+### 未采纳
+
+- 外部审查附带的「横向对账」方案（废 turn 改派生、rps 留唯一锚、锁参考店）：
+  rps 由同一行 revenue/area 反算，代入自身必然闭合，是同义反复；
+  v2.10.67 已记录用基准 rps 反推翻台会让茶饮得 10.3 次/日（物理不可能）。
+  正确做法是承认四维度不同源、禁止互证，而非强行同源。
+
 ## 2.10.68
 
 > **本版引入堂食/外带营收拆分，正餐行为零变化。** 外带业态（茶饮/咖啡/烘焙）的翻台不再用全部营收算——

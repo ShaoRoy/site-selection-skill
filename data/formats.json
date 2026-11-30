@@ -119,8 +119,7 @@
     {
       "pattern": "^convenience$",
       "label": "convenience",
-      "benchmark_format": "早餐包子铺档口(15-30㎡)",
-      "_note": "内置业态码 → 基准库业态名，供 benchmark 对标使用"
+      "_note": "v2.10.69：基准库无便利店业态，删除误指的包子铺基准；非餐饮不编数"
     }
   ],
   "_copy_me": [
@@ -167,7 +166,7 @@
     "ratios.gross_margin": "[下限, 上限] 毛利率，越界提示成本结构异常",
     "ratios.labor_ratio": "[下限, 上限] 人力 ÷ 月营业额，偏低通常意味着人力估少了",
     "ratios.investment_per_sqm": "[下限, 上限] 单方造价 元/㎡，偏低通常意味着投入漏项",
-    "space.kitchen_ratio": "厨房占建筑面积比例",
+    "space.kitchen_ratio": "后厨占套内面积比例（v2.10.67 起；不是占建筑面积）",
     "space.seat_area_sqm": "每座占用营业面积（㎡）",
     "space.normal_turnover": "常规翻台次数/日",
     "space.turnover_cap": "翻台上限/日",

@@ -8,11 +8,11 @@
 ## 一、自动化测试（必须全绿）
 
 > **计数口径的唯一基准是 `references/06-regression-and-failure-modes.md`**（该文件是随包分发的生效台账）。
-> 本文件只做「怎么跑」的清单，不另立一套数字——历史上这里写过 212/213、246、250，都与 06 打架，现按实测统一为 **596**。
+> 本文件只做「怎么跑」的清单，不另立一套数字——历史上这里写过 212/213、246、250，都与 06 打架，现按实测统一为 **613 通过 + 2 跳过 = 615**。
 
 ```powershell
 cd <源码包>
-pnpm test                  # 快速段：文本守卫 + 32 项渲染冒烟 + 375 项契约
+pnpm test                  # 快速段：文本守卫 + 32 项渲染冒烟 + 380 项契约
 pnpm typecheck             # 0 error
 # 全量（工作区脚本，不随包分发）：按 ci.yml 逐条跑，覆盖下面 8 组
 node tools/test-full.mjs
@@ -28,21 +28,21 @@ node tools/test-full.mjs
 | `test-worldpop.py` | 18（+2 跳过） | WGS84 ↔ 栅格行列换算；缺 GDAL 显式跳过 | 06 台账 |
 | `test-tools-smoke.mjs` | 32 | 渲染链（默认瓦片路径 · 非餐饮报告回归 · 餐饮空间段口径链）· **仅源码包（03）可执行** | 06 台账 |
 | `test-isochrone.mjs` | 16 | 等时圈坐标往返 / 径向插值 / 环闭合 · 不联网 | 06 台账 |
-| `test-parity.mjs` | 375 | TS ↔ Python 逐字段比对（含 space_model 全字段 40 项） | 06 台账 |
-| **合计** | **596** | 2 条跳过不计入 | |
+| `test-parity.mjs` | 380 | TS ↔ Python 逐字段比对（含 space_model 全字段 40 项） | 06 台账 |
+| **合计** | **615** | 2 条跳过不计入通过 | |
 
 **基线（几个口径分开记，不混算）**：
 
 | 口径 | 条数 | 命令 |
 |---|---|---|
-| 全部门禁断言 | **596** | 见上表 9 组 |
-| 其中：快速段 | **423** | `pnpm test`（文本守卫 + 16 等时圈 + 32 冒烟 + 375 契约） |
-| TS ↔ Python 契约 | **375** | `node tools/test-parity.mjs` |
-| Python 侧自检 | **48** | `python scripts/site_core.py selftest` |
+| 全部门禁断言 | **615** | 见上表 10 组 |
+| 其中：快速段 | **442** | `pnpm test`（文本守卫 + 16 等时圈 + 32 冒烟 + 380 契约 + 14 集成） |
+| TS ↔ Python 契约 | **380** | `node tools/test-parity.mjs` |
+| Python 侧自检 | **82** | `python scripts/site_core.py selftest` |
 | 网格评分纯函数 | **17** | `python scripts/grid-scan.py --self-test` |
 | 发布文本守卫 | 见输出 | `node tools/check-text.mjs` |
 
-> 596 与 375 不是同一件事：596 是 9 组测试之和；375 只是其中跨引擎比对那一组。
+> 615 与 380 不是同一件事：615 是 10 组测试之和；380 只是其中跨引擎比对那一组。
 > 早期版本 parity 只有 78 项且未覆盖 `sensitivity`，v2.10.36 补齐至 136。
 
 ## 二、A / B 业态对照（验证「业态不污染财务」）

@@ -420,6 +420,7 @@ function comparePerSqm(c, ts, py) {
   record(`${c.name} · 均不产出翻台率`, noSeat(a.turnover_per_day) && noSeat(b.turnover_per_day),
     { ts: a.turnover_per_day, py: b.turnover_per_day })
   for (const f of [
+    'util_rate', 'indoor_area_sqm', 'operating_area_sqm', 'kitchen_ratio',
     'revenue_per_sqm_month',
     'investment_per_sqm',
     'breakeven_revenue_monthly',
@@ -427,8 +428,16 @@ function comparePerSqm(c, ts, py) {
     'target_daily_revenue',
     'target_revenue_per_sqm_month',
   ]) {
-    record(`${c.name} · ${f}`, near(a[f], b[f]), { ts: a[f], py: b[f] })
+    // v2.10.69：此前 CASE-C 故意不比这几个字段，掩盖了 util_rate 0.64/0.641 的真分叉。
+    const tol = f === 'util_rate' ? TIGHT_TOL.util_rate : TOL
+    const av = a[f] === null || a[f] === undefined ? 0 : a[f]
+    const bv = b[f] === null || b[f] === undefined ? 0 : b[f]
+    record(`${c.name} · ${f}`, near(av, bv, tol), { ts: a[f], py: b[f] })
   }
+  // 基准哨兵统一为 null（缺失）而非 0；两侧都应不产出
+  record(`${c.name} · revenue_per_sqm_benchmark 均缺失`,
+    (a.revenue_per_sqm_benchmark ?? 0) === 0 && (b.revenue_per_sqm_benchmark ?? 0) === 0,
+    { ts: a.revenue_per_sqm_benchmark, py: b.revenue_per_sqm_benchmark })
 }
 
 {

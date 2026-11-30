@@ -670,6 +670,8 @@ export interface FinancialCalcResult {
   lease_model: LeaseModel
   /** 空间模型：餐饮堂食为座位×翻台对账；非餐饮只做坪效与投入对账（capacity_mode 分流） */
   space_model: SpaceModel
+  /** 日营业额来源：input=实测｜benchmark_estimate=按业态坪效估算（此时不判翻台自洽） */
+  revenue_basis: 'input' | 'benchmark_estimate'
   /** 本次实际生效的系数覆盖键（用于审计：哪些经验值被人为改过） */
   param_overrides_applied: string[]
   /** 参数文件的版本号；未提供时为空串 */
@@ -969,15 +971,8 @@ export const MIN_TERM_BY_AREA: ReadonlyArray<{ min_area: number; min_years: numb
  * 表内为经验中位数，必须按客户实际业态校准。
  * 用户提供的锚点：茶饮/奶茶约 12 个月；全天茶楼 24~30 个月。
  */
-export const PAYBACK_BY_FORMAT: ReadonlyArray<{ match: RegExp; months: number; label: string }> = [
-  { match: /tea_drink|milk_tea|奶茶|茶饮|咖啡|coffee/, months: 12, label: '茶饮/咖啡' },
-  { match: /tea_house|yumcha|早茶|茶楼|茶居|点心/, months: 27, label: '全天茶楼（24~30 取中位）' },
-  { match: /large_dining|large_yuecai|large_|酒楼|正餐大店|宴会/, months: 36, label: '大型正餐' },
-  { match: /mid_dining|dinner|正餐|餐厅/, months: 24, label: '中型正餐' },
-  { match: /convenience|便利店/, months: 18, label: '便利店' },
-  { match: /fast_food|fastfood|快餐|粉面|小吃/, months: 18, label: '快餐/粉面' },
-]
-
+// v2.10.69：回本目标唯一真相源已迁到 data/space-presets.json 的 payback_months。
+// 旧 PAYBACK_BY_FORMAT 硬编码表已删除；suggestTargetPayback() 改读参数源。
 /** 未匹配到业态时的兜底目标回本周期（月）。 */
 /** 未匹配业态时的兜底回本目标：与 DEFAULT_TARGET_PAYBACK_MONTHS 同值，
  *  保留独立导出是为了让调用方语义清楚，但不再各自维护一个数字 */
@@ -985,10 +980,23 @@ export const DEFAULT_TARGET_PAYBACK_MONTHS_FALLBACK = DEFAULT_TARGET_PAYBACK_MON
 
 /** 按业态推荐目标回本周期（月）。 */
 export function suggestTargetPayback(formatCode: string): { months: number; label: string; matched: boolean } {
-  const hit = PAYBACK_BY_FORMAT.find((item) => item.match.test(formatCode))
-  return hit === undefined
-    ? { months: DEFAULT_TARGET_PAYBACK_MONTHS_FALLBACK, label: '未匹配业态，按通用 24 个月', matched: false }
-    : { months: hit.months, label: hit.label, matched: true }
+  const rules = SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; aliases?: string; label?: string; payback_months?: number
+  }>
+  const aliasHit = rules.find((r) => r.aliases && new RegExp(r.aliases).test(formatCode))
+  const hit = aliasHit ?? rules.find((r) => new RegExp(r.pattern).test(formatCode))
+  if (hit !== undefined && hit.payback_months !== undefined) {
+    return { months: hit.payback_months, label: hit.label ?? formatCode, matched: true }
+  }
+  const ov = (SPACE_PRESETS as unknown as {
+    payback_overrides?: Record<string, { label?: string; payback_months?: number }>
+  }).payback_overrides ?? {}
+  for (const [pat, val] of Object.entries(ov)) {
+    if (new RegExp(pat).test(formatCode) && val.payback_months !== undefined) {
+      return { months: val.payback_months, label: val.label ?? formatCode, matched: true }
+    }
+  }
+  return { months: DEFAULT_TARGET_PAYBACK_MONTHS_FALLBACK, label: '未匹配业态，按通用 24 个月', matched: false }
 }
 
 /**
@@ -1300,7 +1308,7 @@ export interface TurnoverBand {
   label: string
 }
 
-export type TurnoverRisk = 'red' | 'yellow' | 'green' | 'high' | 'impossible' | 'unknown'
+export type TurnoverRisk = 'red' | 'yellow' | 'green' | 'high' | 'impossible' | 'unknown' | 'not_evaluated'
 
 /**
  * 由业态常规翻台 turn 与旺店上限 cap 派生翻台风险五档。
@@ -1418,9 +1426,12 @@ function spaceProfile(formatCode: string): {
   revenuePerSqmBenchmark: number | undefined
 } {
   const code = formatCode ?? ''
-  const rule = (SPACE_PRESETS.rules as ReadonlyArray<{
-    pattern: string; rps: number | null; capacity_mode?: CapacityMode
-  }>).find((r) => new RegExp(r.pattern).test(code))
+  const rules = SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; aliases?: string; rps: number | null; capacity_mode?: CapacityMode
+  }>
+  // v2.10.69：别名预检先于普通 pattern（与 Python space_profile 同序）
+  const aliasHit = rules.find((r) => r.aliases && new RegExp(r.aliases).test(code))
+  const rule = aliasHit ?? rules.find((r) => new RegExp(r.pattern).test(code))
   if (rule !== undefined) {
     return { mode: rule.capacity_mode ?? 'seat_turnover', revenuePerSqmBenchmark: rule.rps ?? undefined }
   }
@@ -1458,6 +1469,8 @@ export interface SpaceModel {
   daily_customers: number
   /** 堂食营收占比 [0,1]：翻台/产能只作用于堂食营收；1=纯堂食，0=纯外带 */
   dine_in_share: number
+  /** 堂食占比来源：preset=经验预设｜input=调用方实测 */
+  dine_in_share_source: 'preset' | 'input'
   /** 堂食日营收（元） */
   dine_in_revenue_daily: number
   /** 外带日营收（元） */
@@ -1491,13 +1504,15 @@ export interface SpaceModel {
   /** 当前营收假设 ÷ 应有日营收；显著低于 0.4 说明营收与面积不匹配 */
   revenue_vs_normal_ratio: number
   /** 输入自洽性：ok ｜ revenue_too_low ｜ turnover_impossible */
-  input_consistency: 'ok' | 'revenue_too_low' | 'turnover_impossible' | 'not_applicable'
+  input_consistency: 'ok' | 'revenue_too_low' | 'turnover_impossible' | 'not_applicable' | 'not_evaluated'
+  /** 未计算项及原因：估算营业额或缺客单价时，明确告诉读者少了什么、为什么 */
+  not_evaluated_items: Array<{ item: string; reason: string }>
   /** 该业态典型客单价下限（元/人） */
   typical_ticket_min: number
   /** 该业态典型客单价上限（元/人） */
   typical_ticket_max: number
   /** 客单价是否落在该业态典型区间内；未提供客单价时为 true */
-  ticket_matches_format: boolean
+  ticket_matches_format: boolean | null
   /** 客单价与业态标签不符时的说明；空串表示相符或未提供 */
   ticket_note: string
   /** 座位容量上限下的日客流 */
@@ -1555,6 +1570,7 @@ function buildSpaceModel(
   targetPaybackMonths: number,
   overridesRaw: Record<string, unknown> | undefined,
   catchmentCode?: string,
+  revenueBasis: 'input' | 'benchmark_estimate' = 'input',
 ): SpaceModel {
   const readNum = (key: string): number | undefined => {
     const entry = spaceRaw?.[key]
@@ -1579,6 +1595,8 @@ function buildSpaceModel(
     avg_ticket: -1,
     daily_customers: -1,
     dine_in_share: 1,
+    dine_in_share_source: 'preset',
+    not_evaluated_items: [],
     dine_in_revenue_daily: 0,
     takeaway_revenue_daily: 0,
     dine_in_customers: -1,
@@ -1660,8 +1678,9 @@ function buildSpaceModel(
       capacity_mode: 'per_sqm',
       note: '该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账',
       area_sqm: roundTo(area, 2),
-      util_rate: roundTo(utilRatePerSqm, 4),
-      indoor_area_sqm: roundTo(area * utilRatePerSqm, 2),
+      // v2.10.69：per_sqm 不切后厨，套内/营业均按建筑面积口径（util_rate=1）
+      util_rate: 1,
+      indoor_area_sqm: roundTo(area, 2),
       operating_area_sqm: roundTo(area, 2),
       seat_source: 'not_applicable',
       // 纯外带/非餐饮：座位链不激活，占比按 0 标记（语义说明，不参与计算）
@@ -1682,12 +1701,14 @@ function buildSpaceModel(
   }
 
   // 单一参数源：外部 formats.json（经 overrides）> space-presets > 内置硬编码兜底
-  const sharedRule = (SPACE_PRESETS.rules as ReadonlyArray<{
+  const rulesTS = SPACE_PRESETS.rules as ReadonlyArray<{
     pattern: string; key?: string; label?: string; capacity_mode?: CapacityMode
     kitchen: number | null; seat: number | null; turn: number | null
     cap: number | null; rps: number | null; tmin: number; tmax: number
-    dine_in_share?: number
-  }>).find((r) => new RegExp(r.pattern).test(formatCode))
+    dine_in_share?: number; aliases?: string
+  }>
+  const _aliasRule = rulesTS.find((r) => r.aliases && new RegExp(r.aliases).test(formatCode))
+  const sharedRule = _aliasRule ?? rulesTS.find((r) => new RegExp(r.pattern).test(formatCode))
   const presetBase = sharedRule
     ? { kitchenRatio: sharedRule.kitchen ?? 0, seatAreaSqm: sharedRule.seat ?? 0,
         normalTurnover: sharedRule.turn ?? 0, turnoverCap: sharedRule.cap ?? 0,
@@ -1772,6 +1793,8 @@ function buildSpaceModel(
   // v2.10.68：座位链只服务堂食。总客流乘占比得堂食客流，翻台/利用率/产能校验
   // 全部改用堂食口径；坪效类指标仍按全店口径（成本反推，与营收拆分无关）。
   const dineInShare = preset.dineInShare
+  const dineInShareSource: 'preset' | 'input' =
+    (spaceRaw?.dine_in_share !== undefined || overridesRaw?.dine_in_share !== undefined) ? 'input' : 'preset'
   const dineInCustomers = dailyCustomers !== undefined ? dailyCustomers * dineInShare : undefined
   const dineInRevenue = values.daily_revenue * dineInShare
   const takeawayRevenue = values.daily_revenue - dineInRevenue
@@ -1823,7 +1846,7 @@ function buildSpaceModel(
     seatsKnown && ticketUsable && targetDailyRevenueCash > 0
       ? targetDailyRevenueCash * dineInShare / avgTicket! / seatsValue
       : undefined
-  const targetWithinCapacity = targetTurnover !== undefined ? targetTurnover <= preset.turnoverCap : false
+  let targetWithinCapacity = targetTurnover !== undefined ? targetTurnover <= preset.turnoverCap : false
 
   // 桌口径（行业口语常用）与输入自洽性校验
   let tableSize = readNum('table_size') ?? tableSizeOverride
@@ -1843,56 +1866,82 @@ function buildSpaceModel(
       : undefined
   const impliedDailyNormal = seatsKnown && ticketUsable ? seatsValue * preset.normalTurnover * avgTicket! : -1
   const revenueVsNormal = impliedDailyNormal > 0 ? dineInRevenue / impliedDailyNormal : -1
-  let consistency: SpaceModel['input_consistency'] = 'ok'
-  if (turnover !== undefined && preset.turnoverCap > 0 && turnover > preset.turnoverCap) {
-    consistency = 'turnover_impossible'
-  } else if (revenueVsNormal >= 0 && revenueVsNormal < 0.4) {
-    consistency = 'revenue_too_low'
-  }
-
-  const turnoverGrade = gradeTurnoverRisk(
-    turnover, preset.normalTurnover, preset.turnoverCap, preset.label,
-  )
-  // 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
+  // v2.10.69：估算来源时只关掉由估算营收驱动的判定，物理锚与保本/达标坪效不变。
+  const certified = revenueBasis !== 'benchmark_estimate'
   const ticketRange = { min: preset.ticketMin, max: preset.ticketMax }
+  let notEvaluatedItems: Array<{ item: string; reason: string }> = []
+  let consistency: SpaceModel['input_consistency'] = 'ok'
+  let turnoverGrade: ReturnType<typeof gradeTurnoverRisk>
+  let ticketMatches: boolean | null
+  let ticketNote = ''
 
-  // 客单价 ↔ 业态标签一致性：茶楼（只喝茶吃点心，50~110 元）与正餐（有菜有酒，150~400 元）不能混
-  const formatLabel = suggestTargetPayback(formatCode).label
-  const ticketMatches = avgTicket === undefined
-    ? true
-    : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max
-  const ticketNote = ticketMatches || avgTicket === undefined
-    ? ''
-    : `客单价 ${Math.round(avgTicket)} 元不在「${formatLabel}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元：`
-      + `茶楼只喝茶吃点心（客单低、翻台高），正餐有菜有酒（客单高、翻台低），两者产能基准不同，先确认业态归类再算`
+  if (!certified) {
+    notEvaluatedItems = [
+      { item: '翻台率（座口径 / 桌口径）', reason: '营业额为坪效基准估算，非门店实测' },
+      { item: '输入自洽性（营收 / 面积匹配）', reason: '估算值反推会自证矛盾' },
+      { item: '翻台风险五档', reason: '同上，判定无实测依据' },
+      { item: '容量利用率', reason: '分母含由估算营业额推出的堂食客流' },
+    ]
+    consistency = 'not_evaluated'
+    ticketMatches = null
+    turnoverGrade = { risk: 'not_evaluated', note: '营业额为业态坪效估算，翻台/产能判定不参与评价；填入实测营业额后重算', band: null }
+    targetWithinCapacity = false
+  } else {
+    if (turnover !== undefined && preset.turnoverCap > 0 && turnover > preset.turnoverCap) {
+      consistency = 'turnover_impossible'
+    } else if (revenueVsNormal >= 0 && revenueVsNormal < 0.4) {
+      consistency = 'revenue_too_low'
+    }
+    turnoverGrade = gradeTurnoverRisk(
+      turnover, preset.normalTurnover, preset.turnoverCap, preset.label,
+    )
 
-  if (!ticketMatches) warnings.push(ticketNote)
-  if (utilization !== undefined && utilization > 95) {
-    warnings.push(`容量利用率 ${utilization.toFixed(0)}%：营收假设已接近座位上限，要再增长只能加面积或提客单`)
-  }
-  if (consistency === 'turnover_impossible' && turnover !== undefined) {
-    warnings.push(
-      `翻台率 ${turnover.toFixed(2)} 次/日 超过该业态上限 ${preset.turnoverCap}：物理上不可能，`
-      + `营收、客单价、座位数至少有一个是错的`,
-    )
-  } else if (consistency === 'revenue_too_low') {
-    warnings.push(
-      `堂食营收假设 ${Math.round(dineInRevenue)} 元/日，仅为该面积常规堂食产能（${Math.round(impliedDailyNormal)} 元/日）的 `
-      + `${(revenueVsNormal * 100).toFixed(1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的`,
-    )
-  } else if (turnover !== undefined && preset.normalTurnover > 0 && turnover < preset.normalTurnover * 0.6) {
-    warnings.push(`翻台率 ${turnover.toFixed(2)} 次/日，低于该业态常规 ${preset.normalTurnover}：营收偏保守或面积偏大`)
-  }
-  if (revenuePerSqm < preset.revenuePerSqmBenchmark * 0.6) {
-    warnings.push(`坪效 ${revenuePerSqm.toFixed(0)} 元/㎡/月，低于该业态经验基准 ${preset.revenuePerSqmBenchmark}：面积利用率偏低`)
-  }
-  if (targetTurnover !== undefined && !targetWithinCapacity) {
-    warnings.push(
-      `按当前租金与面积，达到 ${targetPaybackMonths} 个月回本需 ${targetTurnover.toFixed(2)} 次/日翻台，`
-      + `超过该业态上限 ${preset.turnoverCap}：这个「面积 × 租金」组合做不出来`,
-    )
+    // 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
+    const formatLabel = preset.label
+    ticketMatches = avgTicket === undefined
+      ? null
+      : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max
+    ticketNote = avgTicket === undefined
+      ? '未提供客单价，客单价校验未计算'
+      : (ticketMatches ? ''
+        : `客单价 ${Math.round(avgTicket)} 元不在「${formatLabel}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元：`
+          + '茶楼只喝茶吃点心（客单低、翻台高），正餐有菜有酒（客单高、翻台低），两者产能基准不同，先确认业态归类再算')
+    if (avgTicket === undefined) {
+      notEvaluatedItems.push({ item: '客单价校验', reason: '未提供 avg_ticket' })
+    }
+    if (ticketMatches === false) warnings.push(ticketNote)
+
+    if (utilization !== undefined && utilization > 95) {
+      warnings.push(`容量利用率 ${utilization.toFixed(0)}%：营收假设已接近座位上限，要再增长只能加面积或提客单`)
+    }
+    if (consistency === 'turnover_impossible' && turnover !== undefined) {
+      warnings.push(
+        `翻台率 ${turnover.toFixed(2)} 次/日 超过该业态上限 ${preset.turnoverCap}：物理上不可能，`
+        + '营收、客单价、座位数至少有一个是错的',
+      )
+    } else if (consistency === 'revenue_too_low') {
+      warnings.push(
+        `堂食营收假设 ${Math.round(dineInRevenue)} 元/日，仅为该面积常规堂食产能（${Math.round(impliedDailyNormal)} 元/日）的 `
+        + `${(revenueVsNormal * 100).toFixed(1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的`,
+      )
+    } else if (turnover !== undefined && preset.normalTurnover > 0 && turnover < preset.normalTurnover * 0.6) {
+      warnings.push(`翻台率 ${turnover.toFixed(2)} 次/日，低于该业态常规 ${preset.normalTurnover}：营收偏保守或面积偏大`)
+    }
+    if (revenuePerSqm < preset.revenuePerSqmBenchmark * 0.6) {
+      warnings.push(`坪效 ${revenuePerSqm.toFixed(0)} 元/㎡/月，低于该业态经验基准 ${preset.revenuePerSqmBenchmark}：面积利用率偏低`)
+    }
+    if (targetTurnover !== undefined && !targetWithinCapacity) {
+      warnings.push(
+        `按当前租金与面积，达到 ${targetPaybackMonths} 个月回本需 ${targetTurnover.toFixed(2)} 次/日翻台，`
+        + `超过该业态上限 ${preset.turnoverCap}：这个「面积 × 租金」组合做不出来`,
+      )
+    }
   }
 
+  // 估算模式下不展示由估算营收反推的翻台数
+  const turnoverOut = certified ? turnover : undefined
+  const dineCustomersOut = certified ? dineInCustomers : undefined
+  const turnoverTablesOut = certified ? turnoverTables : undefined
   return {
     available: true,
     capacity_mode: profile.mode,
@@ -1909,10 +1958,11 @@ function buildSpaceModel(
     avg_ticket: avgTicket !== undefined ? roundTo(avgTicket, 2) : -1,
     daily_customers: dailyCustomers !== undefined ? roundTo(dailyCustomers, 1) : -1,
     dine_in_share: roundTo(dineInShare, 4),
+    dine_in_share_source: dineInShareSource,
     dine_in_revenue_daily: roundTo(dineInRevenue, 2),
     takeaway_revenue_daily: roundTo(takeawayRevenue, 2),
-    dine_in_customers: dineInCustomers !== undefined ? roundTo(dineInCustomers, 1) : -1,
-    turnover_per_day: turnover !== undefined ? roundTo(turnover, 3) : -1,
+    dine_in_customers: dineCustomersOut !== undefined ? roundTo(dineCustomersOut, 1) : -1,
+    turnover_per_day: turnoverOut !== undefined ? roundTo(turnoverOut, 3) : -1,
     breakeven_turnover_per_day: breakevenTurnover !== undefined ? roundTo(breakevenTurnover, 2) : -1,
     target_turnover_per_day: targetTurnover !== undefined ? roundTo(targetTurnover, 2) : -1,
     target_daily_revenue: targetDailyRevenue > 0 ? roundTo(targetDailyRevenue, 2) : -1,
@@ -1922,7 +1972,7 @@ function buildSpaceModel(
     normal_turnover_per_day: preset.normalTurnover,
     tables,
     table_size: tableSize,
-    turnover_tables_per_day: turnoverTables !== undefined ? roundTo(turnoverTables, 2) : -1,
+    turnover_tables_per_day: turnoverTablesOut !== undefined ? roundTo(turnoverTablesOut, 2) : -1,
     implied_daily_revenue_normal: impliedDailyNormal > 0 ? roundTo(impliedDailyNormal, 2) : -1,
     revenue_vs_normal_ratio: revenueVsNormal >= 0 ? roundTo(revenueVsNormal, 4) : -1,
     input_consistency: consistency,
@@ -1961,6 +2011,7 @@ function buildSpaceModel(
     investment_per_sqm: roundTo(investmentPerSqm, 2),
     warnings,
     defaults_used: defaultsUsed,
+    not_evaluated_items: notEvaluatedItems,
   }
 }
 
@@ -2218,6 +2269,11 @@ function runFinancials(
 ): FinancialCalcResult {
   const { values, defaulted, lowConfidence } = resolveParams(formatCode, rawParams)
 
+  // v2.10.69：营业额来源（input=实测 / benchmark_estimate=按坪效估算）。
+  // 估算值绝不参与翻台自洽判定，否则引擎拿自己的估算值判自己红。
+  let revenueBasis: 'input' | 'benchmark_estimate' = 'input'
+
+
   // 缺营业额：按该业态坪效基准估（与 Python 引擎同口径），不再静默用样例 mock 8000 元/日。
   // 非餐饮且无基准 → 明确报错，绝不套餐饮兜底值。
   if (defaulted.includes('daily_revenue') && areaSqm !== undefined && areaSqm > 0) {
@@ -2231,6 +2287,7 @@ function runFinancials(
       )
     }
     values.daily_revenue = roundTo((bench * areaSqm) / 30, 2)
+    revenueBasis = 'benchmark_estimate'
   }
 
   // 点位截流力：把「行业常规客流」调成「这个点位实际能拿到的客流」。
@@ -2358,6 +2415,7 @@ function runFinancials(
     target,
     overridesRaw,
     catchmentLevel,
+    revenueBasis,
   )
 
   const appliedOverrides = overridesRaw === undefined
@@ -2591,6 +2649,7 @@ function runFinancials(
     recommendation,
     lease_model: leaseModel,
     space_model: spaceModel,
+    revenue_basis: revenueBasis,
     param_overrides_applied: appliedOverrides,
     param_version_source: typeof overridesRaw?.param_version === 'string' ? overridesRaw.param_version : '',
     param_defaults_used: defaulted,

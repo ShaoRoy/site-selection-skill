@@ -46,28 +46,8 @@ GENERIC_DEFAULTS = {"daily_revenue": 8000, "gross_margin": 0.25, "monthly_rent":
                     "monthly_labor": 18000, "monthly_other_fixed": 6000,
                     "initial_investment": 350000, "tax_rate": 0.045, "amortization_months": 60}
 
-PAYBACK_BY_FORMAT = [
-    (r"tea_drink|milk_tea|奶茶|茶饮|咖啡", 12, "茶饮/咖啡"),
-    (r"tea_house|yumcha|早茶|茶楼|茶居|点心", 27, "全天茶楼"),
-    (r"large_|大型|酒楼|宴会", 36, "大型正餐"),
-    (r"mid_|中型", 24, "中型正餐"),
-    (r"convenience|便利店", 18, "便利店"),
-    (r"noodle|dumpling|面馆|饺子|包子|粉面|米线", 18, "面食/饺子"),
-    (r"bbq|hotpot|烧烤|烤肉|火锅", 24, "烧烤/火锅"),
-    (r"lu_cai|shandong|鲁菜|家常菜|东北菜|湘菜|川菜|徽菜|本帮菜", 24, "中式正餐"),
-    (r"fast_food|快餐|粉面|小吃", 18, "快餐/粉面"),
-]
-RENT_RATIO_BY_FORMAT = [
-    (r"tea_drink|milk_tea|奶茶|茶饮|咖啡", 0.15, 0.20, "茶饮/咖啡"),
-    (r"convenience|便利店", 0.12, 0.18, "便利店"),
-    (r"noodle|dumpling|面馆|饺子|包子|粉面|米线", 0.10, 0.15, "面食/饺子"),
-    (r"bbq|hotpot|烧烤|烤肉|火锅", 0.10, 0.16, "烧烤/火锅"),
-    (r"lu_cai|shandong|鲁菜|家常菜|东北菜|湘菜|川菜|徽菜|本帮菜", 0.11, 0.17, "中式正餐"),
-    (r"fast_food|快餐|粉面|小吃", 0.12, 0.18, "快餐/粉面"),
-    (r"tea_house|yumcha|早茶|茶楼|茶居|点心", 0.10, 0.15, "全天茶楼"),
-    (r"large_|大型|酒楼|宴会", 0.10, 0.15, "大型正餐"),
-    (r"mid_|中型", 0.12, 0.18, "中型正餐"),
-]
+# v2.10.69：回本目标与租售比线已统一到 data/space-presets.json 的
+# payback_months / rent_ratio_* 字段；此处不再维护第二张硬编码表。
 RATIO_BENCH = [
     (r"tea_drink|milk_tea|奶茶|茶饮|咖啡", (0.55, 0.72), (0.15, 0.25), (3000, 6000)),
     (r"convenience|便利店", (0.20, 0.32), (0.08, 0.15), (2000, 4000)),
@@ -113,7 +93,8 @@ def load_space_presets(path=None):
         if not pat:
             continue
         cfg = {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
-                                 "capacity_mode", "label", "key", "dine_in_share") if k in r}
+                                 "capacity_mode", "label", "key", "dine_in_share", "aliases",
+                                 "rent_ratio_healthy", "rent_ratio_warning") if k in r}
         cfg["key"] = r.get("key")
         cfg["label"] = r.get("label")
         cfg["payback_months"] = r.get("payback_months")
@@ -121,8 +102,11 @@ def load_space_presets(path=None):
     fb = d.get("fallback") or {}
     if fb:
         fb = {k: fb[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
-                                 "capacity_mode", "label", "key", "dine_in_share") if k in fb}
+                                 "capacity_mode", "label", "key", "dine_in_share",
+                                 "rent_ratio_healthy", "rent_ratio_warning") if k in fb}
         fb["payback_months"] = d["fallback"].get("payback_months")
+    fb["rent_ratio_healthy"] = d["fallback"].get("rent_ratio_healthy")
+    fb["rent_ratio_warning"] = d["fallback"].get("rent_ratio_warning")
     return rules, (fb or None), d.get("rps_by_format") or {}
 # 用户业态名 -> 基准库业态名（来自 data/formats.json 的 benchmark_format 字段）
 FORMAT_ALIASES = {}
@@ -143,7 +127,7 @@ def resolve_alias(fmt):
 def load_format_rules(path=None):
     """读取 data/formats.json，用户自定义规则排在内置表之前（优先级更高）。
     返回生效的外部规则条数。"""
-    global PAYBACK_BY_FORMAT, RENT_RATIO_BY_FORMAT, RATIO_BENCH, SPACE_BY_FORMAT
+    global RATIO_BENCH, SPACE_BY_FORMAT
     p = path or FORMATS_FILE
     if not os.path.exists(p):
         return 0
@@ -152,7 +136,7 @@ def load_format_rules(path=None):
             d = json.load(f)
     except (OSError, ValueError):
         return 0
-    pay, rent, ratio, space = [], [], [], []
+    ratio, space = [], []
     global FORMAT_ALIASES
     for f in d.get("formats") or []:
         if f.get("pattern") and f.get("benchmark_format"):
@@ -161,11 +145,7 @@ def load_format_rules(path=None):
         if not pat:
             continue
         label = f.get("label") or pat
-        if f.get("payback_months") is not None:
-            pay.append((pat, int(f["payback_months"]), label))
-        rr = f.get("rent_ratio")
-        if isinstance(rr, (list, tuple)) and len(rr) == 2:
-            rent.append((pat, float(rr[0]), float(rr[1]), label))
+        # v2.10.69：payback_months / rent_ratio 已折进 space-presets.json。
         rs = f.get("ratios") or {}
         if rs:
             gm = tuple(rs["gross_margin"]) if rs.get("gross_margin") else RATIO_FALLBACK[0]
@@ -178,8 +158,6 @@ def load_format_rules(path=None):
         # 就是被这里的 SPACE_FALLBACK.rps 覆盖成 None 的）。
         # 漏折的检查在 tools/check-space-params.py（门禁 F 项）。
     # 外部规则前置 = 优先命中
-    PAYBACK_BY_FORMAT = pay + PAYBACK_BY_FORMAT
-    RENT_RATIO_BY_FORMAT = rent + RENT_RATIO_BY_FORMAT
     RATIO_BENCH = ratio + RATIO_BENCH
     SPACE_BY_FORMAT = space + SPACE_BY_FORMAT
     return len(d.get("formats") or [])
@@ -224,13 +202,16 @@ FORMAT_RULE_COUNT = load_format_rules()
 
 
 def list_formats():
-    """列出当前生效的业态规则（外部 + 内置）"""
+    """列出当前生效的业态规则（唯一真相源：space-presets.json）"""
     out = []
-    for pat, months, label in PAYBACK_BY_FORMAT:
-        h, w, _ = next(((a, b, c) for p2, a, b, c in RENT_RATIO_BY_FORMAT if p2 == pat),
-                       (None, None, None))
-        out.append({"pattern": pat, "label": label, "payback_months": months,
-                    "rent_ratio": [h, w] if h is not None else None})
+    for pat, cfg in SPACE_BY_FORMAT:
+        out.append({
+            "pattern": pat,
+            "label": cfg.get("label") or cfg.get("key") or pat,
+            "payback_months": cfg.get("payback_months"),
+            "rent_ratio": ([cfg.get("rent_ratio_healthy"), cfg.get("rent_ratio_warning")]
+                           if cfg.get("rent_ratio_healthy") is not None else None),
+        })
     return out
 
 
@@ -242,14 +223,69 @@ def _match(table, code, default):
     return default
 
 
+def _preset_by_pattern(code, key):
+    """按 pattern 在 presets 规则里找字段；别名预检优先；payback_overrides 兜底。"""
+    # 与 space_profile 同序：别名预检 → 普通 pattern，保证回本与空间参数来自同一条规则
+    for pat, cfg in SPACE_BY_FORMAT:
+        al = cfg.get("aliases")
+        if al and re.search(al, code or ""):
+            v = cfg.get(key)
+            if v is not None:
+                return v
+    for pat, cfg in SPACE_BY_FORMAT:
+        if re.search(pat, code or ""):
+            v = cfg.get(key)
+            if v is not None:
+                return v
+    try:
+        with open(SPACE_PRESETS_FILE, encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+        for pat, ov in (d.get("payback_overrides") or {}).items():
+            if re.search(pat, code or "") and ov.get(key) is not None:
+                return ov[key]
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _preset_label(code):
+    for pat, cfg in SPACE_BY_FORMAT:
+        if cfg.get("aliases") and re.search(cfg["aliases"], code or ""):
+            return cfg.get("label")
+    for pat, cfg in SPACE_BY_FORMAT:
+        if re.search(pat, code or ""):
+            return cfg.get("label")
+    return (SPACE_FALLBACK or {}).get("label")
+
+
 def payback_for(code):
-    hit = _match(PAYBACK_BY_FORMAT, code, (24, "中型正餐"))
-    return hit[0], hit[1]
+    """唯一真相源：space-presets.json 的 payback_months。"""
+    v = _preset_by_pattern(code, "payback_months")
+    if v is None and SPACE_FALLBACK:
+        v = SPACE_FALLBACK.get("payback_months")
+    return (v if v is not None else 24), (_preset_label(code) or "未匹配业态")
 
 
 def rent_line(code):
-    hit = _match(RENT_RATIO_BY_FORMAT, code, (0.12, 0.18, "中型正餐"))
-    return hit
+    """唯一真相源：space-presets.json 的 rent_ratio_healthy/warning。
+    两个值必须来自【同一条规则】，否则会出现「茶饮健康线取 A 规则、警戒线取 B 规则」的混搭。"""
+    hit = None
+    for pat, cfg in SPACE_BY_FORMAT:
+        if cfg.get("aliases") and re.search(cfg["aliases"], code or ""):
+            hit = cfg
+            break
+    if hit is None:
+        for pat, cfg in SPACE_BY_FORMAT:
+            if re.search(pat, code or ""):
+                hit = cfg
+                break
+    if hit is None:
+        hit = SPACE_FALLBACK or {}
+    h = hit.get("rent_ratio_healthy")
+    w = hit.get("rent_ratio_warning")
+    return (float(h) if h is not None else 0.12,
+            float(w) if w is not None else 0.18,
+            (hit.get("label") or _preset_label(code) or "未匹配业态"))
 
 
 def space_profile(code):
@@ -263,14 +299,20 @@ def space_profile(code):
     """
     import re
     c = code or ""
+    # v2.10.69：别名预检先于普通 pattern。解决「西餐厅」被“餐厅”抢到中餐、
+    # 「酒楼/食堂」落兜底、「粤菜馆」未建模。别名命中视为专属规则。
+    for pat, cfg in SPACE_BY_FORMAT:
+        al = cfg.get("aliases")
+        if al and re.search(al, c):
+            return cfg, (cfg.get("capacity_mode") or "seat_turnover"), (cfg.get("rps") is not None)
     for pat, cfg in SPACE_BY_FORMAT:
         if re.search(pat, c):
-            return cfg, (cfg.get("capacity_mode") or "seat_turnover"), True
+            return cfg, (cfg.get("capacity_mode") or "seat_turnover"), (cfg.get("rps") is not None)
     if not c:
-        return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), True
+        return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), False
     for pat in FALLBACK_PATTERNS:
         if re.search(pat, c):
-            return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), True
+            return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), False
     return None, "per_sqm", False
 
 
@@ -302,11 +344,13 @@ def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
                 or space.get("revenue_per_sqm_benchmark"))
     if not has_rps and not rps_exact and not explicit:
         return None
-    rps = (explicit or rps_exact or (cfg.get("rps") if cfg else None) or 900)
+    rps = explicit or rps_exact or (cfg.get("rps") if cfg else None)
+    if rps is None:
+        return None
     try:
         rps = float(rps)
     except (TypeError, ValueError):
-        rps = 900.0
+        return None
     if rps <= 0:
         return 0.0
     return r2(rps * a / 30)
@@ -528,8 +572,15 @@ def grade_turnover_risk(turnover, normal_turnover, turnover_cap, label):
             % (t, lb, "%.2f" % band["maxReal"]), band)
 
 
-def build_space(p, code, area, space, be_daily, target, overrides, catchment=None):
+def build_space(p, code, area, space, be_daily, target, overrides, catchment=None,
+                 revenue_basis="input"):
     _profile, capacity_mode, _has_rps = space_profile(code)
+    # 兜底/未建模披露：报告据此提示「用了通用参数，不是专属业态」
+    _aliases_hit = bool(_profile and any(
+        re.search(_profile.get("aliases") or "", code or "") for _ in [0]))
+    match_kind = ("preset" if _profile and _profile.get("key") else "fallback")
+    if _profile and _profile is SPACE_FALLBACK:
+        match_kind = "fallback"
     defaults_used = []
     cfg = dict(_profile if _profile else SPACE_FALLBACK)
     for k, src in (("kitchen_ratio", "kitchen"), ("seat_area_sqm", "seat"),
@@ -555,11 +606,19 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     except (TypeError, ValueError):
         dine_share = 1.0
     dine_share = min(1.0, max(0.0, dine_share))
+    # v2.10.69：区分经验预设与调用方实测，报告据此显示口径小字
+    dine_share_source = ("input" if (space.get("dine_in_share") is not None
+                                     or overrides.get("dine_in_share") is not None)
+                         else "preset")
 
-    ticket = float(space.get("avg_ticket") or 0)
+    _ticket_raw = space.get("avg_ticket")
+    try:
+        ticket = float(_ticket_raw) if _ticket_raw not in (None, "") else -1.0
+    except (TypeError, ValueError):
+        ticket = -1.0
     note = ""
     if ticket <= 0:
-        ticket = 0
+        ticket = -1.0  # 与 TS 哨兵统一：-1 = 缺失（不是 0，0 会被报告写成「0 元｜匹配」）
     if not area or area <= 0:
         # 缺面积时也要说清「本来该走哪条模型」：非餐饮不该被写成「空间容量未计算」，
         # 它本来就不做座位评估，缺面积影响的是坪效与单方造价。
@@ -580,9 +639,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             "available": False,
             "capacity_mode": "per_sqm",
             "note": "该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账",
-            "area_sqm": r2(area), "util_rate": r2(_util_rate_for(space, overrides)),
-            "indoor_area_sqm": r2(area * _util_rate_for(space, overrides)),
-            "kitchen_ratio": None, "kitchen_area_sqm": None, "operating_area_sqm": r2(area),
+            "area_sqm": r2(area), "util_rate": 1.0,
+            "indoor_area_sqm": r2(area), "kitchen_ratio": None, "kitchen_area_sqm": None, "operating_area_sqm": r2(area),
             "seats": None, "seat_source": "not_applicable", "seat_area_sqm": None,
             "avg_ticket": ticket,
             "daily_customers": r2(p["daily_revenue"] / ticket, 1) if ticket > 0 else None,
@@ -614,7 +672,15 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     indoor = area * util_rate
     kitchen = indoor * cfg["kitchen"]
     operating = indoor - kitchen
-    seats = int(operating // cfg["seat"]) if cfg["seat"] > 0 else 0
+    seats_in = space.get("seats")
+    if seats_in is None:
+        seats_in = overrides.get("seats")
+    if seats_in is not None:
+        seats = int(seats_in)
+        seat_source = "input"
+    else:
+        seats = int(operating // cfg["seat"]) if cfg["seat"] > 0 else 0
+        seat_source = "derived"
     seats_known = seats > 0
 
     # 客流：finance() 已把 p["daily_revenue"] 乘过截流系数，
@@ -679,55 +745,82 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     # 旧实现用「营收 > 常规产能 × 1.3」判定并命名为 capacity_too_small，
     # 那是另一个魔法倍率（≈ 1.3×常规翻台），与业态 cap 参数无关，
     # 导致同一组参数两侧给出不同结论——现统一到物理上限这一个判据。
-    consistency = "ok"
+    # v2.10.69：营业额为「按坪效基准估算」时，绝不拿这个自估值去判自己。
+    # 物理锚（seat/turn/cap）与保本/达标坪效不受影响，只关掉由估算营收驱动的判定。
+    certified = revenue_basis != "benchmark_estimate"
     turn_cap = cfg.get("cap") or 0
-    if turn_cap > 0 and turnover is not None and turnover > turn_cap:
-        consistency = "turnover_impossible"
-    elif ratio >= 0 and ratio < 0.4:
-        consistency = "revenue_too_low"
-
-    # 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
     tmin, tmax = cfg["tmin"], cfg["tmax"]
-    ticket_ok = True if ticket <= 0 else (tmin <= ticket <= tmax)
-    ticket_note = ""
-    if ticket > 0 and not ticket_ok:
-        ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
-                       f"先确认业态归类再算，两类业态的产能基准不同")
 
-    warns = []
-    if consistency == "revenue_too_low":
-        warns.append(f"营收假设 {r2(p['daily_revenue'], 0)} 元/日，仅为该面积常规产能（{r2(implied, 0)} 元/日）的 "
-                     f"{r2(ratio * 100, 1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的")
-    elif consistency == "turnover_impossible":
-        warns.append(f"翻台率 {r2(turnover, 2)} 次/日 超过该业态上限 {_jsnum(turn_cap)}：物理上不可能，"
-                     f"营收、客单价、座位数至少有一个是错的")
-    elif turnover is not None and cfg["turn"] > 0 and turnover < cfg["turn"] * 0.6:
-        warns.append(f"翻台率 {r2(turnover, 2)} 次/日，低于该业态常规 {_jsnum(cfg['turn'])}：营收偏保守或面积偏大")
-    if rps < (cfg["rps"] or 0) * 0.6 and (cfg["rps"] or 0) > 0:
-        warns.append(f"坪效 {r2(rps, 0)} 元/㎡/月，低于该业态经验基准 {r2(cfg['rps'], 0)}：面积利用率偏低")
-    target_within_capacity = (tgt_turn <= turn_cap) if (tgt_turn is not None and turn_cap > 0) else False
-    if tgt_turn is not None and not target_within_capacity:
-        warns.append(f"按当前租金与面积，达到 {int(target or 0)} 个月回本需 {r2(tgt_turn, 2)} 次/日翻台，"
-                     f"超过该业态上限 {_jsnum(turn_cap)}：这个「面积 × 租金」组合做不出来")
-    if utilization is not None and utilization > 95:
-        warns.append(f"容量利用率 {utilization:.0f}%：营收假设已接近座位上限，要再增长只能加面积或提客单")
+    not_evaluated_items = []
+    if not certified:
+        not_evaluated_items = [
+            {"item": "翻台率（座口径 / 桌口径）", "reason": "营业额为坪效基准估算，非门店实测"},
+            {"item": "输入自洽性（营收 / 面积匹配）", "reason": "估算值反推会自证矛盾"},
+            {"item": "翻台风险五档", "reason": "同上，判定无实测依据"},
+            {"item": "容量利用率", "reason": "分母含由估算营业额推出的堂食客流"},
+        ]
+        consistency = "not_evaluated"
+        ticket_ok = None
+        ticket_note = "未提供客单价，客单价校验未计算"
+        target_within_capacity = False
+        risk, risk_note, band = "not_evaluated", "营业额为业态坪效估算，翻台/产能判定不参与评价；填入实测营业额后重算", None
+        warns = []
+    else:
+        consistency = "ok"
+        if turn_cap > 0 and turnover is not None and turnover > turn_cap:
+            consistency = "turnover_impossible"
+        elif ratio >= 0 and ratio < 0.4:
+            consistency = "revenue_too_low"
 
-    # 翻台风险分级（五档）：与 TS 引擎同读 data/space-presets.json 的 turnover_bands
-    risk, risk_note, band = grade_turnover_risk(
-        turnover, cfg["turn"], cfg["cap"], cfg.get("label") or code)
+        # 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
+        ticket_ok = None if ticket <= 0 else (tmin <= ticket <= tmax)
+        ticket_note = ""
+        if ticket <= 0:
+            ticket_note = "未提供客单价，客单价校验未计算"
+        elif not ticket_ok:
+            ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
+                           f"先确认业态归类再算，两类业态的产能基准不同")
+        if ticket <= 0:
+            not_evaluated_items.append({"item": "客单价校验", "reason": "未提供 avg_ticket"})
+
+        warns = []
+        if consistency == "revenue_too_low":
+            warns.append(f"营收假设 {r2(p['daily_revenue'], 0)} 元/日，仅为该面积常规产能（{r2(implied, 0)} 元/日）的 "
+                         f"{r2(ratio * 100, 1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的")
+        elif consistency == "turnover_impossible":
+            warns.append(f"翻台率 {r2(turnover, 2)} 次/日 超过该业态上限 {_jsnum(turn_cap)}：物理上不可能，"
+                         f"营收、客单价、座位数至少有一个是错的")
+        elif turnover is not None and cfg["turn"] > 0 and turnover < cfg["turn"] * 0.6:
+            warns.append(f"翻台率 {r2(turnover, 2)} 次/日，低于该业态常规 {_jsnum(cfg['turn'])}：营收偏保守或面积偏大")
+        if rps < (cfg["rps"] or 0) * 0.6 and (cfg["rps"] or 0) > 0:
+            warns.append(f"坪效 {r2(rps, 0)} 元/㎡/月，低于该业态经验基准 {r2(cfg['rps'], 0)}：面积利用率偏低")
+        target_within_capacity = (tgt_turn <= turn_cap) if (tgt_turn is not None and turn_cap > 0) else False
+        if tgt_turn is not None and not target_within_capacity:
+            warns.append(f"按当前租金与面积，达到 {int(target or 0)} 个月回本需 {r2(tgt_turn, 2)} 次/日翻台，"
+                         f"超过该业态上限 {_jsnum(turn_cap)}：这个「面积 × 租金」组合做不出来")
+        if utilization is not None and utilization > 95:
+            warns.append(f"容量利用率 {utilization:.0f}%：营收假设已接近座位上限，要再增长只能加面积或提客单")
+
+        # 翻台风险分级（五档）：与 TS 引擎同读 data/space-presets.json 的 turnover_bands
+        risk, risk_note, band = grade_turnover_risk(
+            turnover, cfg["turn"], cfg["cap"], cfg.get("label") or code)
+
+    # 估算模式下不展示由估算营收反推的翻台数（避免读者拿它当实测复核）
+    turnover_out = turnover if certified else None
+    dine_customers_out = dine_customers if certified else None
 
     return {
         "available": True, "capacity_mode": capacity_mode, "note": "",
         "area_sqm": r2(area), "util_rate": r2(util_rate, 4), "indoor_area_sqm": r2(indoor),
         "kitchen_ratio": cfg["kitchen"],
         "kitchen_area_sqm": r2(kitchen), "operating_area_sqm": r2(operating),
-        "seats": seats, "seat_source": "derived", "seat_area_sqm": cfg["seat"],
+        "seats": seats, "seat_source": seat_source, "seat_area_sqm": cfg["seat"],
         "avg_ticket": r2(ticket, 2), "daily_customers": r2(customers, 1) if customers is not None else -1,
-        "dine_in_share": r2(dine_share, 4),
+        "dine_in_share": r2(dine_share, 4), "dine_in_share_source": dine_share_source,
         "dine_in_revenue_daily": r2(dine_revenue),
         "takeaway_revenue_daily": r2(takeaway_revenue),
-        "dine_in_customers": r2(dine_customers, 1) if dine_customers is not None else -1,
-        "turnover_per_day": r2(turnover, 3) if turnover is not None else -1,
+        "dine_in_customers": r2(dine_customers_out, 1) if dine_customers_out is not None else -1,
+        "turnover_per_day": r2(turnover_out, 3) if turnover_out is not None else -1,
         "breakeven_turnover_per_day": r2(be_turn, 2) if be_turn is not None else -1,
         "target_turnover_per_day": r2(tgt_turn, 2) if tgt_turn is not None else -1,
         "target_daily_revenue": r2(tgt_rev),
@@ -763,6 +856,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         "target_revenue_per_sqm_month": r2(tgt_rev * 30 / area),
         "defaults_used": defaults_used,
         "warnings": warns,
+        "not_evaluated_items": not_evaluated_items,
+        "match_kind": match_kind,
     }
     # turnover_band 由 band 派生（未匹配业态为 None）
 
@@ -877,7 +972,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     cur_ratio = p["monthly_rent"] / base["revenue"] if base["revenue"] > 0 else 0
     verdict = "healthy" if cur_ratio <= h else ("watch" if cur_ratio <= w else "breach")
 
-    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment)
+    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment, revenue_basis=revenue_basis)
     lease_model = simulate_lease(p, area, lease, target, code, target is not None)
     checks = build_ratio_checks(p, code, area, overrides)
 
@@ -1700,25 +1795,26 @@ def main():
     ap.add_argument("--formats", help="自定义业态规则路径（默认 data/formats.json）")
     ap.add_argument("--text", help="rent 子命令：待识别的口语文本")
     a = ap.parse_args()
-    def j(v):
-        """参数入口：既接受文件路径，也接受内联 JSON 字符串。
-        原实现只认文件，内联 JSON 会静默返回 {}，
-        导致参数全部回退到默认值而不报错——跨链路契约测试时被抓到。"""
+    def j(v, name):
+        """参数入口：文件或内联 JSON。v2.10.69 起非法输入硬报错，绝不静默回退 {}。"""
         if not v:
             return {}
         if os.path.exists(v):
-            return json.load(open(v, encoding="utf-8-sig"))
+            try:
+                return json.load(open(v, encoding="utf-8-sig"))
+            except (OSError, ValueError) as e:
+                raise SystemExit("%s 文件解析失败: %s" % (name, e))
         try:
             return json.loads(v)
-        except (ValueError, TypeError):
-            return {}
+        except (ValueError, TypeError) as e:
+            raise SystemExit("%s 不是合法 JSON 也不是文件路径: %r (%s)" % (name, v[:80], e))
 
     if a.cmd == "selftest":
         sys.exit(selftest())
     if a.cmd == "finance":
-        raw = j(a.params)
+        raw = j(a.params, "--params")
         raw = raw.get("params", raw)
-        res = finance(raw, a.area, j(a.lease), j(a.space), a.target, a.catchment, j(a.overrides), a.format or "")
+        res = finance(raw, a.area, j(a.lease, "--lease"), j(a.space, "--space"), a.target, a.catchment, j(a.overrides, "--overrides"), a.format or "")
     elif a.cmd == "crs":
         res = crs_guard(j(a.points), a.crs)
     elif a.cmd == "veto":
@@ -1732,7 +1828,7 @@ def main():
         n_ext = load_format_rules(a.formats) if a.formats else FORMAT_RULE_COUNT
         res = {"source": a.formats or FORMATS_FILE,
                "external_rules": n_ext,
-               "total_rules": len(PAYBACK_BY_FORMAT),
+               "total_rules": len(SPACE_BY_FORMAT),
                "rules": list_formats()}
     elif a.cmd == "rent":
         if not a.text:

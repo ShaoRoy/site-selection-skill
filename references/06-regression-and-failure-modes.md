@@ -32,9 +32,9 @@ node tools/check-text.mjs                                                 # 发�
 | `test-tools-smoke.mjs` | 18 | 渲染链（报告生成 / HTML 自包含 / 缺数据报错 / 非餐饮只出坪效），仅源码包可执行 |
 | `test-isochrone.mjs` | 16 | 等时圈：GCJ-02 ↔ WGS84 往返、境外不转换、径向插值三种边界、环闭合 |
 | `test-parity.mjs` | 375 | TS ↔ Python 逐字段比对，口径不许分叉（含 space_model 全字段 40 项） |
-| **合计** | **596** | 2 条因缺 GDAL 跳过，不算通过 |
+| **合计** | **615** | 613 通过 + 2 跳过（缺 GDAL），跳过不计通过 |
 
-**基线：596/596 通过 + typecheck 0 error + Python selftest 82/82 + grid-scan self-test 17/17 + 空间参数门禁 19/19。**
+**基线：613 通过 + 2 跳过 + typecheck 0 error + Python selftest 82/82 + grid-scan self-test 17/17 + 空间参数门禁 19/19。**
 
 ## 二、失败模式台账（踩过的坑，按症状索引）
 
