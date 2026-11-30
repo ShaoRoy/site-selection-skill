@@ -5,7 +5,7 @@ display_name_en: Site Selection Feasibility Expert
 description: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_zh: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_en: "Three-stage site selection SOP with dual-source GIS: trade-area screening, on-site due diligence, financial lock-in; includes interception grading, rent-ceiling back-calculation, lease cash flow, space-capacity reconciliation, assumption ledger and sensitivity analysis."
-version: 2.10.65
+version: 2.10.66
 author: "ShaoRoy"
 examples_zh:
   - "帮我评估广州市荔湾区扬韬广场 1200㎡ 的铺位，月租 18 万，投 340 万，做粤菜正餐"
@@ -41,7 +41,7 @@ examples_en:
 
 ```bash
 cd <本 SKILL.md 所在目录>                  # 例：~/.claude/skills/site-report
-python scripts/site_core.py selftest      # 58 条断言，验证引擎可用
+python scripts/site_core.py selftest      # 63 条断言，验证引擎可用
 ```
 
 **没有 Key 也能做的事**：`finance` / `crs` / `veto` / `dedupe` / `geo` / `benchmark`
@@ -279,13 +279,15 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
   逻辑：大店营业额基数大，租金占比应当更低；小店坪效高，可承受更高占比。行业整体 10%~15% 为健康，>20% 基本难做。
   `rent_ratio_hint` 给出一句话判读（当前值相对两条线的位置与差值），报告须原样引用；**不要只写「偏高」而不给数字**。
 - **空间容量与盈亏平衡（`space_model`）**：传 `area_sqm` 与 `space{kitchen_ratio, seat_area_sqm, seats, avg_ticket, daily_customers}`。
-  **先看 `capacity_mode`，两条公式互不套用**：`seat_turnover`（餐饮堂食）出厨房/营业面积、座位数、翻台率、坪效、单方造价、保本营业额（日/月）、保本客单量；
-  `per_sqm`（非餐饮：便利店、零售、生活服务、教培、仓配）只出坪效、单方造价与保本营业额，**座位 / 翻台 / 产能校验一律不产出**。
+  **先看 `capacity_mode`，两条公式互不套用**：`seat_turnover`（餐饮堂食）出厨房/营业面积、座位数、翻台率、保本坪效、达标坪效、单方造价、保本营业额（日/月）、保本客单量，以及「达标翻台是否在业态上限内」的可行性判定；
+  `per_sqm`（非餐饮：便利店、零售、生活服务、教培、仓配）只出保本坪效、达标坪效、单方造价与保本营业额，**座位 / 翻台 / 产能校验一律不产出**。
   · **缺面积则整段不计算**，报告写「未计算（原因）」，不得用估算补；`seat_turnover` 下缺座位数或客单价时翻台率记 `-1` 并注明缺哪项，**禁止推算**。
   · **三条自动告警（仅 `seat_turnover`）**：翻台率 < 0.5 次/日（面积过大或营收估低）、坪效低于经验基准 60%（面积利用率低）、容量利用率 > 95%（已到座位上限，再增长只能加面积或提客单）。
     非餐饮没有这三条，不要拿餐饮阈值去套。
   · **非餐饮的产能陈述纪律**：不得写「座位不足 / 翻台偏低 / 面积与营收不匹配」这类结论——它没有座位这个约束。
-    要判断「这个面积正常能做多少」，只能用同城同业态坪效 × 面积，或让客户给实测营业额。
+  · **坪效只有一个方向：反推门槛，不预测营业额**。`保本坪效 = 保本月营业额 ÷ 建筑面积`、`达标坪效 = 按目标回本期反推的月营业额 ÷ 建筑面积`，两者都由租金、人力、摊销、毛利率反推，**不含客流假设**。
+    报告**不展示**「实际坪效 = 营业额 ÷ 面积」——那只是单位换算，客户会误以为是我们算出来的；判盈亏直接用营业额绝对值。
+    需要判断「这个面积能不能做到」时：餐饮看达标翻台是否 ≤ 业态上限；非餐饮**只能回答做不到判断**，如实说「能不能做到本工具判不了」。
   · **翻台率口径（务必分清）**：
     `座翻台 = 日客流 ÷ 座位数`；`桌翻台 = (日客流 ÷ 桌均人数) ÷ 桌数 = 桌次 ÷ 桌数`。
     桌均人数与「座位数÷桌数」一致时两者**数值相同**，别把它们说成差几倍；只有实际每桌坐不满、或给了真实桌数时才分叉。
@@ -331,7 +333,7 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
 | `references/03-data-and-governance.md` | 采数据时：高德/腾讯接口、L3 数据治理、坐标系、空间分析、否决规则包、工具链顺序、翻译层、业态档案 |
 | `references/04-output-templates.md` | 写报告时：九段骨架的填充细则（按第 1 筛 / 第 1.5+2 筛 / 第 3 筛三个场景） |
 | `references/05-ops-and-troubleshooting.md` | 跑不通时：Docker/Valhalla、WorldPop 人口栅格、降级策略 |
-| `references/06-regression-and-failure-modes.md` | 改完东西后：自动化基线 326 条、失败模式台账（按症状索引）、最近版本变更摘要 |
+| `references/06-regression-and-failure-modes.md` | 改完东西后：自动化基线 371 条、失败模式台账（按症状索引）、最近版本变更摘要 |
 | `references/07-preferences.md` | **动手前先读**：三条已定口径 + 数据纪律 + 口径细节 + 工程约定。与 SKILL.md 冲突时以它为准 |
 | `references/08-business-guide.md` | **用户问「怎么用」时**：怎么提需求（三句话 + 分档）· 报告怎么读（先看三处 / 四个误读）· 哪些指标能调（A 自填 / B 业态默认 / C 扫描旋钮）。纯业务视角、不含命令，适合直接转给决策人 |
 

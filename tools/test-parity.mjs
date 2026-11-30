@@ -282,6 +282,40 @@ function compare(c, ts, py) {
       }
     }
   }
+
+  // ── space_model：此前整块没参与比对 ──
+  // 后果是「保本 1.29 次/日，24 个月回本只需 0.38 次/日」这种方向性分叉一路漏到发版。
+  // 只比语义稳定的字段；revenue_per_sqm_benchmark 的「无基准」哨兵两边不同（Python null / TS 0），
+  // 故意排除，避免把哨兵差异当成口径差异。
+  const tsSp = ts.space_model ?? {}
+  const pySp = py.space_model ?? {}
+  // 哨兵归一：TS 用 -1、Python 用 null，都表示「不产出这个数」
+  const sVal = (v) => (v === null || v === undefined ? -1 : v)
+  const SPACE_NUM_FIELDS = [
+    'area_sqm',
+    'kitchen_area_sqm',
+    'operating_area_sqm',
+    'seats',
+    'turnover_per_day',
+    'breakeven_turnover_per_day',
+    'target_turnover_per_day',
+    'target_daily_revenue',
+    'revenue_per_sqm_month',
+    'breakeven_revenue_monthly',
+    'breakeven_revenue_per_sqm_month',
+    'target_revenue_per_sqm_month',
+    'investment_per_sqm',
+    'implied_daily_revenue_normal',
+  ]
+  for (const f of SPACE_NUM_FIELDS) {
+    record(`${c.name} · space_model.${f}`, near(sVal(tsSp[f]), sVal(pySp[f])), {
+      ts: tsSp[f],
+      py: pySp[f],
+    })
+  }
+  for (const f of ['capacity_mode', 'seat_source', 'input_consistency', 'available']) {
+    record(`${c.name} · space_model.${f}`, tsSp[f] === pySp[f], { ts: tsSp[f], py: pySp[f] })
+  }
 }
 
 // ───────────────────────── 主流程 ─────────────────────────
@@ -307,7 +341,14 @@ function comparePerSqm(c, ts, py) {
   record(`${c.name} · 均不产出座位数`, noSeat(a.seats) && noSeat(b.seats), { ts: a.seats, py: b.seats })
   record(`${c.name} · 均不产出翻台率`, noSeat(a.turnover_per_day) && noSeat(b.turnover_per_day),
     { ts: a.turnover_per_day, py: b.turnover_per_day })
-  for (const f of ['revenue_per_sqm_month', 'investment_per_sqm', 'breakeven_revenue_monthly']) {
+  for (const f of [
+    'revenue_per_sqm_month',
+    'investment_per_sqm',
+    'breakeven_revenue_monthly',
+    'breakeven_revenue_per_sqm_month',
+    'target_daily_revenue',
+    'target_revenue_per_sqm_month',
+  ]) {
     record(`${c.name} · ${f}`, near(a[f], b[f]), { ts: a[f], py: b[f] })
   }
 }

@@ -1573,6 +1573,10 @@ export interface SpaceModel {
   revenue_per_sqm_benchmark: number
   /** 保本营业额（月） */
   breakeven_revenue_monthly: number
+  /** 保本坪效（元/㎡/月，按建筑面积计）：做不到这个数就是亏 */
+  breakeven_revenue_per_sqm_month: number
+  /** 达标坪效（元/㎡/月，按建筑面积计）：目标回本期需要做到的坪效 */
+  target_revenue_per_sqm_month: number
   /** 保本客单量（单/日）；无客单价时为 -1 */
   breakeven_customers_daily: number
   /** 单方造价（元/㎡，= 初始投入 ÷ 建筑面积） */
@@ -1645,6 +1649,8 @@ function buildSpaceModel(
     revenue_per_sqm_month: 0,
     revenue_per_sqm_benchmark: 0,
     breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
+    breakeven_revenue_per_sqm_month: -1,
+    target_revenue_per_sqm_month: -1,
     breakeven_customers_daily: -1,
     investment_per_sqm: 0,
     warnings: [],
@@ -1666,6 +1672,20 @@ function buildSpaceModel(
     }
   }
 
+  // 达标营业额：与 Python 引擎同一条式子（含固定成本与摊销）。
+  // 只算「投资 ÷ 回本月」会得出比保本还低的目标——方向性错误，见 CHANGELOG 2.10.66。
+  const contribForTarget = values.gross_margin - values.tax_rate
+  const monthlyFixedForTarget = values.monthly_rent + values.monthly_labor + values.monthly_other_fixed
+  const amortForTarget = values.amortization_months > 0
+    ? values.initial_investment / values.amortization_months
+    : 0
+  const investSliceForTarget = targetPaybackMonths > 0
+    ? values.initial_investment / targetPaybackMonths
+    : 0
+  const targetDailyRevenueForSpace = contribForTarget > 0
+    ? (investSliceForTarget + monthlyFixedForTarget + amortForTarget) / contribForTarget / 30
+    : 0
+
   if (profile.mode === 'per_sqm') {
     return {
       ...empty,
@@ -1679,6 +1699,9 @@ function buildSpaceModel(
       revenue_per_sqm_month: roundTo((values.daily_revenue * 30) / area, 2),
       revenue_per_sqm_benchmark: profile.revenuePerSqmBenchmark ?? 0,
       breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
+      breakeven_revenue_per_sqm_month: roundTo((breakevenDaily * 30) / area, 2),
+      target_daily_revenue: roundTo(targetDailyRevenueForSpace, 2),
+      target_revenue_per_sqm_month: roundTo((targetDailyRevenueForSpace * 30) / area, 2),
       investment_per_sqm: roundTo(values.initial_investment / area, 2),
       warnings: ['非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）'],
     }
@@ -1739,15 +1762,19 @@ function buildSpaceModel(
   const avgTicket = readNum('avg_ticket')
   const monthlyRevenue = values.daily_revenue * 30
   const customersInput = readNum('daily_customers')
-  // 原始客流（未乘截流系数）：来自 日营业额 ÷ 客单价
-  let dailyCustomersRaw = customersInput
-  if (dailyCustomersRaw === undefined && avgTicket !== undefined && avgTicket > 0) {
-    dailyCustomersRaw = values.daily_revenue / avgTicket
-  }
-  // 截流修正后客流：财务模型已按点位截流力把营收 ×1.1 等，这里同步还原，
-  // 否则「原始 240 人」与「空间模块 264 人」会对不上，读者以为算错
+  // 截流系数：finance() 里已经把 values.daily_revenue 乘过一次，所以
+  // 「日营业额 ÷ 客单价」本身就是【截流后】客流，这里不能再乘一次。
+  // v2.10.66 修：此前 raw 与 daily 各乘一次，翻台与容量利用率整体虚高 10%，
+  // 与 Python 引擎（只算一次）分叉，且一直没被契约发现（space_model 当时不参与比对）。
   const catchmentMult = catchmentOf(catchmentCode)?.multiplier ?? 1
-  const dailyCustomers = dailyCustomersRaw !== undefined ? dailyCustomersRaw * catchmentMult : undefined
+  const catchmentDiv = catchmentMult > 0 ? catchmentMult : 1
+  const dailyCustomers = customersInput !== undefined
+    ? customersInput
+    : (values.daily_revenue > 0 && avgTicket !== undefined && avgTicket > 0
+      ? values.daily_revenue / avgTicket
+      : undefined)
+  // 原始客流（未乘截流系数）：由截流后客流除回去，只作展示对照
+  const dailyCustomersRaw = dailyCustomers !== undefined ? dailyCustomers / catchmentDiv : undefined
 
   const seatsValue = seats ?? -1
   const seatsKnown = seatsValue > 0
@@ -1917,6 +1944,8 @@ function buildSpaceModel(
     revenue_per_sqm_month: roundTo(revenuePerSqm, 2),
     revenue_per_sqm_benchmark: preset.revenuePerSqmBenchmark,
     breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
+    breakeven_revenue_per_sqm_month: roundTo((breakevenDaily * 30) / area, 2),
+    target_revenue_per_sqm_month: roundTo((targetDailyRevenue * 30) / area, 2),
     breakeven_customers_daily: avgTicket !== undefined && avgTicket > 0 ? roundTo(breakevenDaily / avgTicket, 1) : -1,
     investment_per_sqm: roundTo(investmentPerSqm, 2),
     warnings,
@@ -3315,6 +3344,16 @@ export const financialCalcTool = defineTool({
             revenue_per_sqm_month: { type: 'number', required: true, description: '坪效（元/㎡/月，按建筑面积计）' },
             revenue_per_sqm_benchmark: { type: 'number', required: true, description: '该业态坪效经验基准（元/㎡/月）' },
             breakeven_revenue_monthly: { type: 'number', required: true, description: '保本营业额（月，元）' },
+            breakeven_revenue_per_sqm_month: {
+              type: 'number',
+              required: true,
+              description: '保本坪效（元/㎡/月，按建筑面积）：由成本反推的门槛，做不到就是亏；不是营业额预测',
+            },
+            target_revenue_per_sqm_month: {
+              type: 'number',
+              required: true,
+              description: '达标坪效（元/㎡/月，按建筑面积）：按目标回本期反推的门槛，与保本坪效同口径',
+            },
             breakeven_customers_daily: { type: 'number', required: true, description: '保本客单量（单/日）；无客单价时为 -1' },
             investment_per_sqm: { type: 'number', required: true, description: '单方造价（元/㎡）= 初始投入 ÷ 建筑面积' },
             warnings: {

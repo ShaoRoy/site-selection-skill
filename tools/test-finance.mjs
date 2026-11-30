@@ -293,6 +293,28 @@ const q9 = (await tool.execute({
 check('未配置业态翻台判为 unknown', q9.turnover_risk === 'unknown')
 check('未配置业态不输出 turnover_band', q9.turnover_band === undefined)
 
+// ── 达标线必须含固定成本与摊销（v2.10.66）
+//     旧实现只算「投资 ÷ 回本月」，会得出「回本比保本还容易」的反向结论。
+//     这里刻意用一家小店（保本翻台 1.29，不是大店那种 0.17），
+//     否则「目标 > 保本」在什么公式下都成立，等于没测。
+{
+  const w = (v) => ({ value: v, source: '测试', confidence: 0.8 })
+  const PSmall = {
+    daily_revenue: w(12000), gross_margin: w(0.6), monthly_rent: w(25000),
+    monthly_labor: w(18000), monthly_other_fixed: w(6000), initial_investment: w(350000),
+  }
+  const sm = (await tool.execute({
+    store_id: 'T-TGT', format_code: 'mid_dining', params: PSmall, area_sqm: 120,
+    space: { avg_ticket: 60, seats: 38 }, target_payback_months: 24,
+  })).space_model
+  check('小店保本翻台 1.29（不是 0.17，断言才有意义）', Math.abs(sm.breakeven_turnover_per_day - 1.29) < 0.02)
+  check('目标翻台 1.83 > 保本翻台 1.29', sm.target_turnover_per_day > sm.breakeven_turnover_per_day)
+  check('达标日营业额 = 4,169.17（含固定成本与摊销）', Math.abs(sm.target_daily_revenue - 4169.17) < 0.5)
+  check('保本坪效 735.74 / 达标坪效 1,042.29',
+    Math.abs(sm.breakeven_revenue_per_sqm_month - 735.74) < 0.5
+    && Math.abs(sm.target_revenue_per_sqm_month - 1042.29) < 0.5)
+}
+
 // ── 汇总
 console.log('\n--- 断言 ---')
 let pass = 0

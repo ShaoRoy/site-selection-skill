@@ -325,6 +325,26 @@ def compute_scenario(p, key, target):
     }
 
 
+def target_revenue_daily(p, target):
+    """按目标回本期反推「日营业额要做到多少」，与 TS 引擎同一条式子。
+
+        月营业额 ×（毛利率 − 税率）= 月固定成本 + 月摊销 + 投资 ÷ 回本月
+
+    左边是税后贡献，右边是「先养店、再摊平投资」的全部月支出。
+    v2.10.65 及以前只算了「投资 ÷ 回本月」，漏掉固定成本与摊销，
+    导致「N 个月回本所需翻台」低于「保本翻台」——回本比保本还容易，
+    方向反了，且会系统性低估门槛。不要改回去。
+    """
+    contrib = p["gross_margin"] - p["tax_rate"]
+    if contrib <= 0:
+        return 0.0
+    fixed_m = p["monthly_rent"] + p["monthly_labor"] + p["monthly_other_fixed"]
+    amort_m = (p["initial_investment"] / p["amortization_months"]
+               if p["amortization_months"] > 0 else 0.0)
+    invest_slice = p["initial_investment"] / target if target and target > 0 else 0.0
+    return (invest_slice + fixed_m + amort_m) / contrib / 30
+
+
 def simulate_lease(p, area, lease, target, code, target_explicit):
     term = int(lease.get("term_years") or LEASE_DEFAULTS["term_years"])
     esc = lease.get("rent_escalation_pct")
@@ -364,9 +384,15 @@ def simulate_lease(p, area, lease, target, code, target_explicit):
     verdict = "fail" if not covers else ("tight" if ratio > 0.6 else "healthy")
     min_years = next((v for a, v in MIN_TERM_BY_AREA if area >= a), 2) if area else None
     req = r2(target * 2 / 12, 1)
+    suggested, suggested_label = payback_for(code)
     return {
         "term_years": term, "rent_escalation_pct": r2(esc, 4), "renovation_cycle_years": cycle,
         "renovation_cost": r2(reno), "base_rent": r2(base_rent),
+        # 报告里「目标回本 X 个月（某业态，业态默认）」这两格之前是 undefined——
+        # Python 侧没输出建议值，只有 TS 输出。补上，避免客户看到 "undefined 个月"。
+        "suggested_target_payback_months": suggested,
+        "suggested_target_label": suggested_label,
+        "target_explicit": bool(target_explicit),
         "monthly_net_year1": r2(gross - (base_rent + fixed_no_rent)),
         "payback_month": payback_month, "payback_year": r2(payback_month / 12, 1) if payback_month > 0 else -1,
         "ending_cumulative": r2(cum), "covers_investment": covers, "verdict": verdict,
@@ -407,7 +433,7 @@ def build_space(p, code, area, space, be_daily, target, overrides):
     if capacity_mode == "per_sqm":
         rps_v = (p["daily_revenue"] * 30) / area if area > 0 else 0
         inps_v = p["initial_investment"] / area if area > 0 else 0
-        tgt_rev_v = (p["initial_investment"] / target) / max(1e-9, (p["gross_margin"] - p["tax_rate"])) / 30
+        tgt_rev_v = target_revenue_daily(p, target)
         return {
             "available": False,
             "capacity_mode": "per_sqm",
@@ -419,6 +445,7 @@ def build_space(p, code, area, space, be_daily, target, overrides):
             "daily_customers": r2(p["daily_revenue"] / ticket, 1) if ticket > 0 else None,
             "turnover_per_day": None, "breakeven_turnover_per_day": None,
             "target_turnover_per_day": None, "target_daily_revenue": r2(tgt_rev_v),
+            "target_payback_months": int(target or 0),
             "normal_turnover_per_day": None, "turnover_cap_per_day": None,
             "implied_daily_revenue_normal": None, "revenue_vs_normal_ratio": None,
             "input_consistency": "not_applicable",
@@ -427,6 +454,8 @@ def build_space(p, code, area, space, be_daily, target, overrides):
             "revenue_per_sqm_month": r2(rps_v),
             "revenue_per_sqm_benchmark": (cfg.get("rps") if _has_rps else None),
             "breakeven_revenue_monthly": r2(be_daily * 30),
+            "breakeven_revenue_per_sqm_month": r2(be_daily * 30 / area),
+            "target_revenue_per_sqm_month": r2(tgt_rev_v * 30 / area),
             "investment_per_sqm": r2(inps_v),
             "warnings": ["非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）"],
         }
@@ -439,7 +468,7 @@ def build_space(p, code, area, space, be_daily, target, overrides):
     implied = seats * cfg["turn"] * ticket
     ratio = (p["daily_revenue"] / implied) if implied > 0 else 0
     be_turn = (be_daily / ticket / seats) if (ticket > 0 and seats > 0) else 0
-    tgt_rev = (p["initial_investment"] / target) / max(1e-9, (p["gross_margin"] - p["tax_rate"])) / 30
+    tgt_rev = target_revenue_daily(p, target)
     tgt_turn = (tgt_rev / ticket / seats) if (ticket > 0 and seats > 0) else 0
     rps = (p["daily_revenue"] * 30) / area
     inps = p["initial_investment"] / area
@@ -469,12 +498,15 @@ def build_space(p, code, area, space, be_daily, target, overrides):
         "avg_ticket": ticket, "daily_customers": r2(customers, 1),
         "turnover_per_day": r2(turnover, 2), "breakeven_turnover_per_day": r2(be_turn, 2),
         "target_turnover_per_day": r2(tgt_turn, 2), "target_daily_revenue": r2(tgt_rev),
+        "target_payback_months": int(target or 0),
         "normal_turnover_per_day": cfg["turn"], "turnover_cap_per_day": cfg["cap"],
         "implied_daily_revenue_normal": r2(implied), "revenue_vs_normal_ratio": r2(ratio, 4),
         "input_consistency": consistency, "typical_ticket_min": tmin, "typical_ticket_max": tmax,
         "ticket_matches_format": ticket_ok,
         "revenue_per_sqm_month": r2(rps), "revenue_per_sqm_benchmark": cfg["rps"],
         "breakeven_revenue_monthly": r2(be_daily * 30), "investment_per_sqm": r2(inps),
+        "breakeven_revenue_per_sqm_month": r2(be_daily * 30 / area),
+        "target_revenue_per_sqm_month": r2(tgt_rev * 30 / area),
         "warnings": warns,
     }
 
@@ -1030,6 +1062,32 @@ def selftest():
     sm_noarea_cn = (finance(P, area=0, code="mid_dining").get("space_model") or {})
     chk("餐饮缺面积仍标 seat_turnover",
         sm_noarea_cn.get("capacity_mode") == "seat_turnover")
+
+    # ── 达标线必须含固定成本与摊销（v2.10.66 修的方向性错误）──
+    # 手算：贡献率 0.60−0.045=0.555；月固定 49,000；月摊销 350000/60=5,833.33；
+    #       投资切 350000/24=14,583.33 → (49,000+5,833.33+14,583.33)/0.555/30 = 4,169.17 元/日
+    P_t = {"daily_revenue": 12000, "gross_margin": 0.60, "monthly_rent": 25000,
+           "monthly_labor": 18000, "monthly_other_fixed": 6000, "initial_investment": 350000}
+    sm_t = finance(P_t, area=120, target=24, space={"avg_ticket": 60, "seats": 38},
+                   code="mid_dining")["space_model"]
+    chk("达标日营业额含固定成本与摊销 = 4,169.17",
+        abs(sm_t["target_daily_revenue"] - 4169.17) < 0.5)
+    chk("目标翻台 > 保本翻台（回本不可能比保本更容易）",
+        sm_t["target_turnover_per_day"] > sm_t["breakeven_turnover_per_day"] > 0)
+    chk("保本坪效 735.74 / 达标坪效 1,042.29，且达标高于保本",
+        abs(sm_t["breakeven_revenue_per_sqm_month"] - 735.74) < 0.5
+        and abs(sm_t["target_revenue_per_sqm_month"] - 1042.29) < 0.5
+        and sm_t["target_revenue_per_sqm_month"] > sm_t["breakeven_revenue_per_sqm_month"])
+    chk("达标坪效与达标营业额同源（×30÷建筑面积）",
+        abs(sm_t["target_revenue_per_sqm_month"]
+            - sm_t["target_daily_revenue"] * 30 / 120) < 0.5)
+    P_nf3 = dict(P_t, gross_margin=0.45)
+    sm_nf3 = finance(P_nf3, area=120, target=24, code="apparel_store",
+                     space={"avg_ticket": 15})["space_model"]
+    chk("非餐饮也产出保本/达标坪效，且不产出座位",
+        sm_nf3.get("seats") is None
+        and abs(sm_nf3["breakeven_revenue_per_sqm_month"] - 1008.23) < 0.5
+        and abs(sm_nf3["target_revenue_per_sqm_month"] - 1428.33) < 0.5)
     chk("租期覆盖投资 verdict=healthy", L["covers_investment"] and L["verdict"] == "healthy")
     chk("租期短于面积建议下限给出警告", "建议下限 7 年" in (L["term_warning"] or ""))
 

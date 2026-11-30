@@ -96,6 +96,10 @@ try {
           revenue_per_sqm_benchmark: 3000,
           investment_per_sqm: 2916.67,
           breakeven_revenue_monthly: 239024.4,
+          breakeven_revenue_per_sqm_month: 1991.87,
+          target_daily_revenue: 9560.96,
+          target_revenue_per_sqm_month: 2390.24,
+          target_payback_months: 24,
           warnings: ['非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）'],
           defaults_used: [],
         },
@@ -114,10 +118,15 @@ try {
       ? readFileSync(join(tmp, 'probe-per-sqm.md'), 'utf8') : ''
     const nfHtml = nfRan && existsSync(join(tmp, 'probe-per-sqm.html'))
       ? readFileSync(join(tmp, 'probe-per-sqm.html'), 'utf8') : ''
-    check('非餐饮报告出「坪效与投入对账」', nfMd.includes('坪效与投入对账'))
-    check('非餐饮报告给出坪效数值', nfMd.includes('3,000 元/㎡/月') || nfMd.includes('3000 元/㎡/月'))
+    check('非餐饮报告出「坪效门槛与投入对账」', nfMd.includes('坪效门槛与投入对账'))
+    // 坪效只以「门槛」形式出现：保本线 + 达标线，都按建筑面积。
+    check('非餐饮报告给保本/达标坪效数值',
+      nfMd.includes('保本坪效') && nfMd.includes('1,991.87')
+      && nfMd.includes('达标坪效') && nfMd.includes('2,390.24'))
+    check('非餐饮报告写明不预测营业额', nfMd.includes('本工具不预测营业额'))
     check('非餐饮报告不出座位/翻台行', !nfMd.includes('| 座位数 |') && !nfMd.includes('| 翻台率 |'))
-    check('非餐饮 HTML 同样给坪效', nfHtml.includes('坪效与投入对账'))
+    check('非餐饮 HTML 同样给保本/达标坪效',
+      nfHtml.includes('坪效门槛与投入对账') && nfHtml.includes('保本坪效') && nfHtml.includes('2,390.24'))
   }
 
   // ── 3：render-map 相对路径（L5 回归）

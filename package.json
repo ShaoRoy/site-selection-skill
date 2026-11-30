@@ -1,6 +1,6 @@
 {
   "name": "site-selection-skill",
-  "version": "2.10.65",
+  "version": "2.10.66",
   "private": true,
   "description": "连锁餐饮选址评估：双源 POI · 空间分析 · 财务三档 · 报告生成",
   "scripts": {
@@ -8,7 +8,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "dev-check": "npm run typecheck && npm test",
     "check": "npm run dev-check",
-    "check:release": "npm run dev-check && node tools/test-survey-csv.mjs && node tools/test-finance.mjs && node tools/test-grid.mjs && python tools/test-worldpop.py && node tools/check-survey-data.mjs --strict && python tools/check-lockstep.py"
+    "check:release": "npm run dev-check && node tools/test-survey-csv.mjs && node tools/test-finance.mjs && node tools/test-grid.mjs && python tools/test-worldpop.py && node tools/check-survey-data.mjs --strict && python tools/check-space-params.py && python tools/check-lockstep.py"
   },
   "devDependencies": {
     "typescript": "^5.6.0"
