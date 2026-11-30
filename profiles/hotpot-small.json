@@ -1,0 +1,59 @@
+{
+  "name": "市井小火锅（100-150㎡ 商场/街铺）",
+  "category_pattern": "火锅|川渝火锅|老火锅|小火锅|串串|麻辣烫|冒菜",
+  "exclude_pattern": "火锅食材|火锅底料|火锅超市|生鲜",
+  "exclude_category_pattern": "",
+  "segments": [
+    {
+      "key": "hotpot_small",
+      "match": "小火锅|市井小火锅|一人食火锅|转转火锅",
+      "label": "市井小火锅"
+    },
+    {
+      "key": "hotpot_sichuan",
+      "match": "川渝火锅|重庆火锅|老火锅|四川火锅|毛肚火锅",
+      "label": "川渝火锅"
+    },
+    {
+      "key": "hotpot_other",
+      "match": "潮汕牛肉|打边炉|椰子鸡|猪肚鸡|豆捞",
+      "label": "其他火锅"
+    },
+    {
+      "key": "hotpot_skewer",
+      "match": "串串香|串串|麻辣烫|冒菜|钵钵鸡",
+      "label": "串串/麻辣烫"
+    }
+  ],
+  "self_segment": "hotpot_small",
+  "keywords": [
+    "小火锅",
+    "火锅",
+    "串串",
+    "麻辣烫"
+  ],
+  "scan_radius": 1200,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 120,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 80
+  },
+  "archetype": "hotpot_small",
+  "_说明": "市井小火锅 · 广州天河路商圈。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。本档案不绑定 params（不传 params 字段），用于让引擎按 data/space-presets.json 的 hotpot_small 规则测算。",
+  "_为什么不用 params": "本次刻意不给 params：调研表只提供面积/租金/人工/投资，不提供实测日营业额，让引擎走「业态坪效基准估算」路径，以验证 not_evaluated 分支的渲染口径。",
+  "_口径来源": "data/space-presets.json 的 hotpot_small 行：payback 19 月 / seat 1.9㎡ / 常态翻台 3.5 / 上限 4.2 / 客单 80~120 / 坪效 1632 元·㎡·月"
+}

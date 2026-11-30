@@ -787,7 +787,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             {"item": "翻台率（座口径 / 桌口径）", "reason": "营业额为坪效基准估算，非门店实测"},
             {"item": "输入自洽性（营收 / 面积匹配）", "reason": "估算值反推会自证矛盾"},
             {"item": "翻台风险五档", "reason": "同上，判定无实测依据"},
-            {"item": "容量利用率", "reason": "分母含由估算营业额推出的堂食客流"},
+            # v2.10.73：移除「容量利用率」——分母是「座位 × 业态翻台上限」，只依赖物理锚，
+            # 与营业额是否实测无关。此前一边声明「未计算」一边照旧算出数值，同一指标两种状态。
         ]
         if ticket <= 0:
             not_evaluated_items.append({"item": "客单价校验", "reason": "未提供 avg_ticket"})
@@ -1347,7 +1348,7 @@ def benchmark(city, fmt, **kw):
         compares.append({"item": item, "ours": ours, "benchmark": bench, "deviation_pct": dev,
                          "unit": unit, "verdict": verdict,
                          "note": "在基准 ±30% 内" if verdict == "ok" else ("高于行业基准 30% 以上" if dev > 0 else "低于行业基准 30% 以上")})
-    add("营业面积", kw.get("area"), same.get("area_sqm"), "㎡")
+    add("建筑面积", kw.get("area"), same.get("area_sqm"), "㎡")
     add("初始投资", kw.get("investment_wan"), same.get("investment_wan"), "万元")
     add("月租金", kw.get("rent_wan"), same.get("rent_wan"), "万元")
     add("客单价", kw.get("ticket"), same.get("avg_ticket"), "元")

@@ -1872,20 +1872,34 @@ function buildSpaceModel(
   let notEvaluatedItems: Array<{ item: string; reason: string }> = []
   let consistency: SpaceModel['input_consistency'] = 'ok'
   let turnoverGrade: ReturnType<typeof gradeTurnoverRisk>
-  let ticketMatches: boolean | null
-  let ticketNote = ''
+
+  // v2.10.72：客单价是纯标签校验（ticket vs 业态区间），与「营业额是否实测」无关，
+  // 必须算在 certified 判断之外。此前写在 !certified 分支里，会把「给了客单价」
+  // 报成「未提供」或「与标签不符」，而报告同一行又显示具体金额——自相矛盾。
+  const ticketMatches: boolean | null = avgTicket === undefined
+    ? null
+    : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max
+  const ticketNote = avgTicket === undefined
+    ? '未提供客单价，客单价校验未计算'
+    : (ticketMatches ? ''
+      : `客单价 ${Math.round(avgTicket)} 元不在「${preset.label}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元：`
+        + '茶楼只喝茶吃点心（客单低、翻台高），正餐有菜有酒（客单高、翻台低），两者产能基准不同，先确认业态归类再算')
 
   if (!certified) {
     notEvaluatedItems = [
       { item: '翻台率（座口径 / 桌口径）', reason: '营业额为坪效基准估算，非门店实测' },
       { item: '输入自洽性（营收 / 面积匹配）', reason: '估算值反推会自证矛盾' },
       { item: '翻台风险五档', reason: '同上，判定无实测依据' },
-      { item: '容量利用率', reason: '分母含由估算营业额推出的堂食客流' },
+      // v2.10.73：移除「容量利用率」——它的分母是「座位 × 业态翻台上限」，只依赖物理锚，
+      // 与营业额是否实测无关。此前一边声明「未计算」一边照旧算出 63.3%，同一指标两种状态。
     ]
+    if (avgTicket === undefined) {
+      notEvaluatedItems.push({ item: '客单价校验', reason: '未提供 avg_ticket' })
+    }
     consistency = 'not_evaluated'
-    ticketMatches = null
     turnoverGrade = { risk: 'not_evaluated', note: '营业额为业态坪效估算，翻台/产能判定不参与评价；填入实测营业额后重算', band: null }
-    targetWithinCapacity = false
+    // v2.10.72：不再覆盖 targetWithinCapacity —— 它在 L1849 已按 targetTurnover <= cap 算好。
+    // 该判据只依赖成本/客单/座位，与实测营业额无关；覆盖成 false 会让 JSON 与报告同一行相反。
   } else {
     if (turnover !== undefined && preset.turnoverCap > 0 && turnover > preset.turnoverCap) {
       consistency = 'turnover_impossible'
@@ -1896,16 +1910,7 @@ function buildSpaceModel(
       turnover, preset.normalTurnover, preset.turnoverCap, preset.label,
     )
 
-    // 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
-    const formatLabel = preset.label
-    ticketMatches = avgTicket === undefined
-      ? null
-      : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max
-    ticketNote = avgTicket === undefined
-      ? '未提供客单价，客单价校验未计算'
-      : (ticketMatches ? ''
-        : `客单价 ${Math.round(avgTicket)} 元不在「${formatLabel}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元：`
-          + '茶楼只喝茶吃点心（客单低、翻台高），正餐有菜有酒（客单高、翻台低），两者产能基准不同，先确认业态归类再算')
+    // 客单价标签校验已提到 certified 判断之外算好（v2.10.72），这里只补 not_evaluated 记账
     if (avgTicket === undefined) {
       notEvaluatedItems.push({ item: '客单价校验', reason: '未提供 avg_ticket' })
     }
@@ -2589,8 +2594,9 @@ function runFinancials(
   const n2 = (n: number): string => String(roundTo(n, 2))
   const pc = (n: number): string => `${roundTo(n * 100, 1)}%`
   // 台账必须与「财务测算·基准档」用同一个营业额口径。
-  // 基准档 = 原始日营业额 × 截流系数 × 情景系数(1.0)，若这里用 values.daily_revenue × 30，
-  // 台账会显示 108 万而财务表显示 118.8 万，同一份报告出现两个「月营业额」。
+  // v2.10.73：values.daily_revenue 在估算路径下**已含截流系数**（台账上一行「客流乘数」就是
+  // 6528 × 1.1 = 7180.8），所以月营业额只能写成 `7180.8 × 30`。
+  // 此前写成 `7180.8 × 1.1 × 30`，客户照着「本次代入」复算会得到 236,966，与结果栏 215,424 对不上。
   const monthlyRevenueV = perScenario.base?.revenue
     ?? values.daily_revenue * 30 * (catchmentOf(catchmentLevel)?.multiplier ?? 1)
   const grossProfitV = monthlyRevenueV * values.gross_margin
@@ -2600,7 +2606,7 @@ function runFinancials(
   const costF = SCENARIO_FACTORS.base.cost
   const baseScene = perScenario.base ?? computed[0]!.result
   const formulaTrace: FormulaRow[] = [
-    { group: '财务', metric: '月营业额（基准档）', formula: '日营业额 × 截流系数 × 30', substituted: `${n2(values.daily_revenue)} × ${catchmentOf(catchmentLevel)?.multiplier ?? 1} × 30`, result: n2(monthlyRevenueV) },
+    { group: '财务', metric: '月营业额（基准档）', formula: '日营业额 × 30', substituted: `${n2(values.daily_revenue)} × 30`, result: n2(monthlyRevenueV) },
     { group: '财务', metric: '月毛利', formula: '月营业额 × 毛利率', substituted: `${n2(monthlyRevenueV)} × ${values.gross_margin}`, result: n2(grossProfitV) },
     { group: '财务', metric: '月税费', formula: '月营业额 × 税费率（增值税及附加）', substituted: `${n2(monthlyRevenueV)} × ${values.tax_rate}`, result: n2(taxV) },
     { group: '财务', metric: '月摊销', formula: '初始投入 ÷ 摊销月数（装修与设备按年限摊，非现金）', substituted: `${n2(values.initial_investment)} ÷ ${values.amortization_months}`, result: n2(amortV) },
@@ -2622,15 +2628,24 @@ function runFinancials(
   if (spaceModel.available) {
     const ticket = spaceModel.avg_ticket
     formulaTrace.push(
-      { group: '空间', metric: '厨房面积', formula: '建筑面积 × 厨房占比', substituted: `${n2(spaceModel.area_sqm)} × ${spaceModel.kitchen_ratio}`, result: n2(spaceModel.kitchen_area_sqm) },
-      { group: '空间', metric: '营业面积', formula: '建筑面积 − 厨房面积', substituted: `${n2(spaceModel.area_sqm)} − ${n2(spaceModel.kitchen_area_sqm)}`, result: n2(spaceModel.operating_area_sqm) },
+      // v2.10.73：厨房/营业面积必须用**套内面积**推导（实用率之后的），
+      // 此前 substituted 写的是建筑面积 × 厨房占比 → 客户复算得到 37.8，与结果 24.23 对不上。
+      { group: '空间', metric: '厨房面积', formula: '套内面积 × 厨房占比', substituted: `${n2(spaceModel.indoor_area_sqm)} × ${spaceModel.kitchen_ratio}`, result: n2(spaceModel.kitchen_area_sqm) },
+      { group: '空间', metric: '营业面积', formula: '套内面积 − 厨房面积', substituted: `${n2(spaceModel.indoor_area_sqm)} − ${n2(spaceModel.kitchen_area_sqm)}`, result: n2(spaceModel.operating_area_sqm) },
       { group: '空间', metric: '座位数',
         // seat_area_sqm = -1 表示座位数是调研表直接给的，不能展示成「÷ -1」
         formula: spaceModel.seat_area_sqm > 0 ? '营业面积 ÷ 每座面积（向下取整）' : '由调研表直接输入',
         substituted: spaceModel.seat_area_sqm > 0 ? `${n2(spaceModel.operating_area_sqm)} ÷ ${spaceModel.seat_area_sqm}` : '调研表 seats 字段',
         result: `${spaceModel.seats}` },
       { group: '空间', metric: '日均客流', formula: '日营业额 ÷ 客单价', substituted: `${n2(values.daily_revenue)} ÷ ${ticket}`, result: `${spaceModel.daily_customers}` },
-      { group: '空间', metric: '翻台率（次/日）', formula: '日均客流 ÷ 座位数', substituted: `${spaceModel.daily_customers} ÷ ${spaceModel.seats}`, result: `${spaceModel.turnover_per_day}` },
+      // v2.10.73：营业额为估算时 turnover_per_day 是 −1（未计算哨兵）。
+      // 此前照旧印出「71.8 ÷ 27 = -1」，客户一算就发现 2.66 ≠ -1。判定关掉了，展示也要关。
+      { group: '空间', metric: '翻台率（次/日）',
+        formula: spaceModel.turnover_per_day > 0 ? '日均客流 ÷ 座位数' : '营业额为估算，不做翻台推算',
+        substituted: spaceModel.turnover_per_day > 0
+          ? `${n2(spaceModel.daily_customers)} ÷ ${spaceModel.seats}`
+          : '—',
+        result: spaceModel.turnover_per_day > 0 ? `${spaceModel.turnover_per_day}` : '未计算' },
       { group: '空间', metric: '应有日营收', formula: '座位数 × 业态常规翻台 × 客单价', substituted: `${spaceModel.seats} × ${spaceModel.normal_turnover_per_day} × ${ticket}`, result: n2(spaceModel.implied_daily_revenue_normal) },
       { group: '空间', metric: '营收占比', formula: '日营业额 ÷ 应有日营收', substituted: `${n2(values.daily_revenue)} ÷ ${n2(spaceModel.implied_daily_revenue_normal)}`, result: pc(spaceModel.revenue_vs_normal_ratio) },
       { group: '空间', metric: '保本翻台率', formula: '保本日营业额 ÷ 客单价 ÷ 座位数', substituted: `${n2(baseScene.breakeven_revenue_daily)} ÷ ${ticket} ÷ ${spaceModel.seats}`, result: `${spaceModel.breakeven_turnover_per_day}` },
@@ -5156,7 +5171,7 @@ export function checkBenchmark(input: {
     const dev = roundTo(((input.area_sqm - benchArea) / benchArea) * 100, 1)
     const verdict: 'ok' | 'high' | 'low' = Math.abs(dev) <= deviation_pct ? 'ok' : dev > 0 ? 'high' : 'low'
     compares.push({
-      item: '营业面积',
+      item: '建筑面积',
       ours: input.area_sqm,
       benchmark: benchArea,
       deviation_pct: dev,

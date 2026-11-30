@@ -5,7 +5,7 @@ display_name_en: Site Selection Feasibility Expert
 description: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_zh: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_en: "Three-stage site selection SOP with dual-source GIS: trade-area screening, on-site due diligence, financial lock-in; includes interception grading, rent-ceiling back-calculation, lease cash flow, space-capacity reconciliation, assumption ledger and sensitivity analysis."
-version: 2.10.72
+version: 2.10.73
 author: "ShaoRoy"
 examples_zh:
   - "帮我评估广州市荔湾区扬韬广场 1200㎡ 的铺位，月租 18 万，投 340 万，做粤菜正餐"
@@ -322,6 +322,17 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
     粤菜酒楼/大型正餐有菜有酒，客单价 150~400 元、翻台低（2.0 左右）。两者产能基准差 25% 以上，**贴错标签整段测算就废了**。
   · **客单价 ↔ 业态标签校验**：`avg_ticket` 落在该业态典型区间外时（例如标签是茶楼但客单 252 元），
     `ticket_matches_format=false` 并给出 `ticket_note`，报告必须原样引用，先让客户确认业态归类再算，不得直接出结论。
+  · **客单价 ↔ 市场校验（三态，门槛统一）**：上面那条只对**参数库自证**（100 元在不在 80~120 里），
+    不代表市场上真有人按这个价消费。所以还要拿同段竞品的高德人均（`segments[].avg_cost` + `cost_coverage`）比一次。
+    但高德 `biz_ext.cost` 在小餐饮品类覆盖率常只有 20~40%，2 家有价算出的「人均」不能当结论——按采样门槛走三态：
+    - **样本够**（有价家数 ≥ 5 **且** 有价率 ≥ 30%）且差异 ≥ 30% → 摆出两边数字与差异，提示「先确认本店客单从哪来」
+    - **样本够**且差异 < 30% → 视为一致，不提示
+    - **样本不足**（有价 ≥ 1 但不到门槛）→ 只写「样本不足，未做比对」，给出实际有价家数，并建议现场向 3~5 家同段门店询价
+    - **0 家有价** → 不提（分段表已显示「—」）
+
+    门槛写在 `tools/report.mjs` 顶部的 `TICKET_MIN_PRICED` / `TICKET_MIN_COVERAGE`，**任何门店任何业态自动套用**，
+    不需要为单个点位写特例文案。某业态若有价率天然偏低（如火锅常年 20~30%），调这两个常量而不是改文案。
+    **绝不用竞品人均反推本店客单**——它是校验基准，不是参数来源。
   · **输入自洽性校验（必做）**：用 `座位数 × 业态常规翻台 × 客单价` 反推「该面积应有的日营收」，与实际营收假设比。
     - 比值 < 40% → `input_consistency='revenue_too_low'`，报告必须红字写明「面积与营收严重不匹配」，**不要把它当成「翻台率偏低」轻轻带过**；
     - 算出的翻台 > 业态上限 → `turnover_impossible`，说明营收/客单/座位至少有一个是错的；

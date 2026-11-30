@@ -66,6 +66,11 @@ const BENCH_FORMAT_MAP = {
   wuhan_reganmian: '武汉热干面',
   xiaolongbao: '小笼包(24小时营业)',
   huntun: '馄饨店',
+  // 2026-11-30 新增火锅分段（benchmarks 库同名业态）
+  hotpot_small: '市井小火锅(粤陈记型)',
+  hotpot_sichuan: '重庆火锅(社区店)',
+  hotpot_other: '椰子鸡/粤式打边炉',
+  hotpot_skewer: '串串香/冷锅串串',
 }
 
 const args = new Map()
@@ -191,6 +196,20 @@ async function runOne(address, surveyPath) {
     reusedProbe = `${slug}-reuse-${stamp}.json`
     copyFileSync(reusePath, toPath(new URL(reusedProbe, OUT)))
     console.log(`\n♻️ 复用已有采集结果：${reuseDir}/probe.json（跳过 API 采集，0 次调用）`)
+    // v2.10.73：被复用的 probe 可能是某次 Valhalla 不可达时生成的（rings[].iso = null，
+    // source 退回 estimate），那一次的地图**没有等时圈红圈**。复用它会把这个缺陷一起带过来，
+    // 而报告看起来一切正常——只在图上看得出少了东西。必须在复用时就喊出来。
+    try {
+      const rp = JSON.parse(readFileSync(reusePath, 'utf8'))
+      const rings = Array.isArray(rp.rings) ? rp.rings : []
+      const noIso = rings.filter((r) => !r.iso || (Array.isArray(r.iso) && r.iso.length === 0))
+      if (noIso.length > 0) {
+        console.warn(`   ⚠️ 被复用的 probe 有 ${noIso.length}/${rings.length} 个圈层没有等时圈多边形`
+          + `（${noIso.map((r) => r.label).join('、')}）——地图上不会有红圈线。`)
+        console.warn('      原因多为当时 Valhalla 不可达，已退回直线估算。')
+        console.warn('      修法：不放 --reuse 完整重跑一次（docker start valhalla 后），等时圈会重算。')
+      }
+    } catch { /* probe 读不动就不管，后面流程会自己报错 */ }
   }
 
   const probeArgs = [address, `--profile=${slug}`]
@@ -709,4 +728,32 @@ if (batch) {
   console.log(`   一键打开：${toPath(new URL('open.cmd', one.dir))}（双击即可）`)
   if (!args.has('no-open')) openWithShell(toPath(new URL(`${one.briefName ?? 'report'}.html`, one.dir)))
   console.log('\n复核提示：报告里每个数字都能在 probe.json / survey.json 找到出处。')
+
+  // v2.10.73：报告生成后立刻自检两条——附录算式是否自洽、MD/HTML 是否同文。
+  // 这两类错（「7180.8 × 1.1 × 30 ≠ 215424」「MD 有句 HTML 没有」）客户看得见，
+  // 但人盯 28 条 trace 必漏，只能机器当场验。失败只告警不中断（历史 out/ 里可能有旧报告）。
+  {
+    const dirPath = toPath(one.dir).replace(/[\\/]+$/, '')
+    const probePath = toPath(new URL('probe.json', one.dir))
+    const scriptPath = (name) => toPath(new URL(`./${name}`, import.meta.url))
+    console.log('\n──────── ⑥ 报告自检 ────────')
+    const t = spawnSync(process.execPath, [scriptPath('check-trace-self.mjs'), probePath], {
+      encoding: 'utf-8', errors: 'replace',
+    })
+    console.log(`   ${t.status === 0 ? '✅' : '⚠️'} 附录自证（本次代入 vs 结果列）`)
+    if (t.status !== 0) {
+      console.log((t.stdout ?? '').split('\n')
+        .filter((l) => l.includes('本次代入') || l.includes('结果列'))
+        .map((l) => '      ' + l.trim()).join('\n'))
+    }
+    const d = spawnSync(process.execPath, [scriptPath('check-dual-render.mjs'), dirPath], {
+      encoding: 'utf-8', errors: 'replace',
+    })
+    console.log(`   ${d.status === 0 ? '✅' : '⚠️'} MD / HTML 同文（结论性短语）`)
+    if (d.status !== 0) {
+      console.log((d.stdout ?? '').split('\n')
+        .filter((l) => l.includes('仅 MD') || l.includes('仅 HTML'))
+        .map((l) => '      ' + l.trim()).join('\n'))
+    }
+  }
 }
