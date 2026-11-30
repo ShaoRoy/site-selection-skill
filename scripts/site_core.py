@@ -112,8 +112,8 @@ def load_space_presets(path=None):
         pat = r.get("pattern")
         if not pat:
             continue
-        rules.append((pat, {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax")
-                            if k in r}))
+        rules.append((pat, {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
+                                 "capacity_mode") if k in r}))
     return rules, d.get("fallback"), d.get("rps_by_format") or {}
 # 用户业态名 -> 基准库业态名（来自 data/formats.json 的 benchmark_format 字段）
 FORMAT_ALIASES = {}
@@ -183,6 +183,21 @@ if not _PRESET_FALLBACK:
         "请运行 python _patches/build-space-presets.py 生成后再启动")
 SPACE_FALLBACK = _PRESET_FALLBACK
 SPACE_BY_FORMAT = list(_PRESET_RULES)
+
+
+def _load_preset_meta(path=None):
+    """读参数源里与产能模式相关的元信息（餐饮通用词、未建模说明）。"""
+    p = path or SPACE_PRESETS_FILE
+    try:
+        with open(p, encoding="utf-8-sig") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return [], {}
+    pats = [x for x in (d.get("_fallback_patterns") or []) if isinstance(x, str)]
+    return pats, (d.get("unmodeled") or {})
+
+
+FALLBACK_PATTERNS, UNMODELED = _load_preset_meta()
 FORMAT_RULE_COUNT = load_format_rules()
 
 
@@ -215,12 +230,31 @@ def rent_line(code):
     return hit
 
 
-def space_preset(code):
+def space_profile(code):
+    """返回 (cfg, capacity_mode, has_rps)。
+
+    capacity_mode 只有两种，互不混用：
+      seat_turnover —— 餐饮堂食：座位×翻台是唯一有效的产能模型
+      per_sqm       —— 非餐饮：只做坪效与投入对账，不做座位产能评估
+    既未命中规则、也未命中餐饮通用词时 cfg 为 None、has_rps 为 False，
+    调用方必须显式要营业额，不得回落到餐饮兜底坪效。
+    """
     import re
+    c = code or ""
     for pat, cfg in SPACE_BY_FORMAT:
-        if re.search(pat, code or ""):
-            return cfg
-    return SPACE_FALLBACK
+        if re.search(pat, c):
+            return cfg, (cfg.get("capacity_mode") or "seat_turnover"), True
+    if not c:
+        return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), True
+    for pat in FALLBACK_PATTERNS:
+        if re.search(pat, c):
+            return SPACE_FALLBACK, (SPACE_FALLBACK.get("capacity_mode") or "seat_turnover"), True
+    return None, "per_sqm", False
+
+
+def space_preset(code):
+    cfg, _mode, _has = space_profile(code)
+    return cfg if cfg else SPACE_FALLBACK
 
 
 def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
@@ -238,13 +272,15 @@ def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
         a = 0.0
     if a <= 0:
         return 0.0
-    cfg = space_preset(code or "")
-    # 优先级：用户 overrides > space > 基准库精确匹配 > 业态规则 > 兜底
+    cfg, _mode, has_rps = space_profile(code or "")
+    # 优先级：用户 overrides > space > 基准库精确匹配 > 业态规则。
+    # 非餐饮且三处都没有 → 返回 None（调用方必须显式要营业额），绝不套餐饮兜底。
     rps_exact = _RPS_BY_FORMAT.get(fmt) if '_RPS_BY_FORMAT' in globals() else None
-    rps = (overrides.get("revenue_per_sqm_benchmark")
-           or space.get("revenue_per_sqm_benchmark")
-           or rps_exact
-           or cfg.get("rps") or 900)
+    explicit = (overrides.get("revenue_per_sqm_benchmark")
+                or space.get("revenue_per_sqm_benchmark"))
+    if not has_rps and not rps_exact and not explicit:
+        return None
+    rps = (explicit or rps_exact or (cfg.get("rps") if cfg else None) or 900)
     try:
         rps = float(rps)
     except (TypeError, ValueError):
@@ -342,7 +378,8 @@ def simulate_lease(p, area, lease, target, code, target_explicit):
 
 
 def build_space(p, code, area, space, be_daily, target, overrides):
-    cfg = dict(space_preset(code))
+    _profile, capacity_mode, _has_rps = space_profile(code)
+    cfg = dict(_profile if _profile else SPACE_FALLBACK)
     for k, src in (("kitchen_ratio", "kitchen"), ("seat_area_sqm", "seat"),
                    ("normal_turnover", "turn"), ("turnover_cap", "cap")):
         if overrides.get(k) is not None:
@@ -361,6 +398,34 @@ def build_space(p, code, area, space, be_daily, target, overrides):
     if not area or area <= 0:
         return {"available": False, "note": "未提供建筑面积，空间容量未计算",
                 "breakeven_revenue_monthly": r2(be_daily * 30), "turnover_per_day": -1}
+
+    # 非餐饮：座位×翻台不成立，改走坪效对账；不产出任何座位/翻台/产能字段。
+    if capacity_mode == "per_sqm":
+        rps_v = (p["daily_revenue"] * 30) / area if area > 0 else 0
+        inps_v = p["initial_investment"] / area if area > 0 else 0
+        tgt_rev_v = (p["initial_investment"] / target) / max(1e-9, (p["gross_margin"] - p["tax_rate"])) / 30
+        return {
+            "available": False,
+            "capacity_mode": "per_sqm",
+            "note": "该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账",
+            "area_sqm": r2(area),
+            "kitchen_ratio": None, "kitchen_area_sqm": None, "operating_area_sqm": r2(area),
+            "seats": None, "seat_source": "not_applicable", "seat_area_sqm": None,
+            "avg_ticket": ticket,
+            "daily_customers": r2(p["daily_revenue"] / ticket, 1) if ticket > 0 else None,
+            "turnover_per_day": None, "breakeven_turnover_per_day": None,
+            "target_turnover_per_day": None, "target_daily_revenue": r2(tgt_rev_v),
+            "normal_turnover_per_day": None, "turnover_cap_per_day": None,
+            "implied_daily_revenue_normal": None, "revenue_vs_normal_ratio": None,
+            "input_consistency": "not_applicable",
+            "typical_ticket_min": None, "typical_ticket_max": None,
+            "ticket_matches_format": None,
+            "revenue_per_sqm_month": r2(rps_v),
+            "revenue_per_sqm_benchmark": (cfg.get("rps") if _has_rps else None),
+            "breakeven_revenue_monthly": r2(be_daily * 30),
+            "investment_per_sqm": r2(inps_v),
+            "warnings": ["非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）"],
+        }
 
     kitchen = area * cfg["kitchen"]
     operating = area - kitchen
@@ -393,7 +458,8 @@ def build_space(p, code, area, space, be_daily, target, overrides):
         warns.append(f"营收是应有产能的 {r2(ratio*100,0)}%，超出该业态常规翻台上限，核实座位数与翻台假设")
 
     return {
-        "available": True, "note": note, "area_sqm": r2(area), "kitchen_ratio": cfg["kitchen"],
+        "available": True, "capacity_mode": capacity_mode, "note": note,
+        "area_sqm": r2(area), "kitchen_ratio": cfg["kitchen"],
         "kitchen_area_sqm": r2(kitchen), "operating_area_sqm": r2(operating),
         "seats": seats, "seat_source": "derived", "seat_area_sqm": cfg["seat"],
         "avg_ticket": ticket, "daily_customers": r2(customers, 1),
@@ -478,6 +544,19 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     revenue_basis = "input"
     if "daily_revenue" in defaulted:
         est = estimate_daily_revenue(code, area, space, overrides, fmt=code)
+        if est is None:
+            return {
+                "error": "missing_benchmark",
+                "format": code,
+                "capacity_mode": space_profile(code)[1],
+                "message": "该业态没有内置坪效基准，无法估算营业额；不会套用餐饮兜底值。",
+                "how_to_fix": [
+                    "用 --space '{\"revenue_per_sqm_benchmark\": 数字}' 给出该业态每㎡月营收",
+                    "或直接用 --params 提供 daily_revenue（实测或自估）",
+                    "餐饮业态请用 --format 指定已知业态码（如 mid_dining / tea_drink / fast_food）",
+                ],
+                "formula_version": FORMULA_VERSION,
+            }
         if est > 0:
             p["daily_revenue"] = est
             revenue_basis = "benchmark_estimate"
@@ -923,6 +1002,22 @@ def selftest():
     chk("租期递增 3% 自动折算为 0.03", abs(L["rent_escalation_pct"] - 0.03) < 1e-6)
     chk("租期表 5 年且租金逐年递增",
         len(L["yearly"]) == 5 and L["yearly"][-1]["rent_monthly"] > L["yearly"][0]["rent_monthly"])
+
+    # 产能模型分流：座位×翻台是餐饮堂食专属，非餐饮不得套用，也不得静默用餐饮兜底坪效。
+    r_nf = finance(P_norev, area=120, code="apparel_store")
+    chk("非餐饮缺营业额 → 明确报错 missing_benchmark",
+        isinstance(r_nf, dict) and r_nf.get("error") == "missing_benchmark")
+    r_nf2 = finance(P_norev, area=120, code="apparel_store",
+                    space={"revenue_per_sqm_benchmark": 1200})
+    sm = r_nf2.get("space_model") or {}
+    chk("非餐饮只做坪效对账，不产出座位/翻台",
+        r_nf2["per_scenario"]["base"]["revenue"] > 0
+        and sm.get("capacity_mode") == "per_sqm"
+        and sm.get("seats") is None and sm.get("turnover_per_day") is None)
+    r_cn = finance(P_norev, area=120, code="mid_dining")
+    chk("餐饮仍走座位×翻台模型",
+        r_cn["space_model"].get("capacity_mode") == "seat_turnover"
+        and r_cn["space_model"].get("seats", 0) > 0)
     chk("租期覆盖投资 verdict=healthy", L["covers_investment"] and L["verdict"] == "healthy")
     chk("租期短于面积建议下限给出警告", "建议下限 7 年" in (L["term_warning"] or ""))
 
@@ -1261,6 +1356,9 @@ def main():
                         rent_wan=a.rent_wan, ticket=a.ticket, revenue_wan=a.revenue_wan,
                         payback=a.payback, margin=a.margin)
 
+    if isinstance(res, dict) and res.get("error"):
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(2)
     text = json.dumps(res, ensure_ascii=False, indent=2)
     if a.out:
         os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)

@@ -1,3 +1,28 @@
+## 2.10.64
+
+### 变更
+
+- **空间模型按业态拆成两条公式**。此前非餐饮（服装店 / 健身房 / 培训 / 便利店）会落到餐饮兜底，
+  产出「后厨 30%、35 个座位、每座 2.4㎡」这种无意义结构，且缺营业额时静默套用 900 元/㎡/月。
+  - 餐饮堂食 → `seat_turnover`：座位 =（营业面积 − 后厨）÷ 每座面积；翻台 = 日客流 ÷ 座位；
+    保留产能上限校验与翻台告警。输出新增 `capacity_mode: "seat_turnover"`。
+  - 非餐饮 → `per_sqm`：只做坪效与投入对账，**不产出座位 / 翻台 / 产能校验**，
+    `input_consistency` 为 `not_applicable`。输出 `capacity_mode: "per_sqm"`。
+  - 便利店（`convenience`）归入 `per_sqm`——它是零售，不是堂食。
+- **非餐饮不再套餐饮兜底坪效**：既无内置基准、又未提供营业额时，`finance` 返回
+  `error: "missing_benchmark"` 并给出三种补法（`space.revenue_per_sqm_benchmark` /
+  `params.daily_revenue` / 换用餐饮业态码），CLI 退出码 2。
+- **TS 引擎同口径**：缺营业额时按「该业态坪效基准 × 面积 ÷ 30」估算，不再落 `GENERIC_DEFAULTS`
+  的样例 mock 8000 元/日；非餐饮无基准时同样报错。
+
+### 说明
+
+- 实测：`--format apparel_store --area 120` 不给营业额 → `missing_benchmark`；
+  给出 1200 元/㎡/月 → 日营业额 4,800、`capacity_mode: per_sqm`、座位与翻台均为 `null`。
+- `--format mid_dining --area 120` 仍走座位模型：38 座、后厨 30%、`seat_turnover`。
+- `selftest` 53 → **56**（+3 条：非餐饮报错 / 非餐饮只做坪效对账 / 餐饮仍走座位模型）。
+- 契约 136/136 不变；计算内核的财务公式未改，只改「空间产能」这一段的分流与缺省策略。
+
 ## 2.10.63
 
 ### 变更

@@ -1461,12 +1461,38 @@ const SPACE_DEFAULTS_FALLBACK = {
   ticketMax: SPACE_PRESETS.fallback.tmax,
 } as const
 
+/** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
+export type CapacityMode = 'seat_turnover' | 'per_sqm'
+
+const SPACE_FALLBACK_PATTERNS: readonly string[] =
+  ((SPACE_PRESETS as unknown as { _fallback_patterns?: readonly string[] })._fallback_patterns) ?? []
+
+/** 解析业态的产能模型：未命中规则、也不是餐饮通用词 → per_sqm 且无坪效基准。 */
+function spaceProfile(formatCode: string): {
+  mode: CapacityMode
+  revenuePerSqmBenchmark: number | undefined
+} {
+  const code = formatCode ?? ''
+  const rule = (SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; rps: number; capacity_mode?: CapacityMode
+  }>).find((r) => new RegExp(r.pattern).test(code))
+  if (rule !== undefined) {
+    return { mode: rule.capacity_mode ?? 'seat_turnover', revenuePerSqmBenchmark: rule.rps }
+  }
+  if (code === '' || SPACE_FALLBACK_PATTERNS.some((p) => new RegExp(p).test(code))) {
+    return { mode: 'seat_turnover', revenuePerSqmBenchmark: SPACE_DEFAULTS_FALLBACK.revenuePerSqmBenchmark }
+  }
+  return { mode: 'per_sqm', revenuePerSqmBenchmark: undefined }
+}
+
 /** 桌均人数缺省值：只用于把「座翻台」换算成行业口语的「桌翻台」。 */
 export const DEFAULT_TABLE_SIZE = 4
 
 /** 空间容量模型结果。available=false 时各数值为 0，note 说明缺什么。 */
 export interface SpaceModel {
   available: boolean
+  /** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
+  capacity_mode: CapacityMode
   note: string
   area_sqm: number
   kitchen_ratio: number
@@ -1578,6 +1604,7 @@ function buildSpaceModel(
 
   const empty: SpaceModel = {
     available: false,
+    capacity_mode: 'seat_turnover',
     note: '',
     area_sqm: 0,
     kitchen_ratio: 0,
@@ -1627,6 +1654,24 @@ function buildSpaceModel(
   const area = areaSqm ?? readNum('area_sqm')
   if (area === undefined || area <= 0) {
     return { ...empty, note: '未提供建筑面积，无法计算厨房/营业面积、座位数、翻台率与坪效' }
+  }
+
+  // 非餐饮：座位×翻台不成立 → 只做坪效与投入对账，不产出座位/翻台/产能字段。
+  const profile = spaceProfile(formatCode)
+  if (profile.mode === 'per_sqm') {
+    return {
+      ...empty,
+      available: false,
+      capacity_mode: 'per_sqm',
+      note: '该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账',
+      area_sqm: roundTo(area, 2),
+      operating_area_sqm: roundTo(area, 2),
+      revenue_per_sqm_month: roundTo((values.daily_revenue * 30) / area, 2),
+      revenue_per_sqm_benchmark: profile.revenuePerSqmBenchmark ?? 0,
+      breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
+      investment_per_sqm: roundTo(values.initial_investment / area, 2),
+      warnings: ['非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）'],
+    }
   }
 
   // 单一参数源：外部 formats.json（经 overrides）> space-presets > 内置硬编码兜底
@@ -1810,6 +1855,7 @@ function buildSpaceModel(
 
   return {
     available: true,
+    capacity_mode: profile.mode,
     note: '',
     area_sqm: roundTo(area, 2),
     kitchen_ratio: roundTo(kitchenRatio, 4),
@@ -2121,6 +2167,21 @@ function runFinancials(
   catchmentLevel?: string,
 ): FinancialCalcResult {
   const { values, defaulted, lowConfidence } = resolveParams(formatCode, rawParams)
+
+  // 缺营业额：按该业态坪效基准估（与 Python 引擎同口径），不再静默用样例 mock 8000 元/日。
+  // 非餐饮且无基准 → 明确报错，绝不套餐饮兜底值。
+  if (defaulted.includes('daily_revenue') && areaSqm !== undefined && areaSqm > 0) {
+    const profile = spaceProfile(formatCode)
+    const bench = profile.revenuePerSqmBenchmark
+      ?? (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
+    if (bench === undefined) {
+      throw new Error(
+        'missing_benchmark: 该业态没有内置坪效基准，无法估算营业额（不会套用餐饮兜底值）。'
+        + '请提供 daily_revenue 实测值，或用 space.revenue_per_sqm_benchmark 给出该业态每㎡月营收。',
+      )
+    }
+    values.daily_revenue = roundTo((bench * areaSqm) / 30, 2)
+  }
 
   // 点位截流力：把「行业常规客流」调成「这个点位实际能拿到的客流」。
   // 只在调用方显式给出等级时生效——客户已给实测营业额的话不要再乘一次。

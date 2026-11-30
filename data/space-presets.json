@@ -48,7 +48,8 @@
     "cap": 3.5,
     "rps": 900,
     "tmin": 40,
-    "tmax": 200
+    "tmax": 200,
+    "capacity_mode": "seat_turnover"
   },
   "rules": [
     {
@@ -60,7 +61,8 @@
       "tmin": 10,
       "tmax": 35,
       "pattern": "tea_drink|milk_tea|奶茶|茶饮|咖啡",
-      "rps_source": "benchmarks.json 反推（6 业态中位）"
+      "rps_source": "benchmarks.json 反推（6 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.1,
@@ -71,7 +73,8 @@
       "tmin": 5,
       "tmax": 25,
       "pattern": "convenience|便利店",
-      "rps_source": "TS 硬编码（基准库无命中）"
+      "rps_source": "TS 硬编码（基准库无命中）",
+      "capacity_mode": "per_sqm"
     },
     {
       "kitchen": 0.25,
@@ -82,7 +85,8 @@
       "tmin": 15,
       "tmax": 45,
       "pattern": "fast_food|fastfood|快餐|粉面|小吃",
-      "rps_source": "benchmarks.json 反推（3 业态中位）"
+      "rps_source": "benchmarks.json 反推（3 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.32,
@@ -93,7 +97,8 @@
       "tmin": 60,
       "tmax": 130,
       "pattern": "tea_house|yumcha|早茶|茶楼|茶居|点心",
-      "rps_source": "benchmarks.json 反推（1 业态中位）"
+      "rps_source": "benchmarks.json 反推（1 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.35,
@@ -104,7 +109,8 @@
       "tmin": 150,
       "tmax": 400,
       "pattern": "large_dining|large_yuecai|large_|酒楼|正餐大店|宴会",
-      "rps_source": "benchmarks.json 反推（1 业态中位）"
+      "rps_source": "benchmarks.json 反推（1 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.3,
@@ -115,7 +121,8 @@
       "tmin": 60,
       "tmax": 150,
       "pattern": "mid_dining|dinner|正餐|餐厅",
-      "rps_source": "benchmarks.json 反推（2 业态中位）"
+      "rps_source": "benchmarks.json 反推（2 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.35,
@@ -126,7 +133,8 @@
       "tmin": 150,
       "tmax": 400,
       "pattern": "large_|大型|酒楼",
-      "rps_source": "benchmarks.json 反推（1 业态中位）"
+      "rps_source": "benchmarks.json 反推（1 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.32,
@@ -137,7 +145,8 @@
       "tmin": 50,
       "tmax": 110,
       "pattern": "tea_house|茶楼",
-      "rps_source": "benchmarks.json 反推（1 业态中位）"
+      "rps_source": "benchmarks.json 反推（1 业态中位）",
+      "capacity_mode": "seat_turnover"
     },
     {
       "kitchen": 0.25,
@@ -148,7 +157,8 @@
       "tmin": 10,
       "tmax": 40,
       "pattern": "tea_drink|茶饮|咖啡",
-      "rps_source": "benchmarks.json 反推（6 业态中位）"
+      "rps_source": "benchmarks.json 反推（6 业态中位）",
+      "capacity_mode": "seat_turnover"
     }
   ],
   "rps_by_format": {
@@ -203,5 +213,40 @@
     "武汉热干面": 1263,
     "小笼包(24小时营业)": 1530,
     "馄饨店": 1708
+  },
+  "_capacity_modes": {
+    "seat_turnover": "餐饮堂食专属：座位=(营业面积−后厨)÷每座面积；翻台=日客流÷座位",
+    "per_sqm": "非餐饮：只做坪效与投入对账，不产出座位/翻台/产能校验"
+  },
+  "_fallback_patterns": [
+    "restaurant",
+    "cafe",
+    "coffee",
+    "dining",
+    "food",
+    "bar$",
+    "bistro",
+    "pub",
+    "餐",
+    "饭店",
+    "小吃",
+    "食堂",
+    "火锅",
+    "烧烤",
+    "酒楼",
+    "酒家",
+    "茶",
+    "粉",
+    "面馆",
+    "快餐",
+    "正餐",
+    "夜宵",
+    "烘焙",
+    "甜品"
+  ],
+  "_unmodeled_note": "既未命中规则、也未命中餐饮通用词 → 视为未建模业态：不套用任何餐饮参数，营业额须由调用方给出",
+  "unmodeled": {
+    "capacity_mode": "per_sqm",
+    "note": "该业态不在内置空间模型内（基准库 51 业态均为餐饮）：不做座位产能评估，营业额须显式提供"
   }
 }
