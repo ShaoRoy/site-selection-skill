@@ -1403,6 +1403,7 @@ const SPACE_DEFAULTS_FALLBACK = {
   ticketMin: SPACE_PRESETS.fallback.tmin,
   ticketMax: SPACE_PRESETS.fallback.tmax,
   label: SPACE_PRESETS.fallback.label ?? '通用餐饮兜底',
+  dineInShare: (SPACE_PRESETS.fallback as { dine_in_share?: number }).dine_in_share ?? 1,
 } as const
 
 /** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
@@ -1453,9 +1454,17 @@ export interface SpaceModel {
   seat_area_sqm: number
   /** 客单价；未提供时为 -1 */
   avg_ticket: number
-  /** 日均客流；无法推算时为 -1 */
+  /** 日均客流（全口径）；无法推算时为 -1 */
   daily_customers: number
-  /** 翻台率（次/日）；无法计算时为 -1 */
+  /** 堂食营收占比 [0,1]：翻台/产能只作用于堂食营收；1=纯堂食，0=纯外带 */
+  dine_in_share: number
+  /** 堂食日营收（元） */
+  dine_in_revenue_daily: number
+  /** 外带日营收（元） */
+  takeaway_revenue_daily: number
+  /** 堂食日客流（= 全口径客流 × dine_in_share） */
+  dine_in_customers: number
+  /** 翻台率（次/日，堂食口径）；无法计算时为 -1 */
   turnover_per_day: number
   /** 保本所需翻台率（次/日）：低于它必亏；无法计算时为 -1 */
   breakeven_turnover_per_day: number
@@ -1569,6 +1578,10 @@ function buildSpaceModel(
     seat_area_sqm: -1,
     avg_ticket: -1,
     daily_customers: -1,
+    dine_in_share: 1,
+    dine_in_revenue_daily: 0,
+    takeaway_revenue_daily: 0,
+    dine_in_customers: -1,
     turnover_per_day: -1,
     breakeven_turnover_per_day: -1,
     target_turnover_per_day: -1,
@@ -1651,6 +1664,11 @@ function buildSpaceModel(
       indoor_area_sqm: roundTo(area * utilRatePerSqm, 2),
       operating_area_sqm: roundTo(area, 2),
       seat_source: 'not_applicable',
+      // 纯外带/非餐饮：座位链不激活，占比按 0 标记（语义说明，不参与计算）
+      dine_in_share: 0,
+      dine_in_revenue_daily: 0,
+      takeaway_revenue_daily: roundTo(values.daily_revenue, 2),
+      dine_in_customers: -1,
       input_consistency: 'not_applicable',
       revenue_per_sqm_month: roundTo((values.daily_revenue * 30) / area, 2),
       revenue_per_sqm_benchmark: profile.revenuePerSqmBenchmark ?? 0,
@@ -1668,13 +1686,15 @@ function buildSpaceModel(
     pattern: string; key?: string; label?: string; capacity_mode?: CapacityMode
     kitchen: number | null; seat: number | null; turn: number | null
     cap: number | null; rps: number | null; tmin: number; tmax: number
+    dine_in_share?: number
   }>).find((r) => new RegExp(r.pattern).test(formatCode))
   const presetBase = sharedRule
     ? { kitchenRatio: sharedRule.kitchen ?? 0, seatAreaSqm: sharedRule.seat ?? 0,
         normalTurnover: sharedRule.turn ?? 0, turnoverCap: sharedRule.cap ?? 0,
         revenuePerSqmBenchmark: sharedRule.rps ?? 0,
         ticketMin: sharedRule.tmin, ticketMax: sharedRule.tmax,
-        label: sharedRule.label ?? formatCode }
+        label: sharedRule.label ?? formatCode,
+        dineInShare: sharedRule.dine_in_share ?? 1 }
     : SPACE_DEFAULTS_FALLBACK
   // 坪效精确匹配优先级高于 pattern 规则（与 Python 引擎一致）
   const rpsExact = (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
@@ -1689,6 +1709,9 @@ function buildSpaceModel(
     ticketMin: overrideNumber(overridesRaw, 'typical_ticket_min') ?? presetBase.ticketMin,
     ticketMax: overrideNumber(overridesRaw, 'typical_ticket_max') ?? presetBase.ticketMax,
     label: presetBase.label ?? formatCode,
+    // 堂食营收占比（v2.10.68）：翻台/产能只用堂食营收，坪效仍全店口径。
+    dineInShare: Math.min(1, Math.max(0,
+      overrideNumber(overridesRaw, 'dine_in_share') ?? readNum('dine_in_share') ?? presetBase.dineInShare)),
   }
   const tableSizeOverride = overrideNumber(overridesRaw, 'table_size')
   const defaultsUsed: string[] = []
@@ -1746,18 +1769,25 @@ function buildSpaceModel(
   // 原始客流（未乘截流系数）：由截流后客流除回去，只作展示对照
   const dailyCustomersRaw = dailyCustomers !== undefined ? dailyCustomers / catchmentDiv : undefined
 
+  // v2.10.68：座位链只服务堂食。总客流乘占比得堂食客流，翻台/利用率/产能校验
+  // 全部改用堂食口径；坪效类指标仍按全店口径（成本反推，与营收拆分无关）。
+  const dineInShare = preset.dineInShare
+  const dineInCustomers = dailyCustomers !== undefined ? dailyCustomers * dineInShare : undefined
+  const dineInRevenue = values.daily_revenue * dineInShare
+  const takeawayRevenue = values.daily_revenue - dineInRevenue
+
   const seatsValue = seats ?? -1
   const seatsKnown = seatsValue > 0
-  const turnover = seatsKnown && dailyCustomers !== undefined && dailyCustomers > 0
-    ? dailyCustomers / seatsValue
+  const turnover = seatsKnown && dineInCustomers !== undefined && dineInCustomers > 0
+    ? dineInCustomers / seatsValue
     : undefined
   // 容量利用率：分母是「座位数 × 业态翻台上限」，不是「座位数 × 常规翻台」，
   // 所以它与翻台率不是一回事，报告里必须写全名，不能简称「利用率」并排放在翻台率旁
   const capacityCustomers = seatsKnown ? seatsValue * preset.turnoverCap : 0
-  const utilization = capacityCustomers > 0 && dailyCustomers !== undefined
-    ? (dailyCustomers / capacityCustomers) * 100
+  const utilization = capacityCustomers > 0 && dineInCustomers !== undefined
+    ? (dineInCustomers / capacityCustomers) * 100
     : undefined
-  const utilizationBasis = `座位数 ${seatsValue} × 业态翻台上限 ${preset.turnoverCap}`
+  const utilizationBasis = `座位数 ${seatsValue} × 业态翻台上限 ${preset.turnoverCap}（堂食客流口径）`
 
   const revenuePerSqm = monthlyRevenue / area
   const investmentPerSqm = values.initial_investment / area
@@ -1784,14 +1814,14 @@ function buildSpaceModel(
   const targetDailyRevenueCash = requiredMonthlyRevenueCash / 30
   const ticketUsable = avgTicket !== undefined && avgTicket > 0
   const breakevenTurnover =
-    seatsKnown && ticketUsable ? breakevenDaily / avgTicket! / seatsValue : undefined
+    seatsKnown && ticketUsable ? breakevenDaily * dineInShare / avgTicket! / seatsValue : undefined
   const targetTurnover =
     seatsKnown && ticketUsable && targetDailyRevenue > 0
-      ? targetDailyRevenue / avgTicket! / seatsValue
+      ? targetDailyRevenue * dineInShare / avgTicket! / seatsValue
       : undefined
   const targetTurnoverCash =
     seatsKnown && ticketUsable && targetDailyRevenueCash > 0
-      ? targetDailyRevenueCash / avgTicket! / seatsValue
+      ? targetDailyRevenueCash * dineInShare / avgTicket! / seatsValue
       : undefined
   const targetWithinCapacity = targetTurnover !== undefined ? targetTurnover <= preset.turnoverCap : false
 
@@ -1806,12 +1836,13 @@ function buildSpaceModel(
   // 桌口径：桌翻台 = (客流 ÷ 桌均人数) ÷ 桌数 = 桌次 ÷ 桌数。
   // 注意：桌均人数与座位/桌数一致时，它与座翻台在数学上相等；
   // 只有「实际每桌坐不满」或「给了真实桌数（与 座位÷桌均人数 不符）」时才会分叉。
+  // 桌口径同样只算堂食（与座口径同源），否则茶饮座口径 4.4 次、桌口径 15.9 次自相矛盾
   const turnoverTables =
-    tables > 0 && dailyCustomers !== undefined && tableSize > 0
-      ? dailyCustomers / tableSize / tables
+    tables > 0 && dineInCustomers !== undefined && tableSize > 0
+      ? dineInCustomers / tableSize / tables
       : undefined
   const impliedDailyNormal = seatsKnown && ticketUsable ? seatsValue * preset.normalTurnover * avgTicket! : -1
-  const revenueVsNormal = impliedDailyNormal > 0 ? values.daily_revenue / impliedDailyNormal : -1
+  const revenueVsNormal = impliedDailyNormal > 0 ? dineInRevenue / impliedDailyNormal : -1
   let consistency: SpaceModel['input_consistency'] = 'ok'
   if (turnover !== undefined && preset.turnoverCap > 0 && turnover > preset.turnoverCap) {
     consistency = 'turnover_impossible'
@@ -1846,7 +1877,7 @@ function buildSpaceModel(
     )
   } else if (consistency === 'revenue_too_low') {
     warnings.push(
-      `营收假设 ${Math.round(values.daily_revenue)} 元/日，仅为该面积常规产能（${Math.round(impliedDailyNormal)} 元/日）的 `
+      `堂食营收假设 ${Math.round(dineInRevenue)} 元/日，仅为该面积常规堂食产能（${Math.round(impliedDailyNormal)} 元/日）的 `
       + `${(revenueVsNormal * 100).toFixed(1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的`,
     )
   } else if (turnover !== undefined && preset.normalTurnover > 0 && turnover < preset.normalTurnover * 0.6) {
@@ -1877,6 +1908,10 @@ function buildSpaceModel(
     seat_area_sqm: seatAreaSqm !== undefined && seatAreaSqm > 0 ? roundTo(seatAreaSqm, 2) : -1,
     avg_ticket: avgTicket !== undefined ? roundTo(avgTicket, 2) : -1,
     daily_customers: dailyCustomers !== undefined ? roundTo(dailyCustomers, 1) : -1,
+    dine_in_share: roundTo(dineInShare, 4),
+    dine_in_revenue_daily: roundTo(dineInRevenue, 2),
+    takeaway_revenue_daily: roundTo(takeawayRevenue, 2),
+    dine_in_customers: dineInCustomers !== undefined ? roundTo(dineInCustomers, 1) : -1,
     turnover_per_day: turnover !== undefined ? roundTo(turnover, 3) : -1,
     breakeven_turnover_per_day: breakevenTurnover !== undefined ? roundTo(breakevenTurnover, 2) : -1,
     target_turnover_per_day: targetTurnover !== undefined ? roundTo(targetTurnover, 2) : -1,
@@ -1920,7 +1955,9 @@ function buildSpaceModel(
     breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
     breakeven_revenue_per_sqm_month: roundTo((breakevenDaily * 30) / area, 2),
     target_revenue_per_sqm_month: roundTo((targetDailyRevenue * 30) / area, 2),
-    breakeven_customers_daily: avgTicket !== undefined && avgTicket > 0 ? roundTo(breakevenDaily / avgTicket, 1) : -1,
+    // 保本客单量按堂食口径：座位只服务堂食，外带不占座位（v2.10.68）
+    breakeven_customers_daily: avgTicket !== undefined && avgTicket > 0
+      ? roundTo(breakevenDaily * dineInShare / avgTicket, 1) : -1,
     investment_per_sqm: roundTo(investmentPerSqm, 2),
     warnings,
     defaults_used: defaultsUsed,

@@ -109,6 +109,19 @@ def evaluate(rule, util_rate):
         "seats_sample": None, "band": None,
     }
 
+    # I：堂食营收占比（v2.10.68），必须在 [0,1]；座位模型规则必须有该字段
+    dine = rule.get("dine_in_share")
+    if mode == "seat_turnover":
+        if dine is None:
+            issues.append("座位模型规则缺少 dine_in_share（堂食营收占比）")
+        else:
+            try:
+                d = float(dine)
+                if not (0 <= d <= 1):
+                    issues.append(f"dine_in_share={d:g} 越界，应在 [0,1]")
+            except (TypeError, ValueError):
+                issues.append(f"dine_in_share={dine!r} 不是数字")
+
     if mode != "seat_turnover":
         # G：非餐饮不得带座位/翻台概念
         for k in ("seat", "turn", "cap"):

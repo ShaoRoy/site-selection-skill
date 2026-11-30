@@ -328,6 +328,35 @@ check('未建模业态不输出 turnover_band', q9.turnover_band === undefined)
     && Math.abs(sm.target_revenue_per_sqm_month - 1042.29) < 0.5)
 }
 
+// ── 堂食/外带拆分（v2.10.68）：茶饮占比 0.3，翻台只用堂食营收
+{
+  const w = (v) => ({ value: v, source: '测试', confidence: 0.8 })
+  const P = {
+    daily_revenue: w(12000), gross_margin: w(0.6), monthly_rent: w(25000),
+    monthly_labor: w(18000), monthly_other_fixed: w(6000), initial_investment: w(350000),
+  }
+  const sm = (await tool.execute({
+    store_id: 'T-DINE', format_code: 'tea_drink', params: P, area_sqm: 120,
+    space: { avg_ticket: 21 }, target_payback_months: 24,
+  })).space_model
+  check('茶饮默认堂食占比 0.3', Math.abs(sm.dine_in_share - 0.3) < 1e-6)
+  check('堂食 3,600 + 外带 8,400 = 日营业额 12,000',
+    Math.abs(sm.dine_in_revenue_daily - 3600) < 0.5
+    && Math.abs(sm.takeaway_revenue_daily - 8400) < 0.5)
+  check('翻台 4.396（堂食客流 171.4 ÷ 39 座），不是 14.65',
+    Math.abs(sm.turnover_per_day - 4.396) < 0.02)
+  check('外带业态翻台落 green（拆分后不再假超上限）', sm.turnover_risk === 'green')
+  check('保本翻台 1.08（堂食口径）', Math.abs(sm.breakeven_turnover_per_day - 1.08) < 0.02)
+  check('保本客单量 42 单/日（堂食口径，不是全口径 140）',
+    Math.abs(sm.breakeven_customers_daily - 42) < 1)
+  const sm2 = (await tool.execute({
+    store_id: 'T-DINE2', format_code: 'tea_drink', params: P, area_sqm: 120,
+    space: { avg_ticket: 21, dine_in_share: 0.5 }, target_payback_months: 24,
+  })).space_model
+  check('调用方覆盖 dine_in_share=0.5 生效', Math.abs(sm2.dine_in_share - 0.5) < 1e-6
+    && Math.abs(sm2.dine_in_revenue_daily - 6000) < 0.5)
+}
+
 // ── 汇总
 console.log('\n--- 断言 ---')
 let pass = 0

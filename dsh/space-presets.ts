@@ -53,6 +53,7 @@ export const SPACE_PRESETS = {
     "seat": 2.4,
     "turn": 2.5,
     "cap": 3.0,
+    "dine_in_share": 1.0,
     "rps": 1460,
     "tmin": 40,
     "tmax": 200,
@@ -80,6 +81,7 @@ export const SPACE_PRESETS = {
       "tmin": 80,
       "tmax": 260,
       "payback_months": 30,
+      "dine_in_share": 1.0,
       "rps": 612,
       "param_source": {
         "seat": "data/formats.json 业态专属覆盖（前厅单座面积）",
@@ -100,6 +102,7 @@ export const SPACE_PRESETS = {
       "tmin": 80,
       "tmax": 130,
       "payback_months": 28,
+      "dine_in_share": 1.0,
       "seat": 2.6,
       "turn": 1.7,
       "cap": 2.2,
@@ -111,6 +114,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -123,6 +127,7 @@ export const SPACE_PRESETS = {
       "tmin": 150,
       "tmax": 400,
       "payback_months": 36,
+      "dine_in_share": 1.0,
       "seat": 2.6,
       "turn": 1.2,
       "cap": 2.2,
@@ -134,6 +139,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -146,6 +152,7 @@ export const SPACE_PRESETS = {
       "tmin": 60,
       "tmax": 110,
       "payback_months": 27,
+      "dine_in_share": 1.0,
       "seat": 2.6,
       "turn": 1.7,
       "cap": 2.2,
@@ -157,6 +164,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -169,6 +177,7 @@ export const SPACE_PRESETS = {
       "tmin": 90,
       "tmax": 150,
       "payback_months": 22,
+      "dine_in_share": 1.0,
       "seat": 2.0,
       "turn": 3.2,
       "cap": 4.0,
@@ -180,6 +189,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（3 业态中位，建筑面积口径）"
       }
     },
@@ -192,6 +202,7 @@ export const SPACE_PRESETS = {
       "tmin": 80,
       "tmax": 120,
       "payback_months": 19,
+      "dine_in_share": 1.0,
       "seat": 1.9,
       "turn": 3.5,
       "cap": 4.2,
@@ -203,6 +214,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -215,6 +227,7 @@ export const SPACE_PRESETS = {
       "tmin": 90,
       "tmax": 120,
       "payback_months": 19,
+      "dine_in_share": 0.95,
       "seat": 1.9,
       "turn": 3.5,
       "cap": 4.2,
@@ -226,6 +239,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -238,6 +252,7 @@ export const SPACE_PRESETS = {
       "tmin": 95,
       "tmax": 130,
       "payback_months": 22,
+      "dine_in_share": 1.0,
       "seat": 2.1,
       "turn": 2.9,
       "cap": 3.5,
@@ -249,6 +264,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -261,6 +277,7 @@ export const SPACE_PRESETS = {
       "tmin": 22,
       "tmax": 35,
       "payback_months": 14,
+      "dine_in_share": 0.85,
       "seat": 1.3,
       "turn": 4.5,
       "cap": 5.5,
@@ -272,6 +289,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -284,6 +302,7 @@ export const SPACE_PRESETS = {
       "tmin": 20,
       "tmax": 30,
       "payback_months": 11.5,
+      "dine_in_share": 0.9,
       "seat": 1.3,
       "turn": 5.0,
       "cap": 6.0,
@@ -295,6 +314,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（4 业态中位，建筑面积口径）"
       }
     },
@@ -307,6 +327,7 @@ export const SPACE_PRESETS = {
       "tmin": 15,
       "tmax": 28,
       "payback_months": 14,
+      "dine_in_share": 0.3,
       "seat": 1.6,
       "turn": 4.0,
       "cap": 5.0,
@@ -318,6 +339,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（3 业态中位，建筑面积口径）"
       }
     },
@@ -330,6 +352,7 @@ export const SPACE_PRESETS = {
       "tmin": 38,
       "tmax": 52,
       "payback_months": 17,
+      "dine_in_share": 0.6,
       "seat": 2.1,
       "turn": 2.6,
       "cap": 2.8,
@@ -341,6 +364,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（2 业态中位，建筑面积口径）"
       }
     },
@@ -353,6 +377,7 @@ export const SPACE_PRESETS = {
       "tmin": 60,
       "tmax": 80,
       "payback_months": 19,
+      "dine_in_share": 0.55,
       "seat": 2.6,
       "turn": 2.6,
       "cap": 2.8,
@@ -364,6 +389,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（2 业态中位，建筑面积口径）"
       }
     },
@@ -376,6 +402,7 @@ export const SPACE_PRESETS = {
       "tmin": 85,
       "tmax": 110,
       "payback_months": 24,
+      "dine_in_share": 1.0,
       "seat": 2.4,
       "turn": 2.3,
       "cap": 3.0,
@@ -387,6 +414,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -399,6 +427,7 @@ export const SPACE_PRESETS = {
       "tmin": 150,
       "tmax": 200,
       "payback_months": 19,
+      "dine_in_share": 1.0,
       "seat": 2.4,
       "turn": 2.4,
       "cap": 3.0,
@@ -410,6 +439,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -422,6 +452,7 @@ export const SPACE_PRESETS = {
       "tmin": 22,
       "tmax": 35,
       "payback_months": 11,
+      "dine_in_share": 0.1,
       "seat": null,
       "turn": null,
       "cap": null,
@@ -433,6 +464,7 @@ export const SPACE_PRESETS = {
         "turn": "该业态不做座位产能评估",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（2 业态中位，建筑面积口径）"
       }
     },
@@ -445,6 +477,7 @@ export const SPACE_PRESETS = {
       "tmin": 20,
       "tmax": 30,
       "payback_months": 12,
+      "dine_in_share": 0.0,
       "seat": null,
       "turn": null,
       "cap": null,
@@ -456,6 +489,7 @@ export const SPACE_PRESETS = {
         "turn": "该业态不做座位产能评估",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（1 业态中位，建筑面积口径）"
       }
     },
@@ -468,6 +502,7 @@ export const SPACE_PRESETS = {
       "tmin": 16,
       "tmax": 26,
       "payback_months": 16,
+      "dine_in_share": 1.0,
       "seat": 1.3,
       "turn": 5.2,
       "cap": 6.0,
@@ -479,6 +514,7 @@ export const SPACE_PRESETS = {
         "turn": "用户实操参数表翻台区间中位（午+晚，不含外卖）",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "benchmarks.json 反推（2 业态中位，建筑面积口径）"
       }
     },
@@ -491,6 +527,7 @@ export const SPACE_PRESETS = {
       "tmin": 8,
       "tmax": 25,
       "payback_months": 18,
+      "dine_in_share": 0.0,
       "seat": null,
       "turn": null,
       "cap": null,
@@ -502,6 +539,7 @@ export const SPACE_PRESETS = {
         "turn": "该业态不做座位产能评估",
         "cap": "用户实操参数表翻台区间上限（旺店上限）",
         "payback_months": "用户实操参数表回本周期中位（现金流口径）",
+        "dine_in_share": "经验估计：外带为主业态的堂食营收占比；翻台只作用于这份营收，其余走坪效门槛。可由调用方 space.dine_in_share 覆盖",
         "rps": "基准库无对应业态，不设坪效基准"
       }
     }
@@ -560,6 +598,7 @@ export const SPACE_PRESETS = {
     "鸭脖卤味(绝味/周黑鸭档口)": 6120
   },
   "_rps_by_format_basis": "benchmarks.json 反推：median(月营收 ÷ 建筑面积)，51 业态；建筑面积口径",
+  "_dine_in_share_note": "堂食营收占比 [0,1]：翻台率、容量利用率、保本/达标翻台、产能校验只用堂食营收；坪效（保本坪效/达标坪效）按全店口径，因为它由成本反推、是全店面积的产出。dine_in_share=1 即纯堂食，与 v2.10.67 行为一致；=0 即纯外卖，等价于 per_sqm。默认 1.0（正餐）；外带为主业态给经验占比，可由 space.dine_in_share 覆盖。per_sqm 业态（非餐饮/纯外卖）不激活座位链，dine_in_share 只作语义标记。",
   "_capacity_modes": {
     "seat_turnover": "餐饮堂食：座位=(套内−后厨)÷前厅单座；翻台=日客流÷座位",
     "per_sqm": "非餐饮/外带为主：只做坪效门槛与投入对账，不产出座位/翻台/产能校验"

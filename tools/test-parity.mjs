@@ -137,6 +137,25 @@ const CASE_C = {
   target: undefined,
 }
 
+/**
+ * CASE-D：外带为主的茶饮（dine_in_share=0.3）。
+ *   CASE-A/B 是正餐（占比 1.0），新字段虽在白名单里但拆分为 0/全，
+ *   不足以验证「翻台只用堂食营收」这条链。这里锁住拆分后的四个字段
+ *   与四个翻台/产能字段，任何一侧漏乘占比都会被抓到。
+ */
+const CASE_D = {
+  name: 'CASE-D 鲜果茶饮堂食拆分',
+  params: {
+    daily_revenue: 12000, gross_margin: 0.6, monthly_rent: 25000,
+    monthly_labor: 18000, monthly_other_fixed: 6000, initial_investment: 350000,
+  },
+  format: 'tea_drink',
+  area: 120,
+  space: { avg_ticket: 21 },
+  catchment: undefined,
+  target: 24,
+}
+
 // ───────────────────────── 断言收集 ─────────────────────────
 const checks = []
 const record = (label, ok, detail) => checks.push({ label, ok: Boolean(ok), detail })
@@ -316,6 +335,10 @@ function compare(c, ts, py) {
     'utilization_pct',
     'capacity_customers_per_day',
     'daily_customers_raw',
+    'dine_in_share',
+    'dine_in_revenue_daily',
+    'takeaway_revenue_daily',
+    'dine_in_customers',
     'catchment_multiplier',
     'breakeven_customers_daily',
     'target_daily_revenue_cash',
@@ -412,6 +435,13 @@ function comparePerSqm(c, ts, py) {
   const ts = await runTs(CASE_C)
   const py = runPy(CASE_C)
   comparePerSqm(CASE_C, ts, py)
+}
+
+// CASE-D：堂食拆分走完整 compare（space_model 全字段白名单）
+{
+  const ts = await runTs(CASE_D)
+  const py = runPy(CASE_D)
+  compare(CASE_D, ts, py)
 }
 
 const failed = checks.filter((x) => !x.ok)

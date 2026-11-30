@@ -153,6 +153,10 @@ try {
           seat_area_sqm: 2.6,
           avg_ticket: 60,
           daily_customers: 200,
+          dine_in_share: 1,
+          dine_in_revenue_daily: 12000,
+          takeaway_revenue_daily: 0,
+          dine_in_customers: 200,
           turnover_per_day: 10.526,
           breakeven_turnover_per_day: 2.58,
           target_turnover_per_day: 3.66,
@@ -226,6 +230,39 @@ try {
     check('HTML 同样出面积口径链与实用率口径',
       dnHtml.includes('面积口径链') && dnHtml.includes('实用率口径')
       && !dnHtml.includes('建筑 / 厨房 / 营业'))
+    check('纯堂食业态（占比 1.0）不渲染营收拆分行', !dnMd.includes('\n| 营收拆分 |'))
+  }
+
+  // ── 1d：外带业态报告——v2.10.68 堂食/外带拆分行
+  {
+    // 复用刚写出的正餐 probe（含完整 space_model），只改业态与拆分字段
+    const dn = JSON.parse(readFileSync(join(tmp, 'probe-seat.json'), 'utf8'))
+    dn.address = '测试茶饮'
+    dn.scene = { label: '鲜果茶饮', pattern: '茶饮' }
+    const sp = dn.finance.space_model
+    sp.dine_in_share = 0.3
+    sp.dine_in_revenue_daily = 3600
+    sp.takeaway_revenue_daily = 8400
+    sp.dine_in_customers = 60
+    const dnPath = join(tmp, 'probe-takeaway.json')
+    writeFileSync(dnPath, JSON.stringify(dn, null, 2), 'utf8')
+    let ran = false
+    try {
+      execFileSync(process.execPath, [join(HERE, 'report.mjs'), `--in=${dnPath}`],
+        { cwd: tmp, stdio: 'ignore', timeout: 60000 })
+      ran = true
+    } catch { ran = false }
+    const md = ran && existsSync(join(tmp, 'probe-takeaway.md'))
+      ? readFileSync(join(tmp, 'probe-takeaway.md'), 'utf8') : ''
+    const html = ran && existsSync(join(tmp, 'probe-takeaway.html'))
+      ? readFileSync(join(tmp, 'probe-takeaway.html'), 'utf8') : ''
+    check('外带业态报告出营收拆分行（堂食 3600 / 外带 8400）',
+      md.includes('营收拆分') && md.includes('堂食占比 **30%**')
+      && md.includes('3,600 元/日') && md.includes('8,400 元/日'))
+    check('拆分行写明翻台只用堂食、外带走坪效门槛',
+      md.includes('翻台/产能只用堂食那一份') && md.includes('只走坪效门槛'))
+    check('HTML 同样出营收拆分行',
+      html.includes('营收拆分') && html.includes('3,600 元/日'))
   }
 
   // ── 3：render-map 相对路径（L5 回归）

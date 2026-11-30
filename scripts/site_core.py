@@ -113,7 +113,7 @@ def load_space_presets(path=None):
         if not pat:
             continue
         cfg = {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
-                                 "capacity_mode", "label", "key") if k in r}
+                                 "capacity_mode", "label", "key", "dine_in_share") if k in r}
         cfg["key"] = r.get("key")
         cfg["label"] = r.get("label")
         cfg["payback_months"] = r.get("payback_months")
@@ -121,7 +121,7 @@ def load_space_presets(path=None):
     fb = d.get("fallback") or {}
     if fb:
         fb = {k: fb[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
-                                 "capacity_mode", "label", "key") if k in fb}
+                                 "capacity_mode", "label", "key", "dine_in_share") if k in fb}
         fb["payback_months"] = d["fallback"].get("payback_months")
     return rules, (fb or None), d.get("rps_by_format") or {}
 # 用户业态名 -> 基准库业态名（来自 data/formats.json 的 benchmark_format 字段）
@@ -543,6 +543,19 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     if space.get("normal_turnover") is not None:
         cfg["turn"] = float(space["normal_turnover"])
 
+    # 堂食营收占比（v2.10.68）：翻台/座位产能只作用于堂食营收，其余走坪效门槛。
+    # 正餐默认 1.0（行为与 v2.10.67 完全一致）；外带业态给经验值；调用方可覆盖。
+    dine_share = space.get("dine_in_share")
+    if dine_share is None:
+        dine_share = overrides.get("dine_in_share")
+    if dine_share is None:
+        dine_share = cfg.get("dine_in_share", 1.0)
+    try:
+        dine_share = float(dine_share)
+    except (TypeError, ValueError):
+        dine_share = 1.0
+    dine_share = min(1.0, max(0.0, dine_share))
+
     ticket = float(space.get("avg_ticket") or 0)
     note = ""
     if ticket <= 0:
@@ -554,6 +567,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
                 "note": ("未提供建筑面积，无法计算坪效与单方造价" if capacity_mode == "per_sqm"
                          else "未提供建筑面积，空间容量未计算"),
                 "util_rate": r2(_util_rate_for(space, overrides)),
+                "dine_in_share": (0.0 if capacity_mode == "per_sqm" else 1.0),
+                "dine_in_revenue_daily": 0.0, "takeaway_revenue_daily": 0.0, "dine_in_customers": -1,
                 "breakeven_revenue_monthly": r2(be_daily * 30), "turnover_per_day": -1}
 
     # 非餐饮：座位×翻台不成立，改走坪效对账；不产出任何座位/翻台/产能字段。
@@ -571,6 +586,9 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             "seats": None, "seat_source": "not_applicable", "seat_area_sqm": None,
             "avg_ticket": ticket,
             "daily_customers": r2(p["daily_revenue"] / ticket, 1) if ticket > 0 else None,
+            "dine_in_share": 0.0, "dine_in_revenue_daily": 0.0,
+            "takeaway_revenue_daily": r2(p["daily_revenue"]),
+            "dine_in_customers": None,
             "turnover_per_day": None, "breakeven_turnover_per_day": None,
             "target_turnover_per_day": None, "target_daily_revenue": r2(tgt_rev_v),
             "target_payback_months": int(target or 0),
@@ -613,21 +631,27 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     catchment_mult = cap_info[1] if cap_info else 1
     daily_customers_raw = (customers / catchment_mult) if (customers is not None and catchment_mult > 0) else None
 
-    turnover = (customers / seats) if (seats_known and customers is not None and customers > 0) else None
+    # v2.10.68：座位链只服务堂食。总客流乘占比得堂食客流，翻台/利用率/产能校验
+    # 全部改用堂食口径；坪效类指标仍按全店口径（成本反推，与营收拆分无关）。
+    dine_customers = (customers * dine_share) if customers is not None else None
+    dine_revenue = p["daily_revenue"] * dine_share
+    takeaway_revenue = p["daily_revenue"] - dine_revenue
+
+    turnover = (dine_customers / seats) if (seats_known and dine_customers is not None and dine_customers > 0) else None
     # 容量利用率：分母是「座位数 × 业态翻台上限」，不是「座位数 × 常规翻台」，
     # 所以它与翻台率不是一回事，报告里必须写全名
     capacity_customers = seats * cfg["cap"] if seats_known else 0
-    utilization = ((customers / capacity_customers) * 100) if (capacity_customers > 0 and customers is not None) else None
-    utilization_basis = "座位数 %d × 业态翻台上限 %s" % (seats, _jsnum(cfg["cap"]))
+    utilization = ((dine_customers / capacity_customers) * 100) if (capacity_customers > 0 and dine_customers is not None) else None
+    utilization_basis = "座位数 %d × 业态翻台上限 %s（堂食客流口径）" % (seats, _jsnum(cfg["cap"]))
 
     implied = seats * cfg["turn"] * ticket
-    ratio = (p["daily_revenue"] / implied) if implied > 0 else -1
-    be_turn = (be_daily / ticket / seats) if (ticket > 0 and seats_known) else None
+    ratio = (dine_revenue / implied) if implied > 0 else -1
+    be_turn = (be_daily * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
     tgt_rev = target_revenue_daily(p, target)
-    tgt_turn = (tgt_rev / ticket / seats) if (ticket > 0 and seats_known) else None
+    tgt_turn = (tgt_rev * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
     tgt_rev_cash = target_revenue_daily_cash(p, target)
-    tgt_turn_cash = (tgt_rev_cash / ticket / seats) if (ticket > 0 and seats_known) else None
-    be_customers = (be_daily / ticket) if ticket > 0 else None
+    tgt_turn_cash = (tgt_rev_cash * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
+    be_customers = (be_daily * dine_share / ticket) if ticket > 0 else None
     rps = (p["daily_revenue"] * 30) / area
     inps = p["initial_investment"] / area
 
@@ -646,7 +670,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         tables = seats // table_size
     else:
         tables = -1
-    turnover_tables = (customers / table_size / tables) if (tables > 0 and table_size > 0 and customers is not None) else None
+    # 桌口径同样只算堂食（与座口径同源），否则茶饮座口径 4.4 次、桌口径 15.9 次自相矛盾
+    turnover_tables = (dine_customers / table_size / tables) if (tables > 0 and table_size > 0 and dine_customers is not None) else None
 
     # 输入自洽性判定（v2.10.67 起与 TS 侧同判据、同顺序）：
     #   1) 翻台率 > 业态上限 cap → turnover_impossible（物理上不可能，营收/客单/座位至少一个错）
@@ -698,6 +723,10 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         "kitchen_area_sqm": r2(kitchen), "operating_area_sqm": r2(operating),
         "seats": seats, "seat_source": "derived", "seat_area_sqm": cfg["seat"],
         "avg_ticket": r2(ticket, 2), "daily_customers": r2(customers, 1) if customers is not None else -1,
+        "dine_in_share": r2(dine_share, 4),
+        "dine_in_revenue_daily": r2(dine_revenue),
+        "takeaway_revenue_daily": r2(takeaway_revenue),
+        "dine_in_customers": r2(dine_customers, 1) if dine_customers is not None else -1,
         "turnover_per_day": r2(turnover, 3) if turnover is not None else -1,
         "breakeven_turnover_per_day": r2(be_turn, 2) if be_turn is not None else -1,
         "target_turnover_per_day": r2(tgt_turn, 2) if tgt_turn is not None else -1,
@@ -1284,6 +1313,32 @@ def selftest():
     chk("未建模业态走 per_sqm 且不产座位",
         r_un["space_model"]["capacity_mode"] == "per_sqm"
         and r_un["space_model"]["seats"] is None)
+
+    # v2.10.68 堂食/外带拆分：正餐默认占比 1.0，外带业态 <1
+    chk("正餐默认堂食占比 1.0（与 v2.10.67 行为一致）",
+        r["space_model"]["dine_in_share"] == 1.0
+        and r["space_model"]["takeaway_revenue_daily"] == 0.0)
+    r_tea = finance(P, area=120, space={"avg_ticket": 21}, code="tea_drink")
+    sm_tea = r_tea["space_model"]
+    chk("茶饮默认堂食占比 0.3（外带为主）", abs(sm_tea["dine_in_share"] - 0.3) < 1e-6)
+    chk("堂食+外带营收 = 总营收",
+        abs(sm_tea["dine_in_revenue_daily"] + sm_tea["takeaway_revenue_daily"] - P["daily_revenue"]) < 0.1)
+    # selftest 的 P 是 3 万日营业额，茶饮在 120㎡ 下仍超上限——
+    # 这里验证的是「拆分生效」：翻台 = 总客流×0.3 ÷ 座位（= 10.989），
+    # 而非具体档位（档位由另一组 1.2 万参数在 finance 测试里验）。
+    total_customers = P["daily_revenue"] / 21
+    chk("翻台只用堂食客流（总客流×占比÷座位）",
+        abs(sm_tea["turnover_per_day"] - total_customers * 0.3 / sm_tea["seats"]) < 0.01)
+    chk("翻台恰好是「不拆分」情形的 30%",
+        abs(sm_tea["turnover_per_day"] / (total_customers / sm_tea["seats"]) - 0.3) < 0.001)
+    chk("桌口径翻台与座口径同源（都按堂食）",
+        abs(sm_tea["turnover_tables_per_day"]
+            - sm_tea["turnover_per_day"] * sm_tea["seats"]
+            / (sm_tea["tables"] * sm_tea["table_size"])) < 0.2)
+    r_tea50 = finance(P, area=120, space={"avg_ticket": 21, "dine_in_share": 0.5}, code="tea_drink")
+    chk("调用方可覆盖堂食占比 0.5",
+        abs(r_tea50["space_model"]["dine_in_share"] - 0.5) < 1e-6
+        and r_tea50["space_model"]["turnover_per_day"] > sm_tea["turnover_per_day"])
     chk("比值校验 4 项", len(r["ratio_checks"]) == 4)
     chk("台账含截流力一行", any(x["item"] == "点位截流力" for x in r["assumption_ledger"]))
     chk("口径台账 ≥ 13 行", len(r["formula_trace"]) >= 13)

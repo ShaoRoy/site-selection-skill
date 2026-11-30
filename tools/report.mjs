@@ -44,7 +44,7 @@ const GLOSSARY = [
   ['直接 / 替代 / 间接竞品', 'sec-tier|sec-2',
     '直接＝同类同价，客人只能二选一；替代＝同类不同价，平时不抢、办宴席时会流动；间接＝不同品类，抢的是同一笔"吃饭预算"'],
   ['翻台率', 'sec-space|sec-7',
-    '一个座位一天被坐了几轮。1.998 次 ≈ 每座一天接待两拨客人。**座位翻台 ≠ 桌翻台**：一桌 4 人，空 1 个座就拉低座位翻台'],
+    '一个座位一天被坐了几轮。1.998 次 ≈ 每座一天接待两拨客人。**座位翻台 ≠ 桌翻台**：一桌 4 人，空 1 个座就拉低座位翻台。外带业态按**堂食营收**算（占多少看报告「营收拆分」行），外带不占座位'],
   ['坪效', 'sec-space|sec-7',
     '本报告只用**门槛口径**：把「必须做到多少营业额」摊到每平米。**保本坪效**＝不亏本的下限，**达标坪效**＝按目标回本期需要的水平；两个都由租金、人力、摊销反推，**不是本店营业额预测**'],
   ['保本日营业额', 'sec-6|sec-space',
@@ -790,6 +790,12 @@ function financeSection(md) {
           )
           out.push('| 口径提醒 | 本表是**座位翻台率**，不是桌翻台率；座位翻台受空座、拼台影响，同店同经营下低于桌翻台，两套口径不可混用 |')
         }
+      }
+      // v2.10.68：外带业态的营收大头不经过座位，必须把拆分摆出来，
+      // 否则读者拿「全部营收 ÷ 客单 ÷ 座位」去复核翻台会对不上。
+      if (typeof sp.dine_in_share === 'number' && sp.dine_in_share < 1) {
+        out.push(`| 营收拆分 | 堂食占比 **${(sp.dine_in_share * 100).toFixed(0)}%**：堂食 ${num(sp.dine_in_revenue_daily)} 元/日、外带 ${num(sp.takeaway_revenue_daily)} 元/日；` +
+          '**翻台/产能只用堂食那一份**，外带部分不占座位、只走坪效门槛 |')
       }
       out.push(`| **保本坪效** | ${num(sp.breakeven_revenue_per_sqm_month)} 元/㎡/月（按**建筑面积**）—— 每平米每月做不到这个数就是亏；由租金、人力、摊销反推，**不是本店预测值** |`)
       out.push(`| **达标坪效** | ${num(sp.target_revenue_per_sqm_month)} 元/㎡/月（按**建筑面积**）—— ${num(sp.target_payback_months)} 个月回本需要做到的坪效 |`)
@@ -1576,7 +1582,10 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
       + ` ｜ 物理上限 ${n2(tb.max_real)}（<b>不用于财务测算</b>）</td></tr>`
       + `<tr><td>口径提醒</td><td>本表是<b>座位翻台率</b>，不是桌翻台率；座位翻台受空座、拼台影响，同店同经营下低于桌翻台，两套口径不可混用</td></tr>`
     : ""
-  return `<tr><td>翻台风险判定</td><td><b>${mk}</b>：${esc(spLm.turnover_risk_note)}</td></tr>` + bandRow
+  const shareRow = (typeof spLm.dine_in_share === 'number' && spLm.dine_in_share < 1)
+    ? `<tr><td>营收拆分</td><td>堂食占比 <b>${(spLm.dine_in_share * 100).toFixed(0)}%</b>：堂食 ${num(spLm.dine_in_revenue_daily)} 元/日、外带 ${num(spLm.takeaway_revenue_daily)} 元/日；<b>翻台/产能只用堂食那一份</b>，外带部分不占座位、只走坪效门槛</td></tr>`
+    : ''
+  return `<tr><td>翻台风险判定</td><td><b>${mk}</b>：${esc(spLm.turnover_risk_note)}</td></tr>` + bandRow + shareRow
 })() : ""}
 <tr><td><b>保本坪效</b></td><td>${num(spLm.breakeven_revenue_per_sqm_month)} 元/㎡/月（按<b>建筑面积</b>）—— 每平米每月做不到这个数就是亏；由租金、人力、摊销反推，<b>不是本店预测值</b></td></tr>
 <tr><td><b>达标坪效</b></td><td>${num(spLm.target_revenue_per_sqm_month)} 元/㎡/月（按<b>建筑面积</b>）—— ${num(spLm.target_payback_months)} 个月回本需要做到的坪效</td></tr>
