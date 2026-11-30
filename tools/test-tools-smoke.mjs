@@ -66,7 +66,8 @@ try {
   const html = existsSync(join(tmp, 'probe.html')) ? readFileSync(join(tmp, 'probe.html'), 'utf8') : ''
 
   check('md 含结论段', /^## (结论|参考判断)/m.test(md))
-  check('md 结论标注为参考判断', md.includes('估算 · 仅供参考') && md.includes('不构成是否开店的决定'))
+  // v2.10.73：旧措辞含裁决语（讨论开不开店），已改为「不构成经营决策依据」
+check('md 结论标注为参考判断', md.includes('估算 · 仅供参考') && md.includes('不构成经营决策依据'))
   check('md 含竞品分布', md.includes('竞品分布'))
   check('md 含势力份额榜', md.includes('势力份额'))
   check('html 非空且 > 10KB', html.length > 10240)
@@ -119,13 +120,14 @@ try {
     const nfHtml = nfRan && existsSync(join(tmp, 'probe-per-sqm.html'))
       ? readFileSync(join(tmp, 'probe-per-sqm.html'), 'utf8') : ''
     check('非餐饮报告出「坪效门槛与投入对账」', nfMd.includes('坪效门槛与投入对账'))
-    // 坪效只以「门槛」形式出现：保本线 + 达标线，都按建筑面积。
-    check('非餐饮报告给保本/达标坪效数值',
+    // 坪效只以「门槛」形式出现：保本线 + 目标线，都按建筑面积。
+    // v2.10.73：渲染文案「达标坪效」改「目标坪效」（「达标」是项目铁律禁词）。
+    check('非餐饮报告给保本/目标坪效数值',
       nfMd.includes('保本坪效') && nfMd.includes('1,991.87')
-      && nfMd.includes('达标坪效') && nfMd.includes('2,390.24'))
+      && nfMd.includes('目标坪效') && nfMd.includes('2,390.24'))
     check('非餐饮报告写明不预测营业额', nfMd.includes('本工具不预测营业额'))
     check('非餐饮报告不出座位/翻台行', !nfMd.includes('| 座位数 |') && !nfMd.includes('| 翻台率 |'))
-    check('非餐饮 HTML 同样给保本/达标坪效',
+    check('非餐饮 HTML 同样给保本/目标坪效',
       nfHtml.includes('坪效门槛与投入对账') && nfHtml.includes('保本坪效') && nfHtml.includes('2,390.24'))
   }
 
@@ -221,8 +223,11 @@ try {
     check('座位数标注按前厅每座推算', dnMd.includes('按前厅每座 2.6 ㎡ 推算'))
     check('翻台率行不再并列「业态常规」（主表只留本次测算值）',
       !/\| 翻台率 \|[^\n]*业态常规/.test(dnMd))
+    // v2.10.73：文案由「常规可做」改「常规产能」（同屏还有「业态上限」，
+    // 原来叫「上限」会自相矛盾），并补一行「物理上限」。
     check('面积产能校验写出公式（座位×常规×客单）',
-      dnMd.includes('该面积常规可做 1,938 元/日') && dnMd.includes('19 座 × 常规 1.7 次/日 × 客单 60 元'))
+      dnMd.includes('常规产能') && dnMd.includes('1,938 元/日')
+      && dnMd.includes('19 座 × 常态翻台 1.7 次/日 × 客单 60 元'))
     check('翻台风险判定与五档基准都渲染',
       dnMd.includes('翻台风险判定') && dnMd.includes('翻台基准（座位翻台）')
       && dnMd.includes('告警 <1.02'))
