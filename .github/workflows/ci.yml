@@ -36,7 +36,7 @@ jobs:
       - name: 文本控制字符检查（防止行内代码被转义吃掉首字符）
         run: node tools/check-text.mjs
 
-      - name: 核心计算自检（53 条断言）
+      - name: 核心计算自检（58 条断言）
         run: python scripts/site_core.py selftest
 
       - name: 网格评分自检（17 条纯函数断言，不联网）
@@ -156,7 +156,7 @@ jobs:
   # 为什么单独一个 job：Python 侧不需要 Node，TS 侧需要 Node + 运行时依赖，
   # 分开跑能让失败原因一眼可辨（是口径分裂，还是依赖装不上）。      # 渲染链冒烟：report.mjs 独立运行、缺 _staticMapSvg 自动补图、render-map 相对路径、HTML 自包含性。
       # 全部用本地 fixture，不碰网络。13 项。
-      - name: 渲染链冒烟（14 项，不联网）
+      - name: 渲染链冒烟（18 项，不联网）
         run: node tools/test-tools-smoke.mjs
 
       - name: 等时圈坐标与插值（16 项，不联网）
@@ -192,5 +192,5 @@ jobs:
             @deepseek-ai/dsh-tools@^0.1.0-rc.7 \
             @deepseek-ai/cordis@^4.0.1
 
-      - name: 契约测试（136 项字段比对）
+      - name: 契约测试（144 项字段比对）
         run: node tools/test-parity.mjs

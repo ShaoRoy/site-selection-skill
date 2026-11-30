@@ -668,7 +668,7 @@ export interface FinancialCalcResult {
   recommendation: RentRecommendation
   /** 租期内现金流模拟（含租金递增与装修翻新） */
   lease_model: LeaseModel
-  /** 空间容量模型：面积↔营收对账（厨房/营业面积、座位、翻台率、坪效） */
+  /** 空间模型：餐饮堂食为座位×翻台对账；非餐饮只做坪效与投入对账（capacity_mode 分流） */
   space_model: SpaceModel
   /** 本次实际生效的系数覆盖键（用于审计：哪些经验值被人为改过） */
   param_overrides_applied: string[]
@@ -1488,7 +1488,7 @@ function spaceProfile(formatCode: string): {
 /** 桌均人数缺省值：只用于把「座翻台」换算成行业口语的「桌翻台」。 */
 export const DEFAULT_TABLE_SIZE = 4
 
-/** 空间容量模型结果。available=false 时各数值为 0，note 说明缺什么。 */
+/** 空间模型结果。available=false 表示不产出座位产能：capacity_mode 说明是缺面积还是非餐饮业态。 */
 export interface SpaceModel {
   available: boolean
   /** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
@@ -1500,7 +1500,7 @@ export interface SpaceModel {
   operating_area_sqm: number
   /** 座位数；无法推算时为 -1 */
   seats: number
-  seat_source: 'input' | 'derived' | 'missing'
+  seat_source: 'input' | 'derived' | 'missing' | 'not_applicable'
   /** 每座占用营业面积（㎡）的实际取值；直接给座位数且未指定时为 -1 */
   seat_area_sqm: number
   /** 客单价；未提供时为 -1 */
@@ -1534,7 +1534,7 @@ export interface SpaceModel {
   /** 当前营收假设 ÷ 应有日营收；显著低于 0.4 说明营收与面积不匹配 */
   revenue_vs_normal_ratio: number
   /** 输入自洽性：ok ｜ revenue_too_low ｜ turnover_impossible */
-  input_consistency: 'ok' | 'revenue_too_low' | 'turnover_impossible'
+  input_consistency: 'ok' | 'revenue_too_low' | 'turnover_impossible' | 'not_applicable'
   /** 该业态典型客单价下限（元/人） */
   typical_ticket_min: number
   /** 该业态典型客单价上限（元/人） */
@@ -1651,13 +1651,21 @@ function buildSpaceModel(
     defaults_used: [],
   }
 
-  const area = areaSqm ?? readNum('area_sqm')
-  if (area === undefined || area <= 0) {
-    return { ...empty, note: '未提供建筑面积，无法计算厨房/营业面积、座位数、翻台率与坪效' }
-  }
-
   // 非餐饮：座位×翻台不成立 → 只做坪效与投入对账，不产出座位/翻台/产能字段。
   const profile = spaceProfile(formatCode)
+
+  const area = areaSqm ?? readNum('area_sqm')
+  if (area === undefined || area <= 0) {
+    // 缺面积时也要说清「本来该走哪条模型」，与 Python 引擎同一句文案。
+    return {
+      ...empty,
+      capacity_mode: profile.mode,
+      note: profile.mode === 'per_sqm'
+        ? '未提供建筑面积，无法计算坪效与单方造价'
+        : '未提供建筑面积，空间容量未计算',
+    }
+  }
+
   if (profile.mode === 'per_sqm') {
     return {
       ...empty,
@@ -1666,6 +1674,8 @@ function buildSpaceModel(
       note: '该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账',
       area_sqm: roundTo(area, 2),
       operating_area_sqm: roundTo(area, 2),
+      seat_source: 'not_applicable',
+      input_consistency: 'not_applicable',
       revenue_per_sqm_month: roundTo((values.daily_revenue * 30) / area, 2),
       revenue_per_sqm_benchmark: profile.revenuePerSqmBenchmark ?? 0,
       breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
@@ -2716,6 +2726,19 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
     )
     if (sp.defaults_used.length > 0) lines.push(`空间模型缺省项：${sp.defaults_used.join('、')}`)
     for (const w of sp.warnings) lines.push(`⚠️ ${w}`)
+  } else if (sp.capacity_mode === 'per_sqm') {
+    // 非餐饮：没有座位/翻台，只报坪效与投入对账；不要把「未计算」当成结论甩给调用方。
+    lines.push(
+      `坪效与投入对账（该业态不做座位产能评估）：建筑 ${fmt(sp.area_sqm)}㎡`
+      + `｜坪效 ${fmt(sp.revenue_per_sqm_month)} 元/㎡/月（`
+      + (sp.revenue_per_sqm_benchmark > 0 ? `经验基准 ${sp.revenue_per_sqm_benchmark}` : '无内置基准，按本次营业额反算')
+      + `）｜单方造价 ${fmt(sp.investment_per_sqm)} 元/㎡`,
+    )
+    lines.push(`盈亏平衡：日 ${fmt(sp.breakeven_revenue_monthly / 30)} 元｜月 ${fmt(sp.breakeven_revenue_monthly)} 元`)
+    lines.push('口径：座位数 / 翻台率 / 产能校验不产出（座位×翻台是餐饮堂食专属模型）')
+    for (const w of sp.warnings) {
+      if (!w.startsWith('非餐饮业态：')) lines.push(`⚠️ ${w}`)
+    }
   } else {
     lines.push(`空间容量：未计算（${sp.note}）`)
     lines.push(`盈亏平衡：日 ${fmt(sp.breakeven_revenue_monthly / 30)} 元｜月 ${fmt(sp.breakeven_revenue_monthly)} 元`)
@@ -2933,7 +2956,8 @@ export const financialCalcTool = defineTool({
         '空间容量参数（可省略）：area_sqm 建筑面积（也可用顶层 area_sqm）｜kitchen_ratio 厨房占建筑面积比例｜'
         + 'seat_area_sqm 每座占用营业面积｜seats 座位数（给了就不再推算）｜avg_ticket 客单价｜daily_customers 日均客流｜'
         + 'tables 实际桌数｜table_size 桌均人数。'
-        + '用于计算厨房/营业面积、座位数、翻台率、坪效，并校验营收假设与座位容量是否自洽。未提供面积时整段不计算。',
+        + '按业态分流：餐饮堂食走座位×翻台（厨房/营业面积、座位数、翻台率、产能校验）；'
+        + '非餐饮走坪效对账（坪效、单方造价、保本业绩，不产出座位与翻台）。未提供面积时整段不计算。',
     },
     overrides: {
       type: 'object',
@@ -3172,7 +3196,7 @@ export const financialCalcTool = defineTool({
           type: 'object',
           required: true,
           additionalProperties: false,
-          description: '空间容量模型：面积↔营收对账（厨房/营业面积、座位、翻台率、坪效、盈亏平衡）',
+          description: '空间模型：餐饮堂食为面积↔营收对账（厨房/营业面积、座位、翻台率、产能校验、坪效）；非餐饮为坪效与投入对账（座位/翻台不产出）',
           properties: {
             available: { type: 'boolean', required: true, description: '是否计算成功；false 时各数值为 0，note 说明缺什么' },
             note: { type: 'string', required: true, description: '未计算原因；已计算时为空串' },
@@ -3184,8 +3208,8 @@ export const financialCalcTool = defineTool({
             seat_source: {
               type: 'string',
               required: true,
-              enum: ['input', 'derived', 'missing'],
-              description: 'input=调用方提供｜derived=按每座面积推算｜missing=无法确定',
+              enum: ['input', 'derived', 'missing', 'not_applicable'],
+              description: 'input=调用方提供｜derived=按每座面积推算｜missing=无法确定｜not_applicable=非餐饮，无座位概念',
             },
             seat_area_sqm: {
               type: 'number',
@@ -3246,8 +3270,8 @@ export const financialCalcTool = defineTool({
             input_consistency: {
               type: 'string',
               required: true,
-              enum: ['ok', 'revenue_too_low', 'turnover_impossible'],
-              description: 'ok=输入自洽｜revenue_too_low=营收相对面积过低｜turnover_impossible=翻台超上限，物理不可能',
+              enum: ['ok', 'revenue_too_low', 'turnover_impossible', 'not_applicable'],
+              description: 'ok=输入自洽｜revenue_too_low=营收相对面积过低｜turnover_impossible=翻台超上限，物理不可能｜not_applicable=非餐饮，不做产能校验',
             },
             typical_ticket_min: { type: 'number', required: true, description: '该业态典型客单价下限' },
             typical_ticket_max: { type: 'number', required: true, description: '该业态典型客单价上限' },

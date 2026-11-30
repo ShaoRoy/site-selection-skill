@@ -74,6 +74,52 @@ try {
   check('html 无外链资源（自包含）', !/(?:src|href)="https?:\/\//.test(html))
   check('html 含工具栏', html.includes('__saveHtml'))
 
+  // ── 1b：非餐饮（per_sqm）报告——必须给坪效，且不得出现座位/翻台
+  //     历史 bug：落到「空间容量：未计算」分支，把唯一能给的坪效吞掉了。
+  {
+    const nf = {
+      ...probe,
+      address: '测试便利店',
+      scene: { label: '便利店', pattern: '便利店' },
+      finance: {
+        space_model: {
+          available: false,
+          capacity_mode: 'per_sqm',
+          note: '该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账',
+          area_sqm: 120,
+          operating_area_sqm: 120,
+          seats: -1,
+          seat_source: 'not_applicable',
+          turnover_per_day: -1,
+          input_consistency: 'not_applicable',
+          revenue_per_sqm_month: 3000,
+          revenue_per_sqm_benchmark: 3000,
+          investment_per_sqm: 2916.67,
+          breakeven_revenue_monthly: 239024.4,
+          warnings: ['非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）'],
+          defaults_used: [],
+        },
+      },
+    }
+    const nfPath = join(tmp, 'probe-per-sqm.json')
+    writeFileSync(nfPath, JSON.stringify(nf, null, 2), 'utf8')
+    let nfRan = false
+    try {
+      execFileSync(process.execPath, [join(HERE, 'report.mjs'), `--in=${nfPath}`], {
+        cwd: tmp, stdio: 'ignore', timeout: 60000,
+      })
+      nfRan = true
+    } catch { nfRan = false }
+    const nfMd = nfRan && existsSync(join(tmp, 'probe-per-sqm.md'))
+      ? readFileSync(join(tmp, 'probe-per-sqm.md'), 'utf8') : ''
+    const nfHtml = nfRan && existsSync(join(tmp, 'probe-per-sqm.html'))
+      ? readFileSync(join(tmp, 'probe-per-sqm.html'), 'utf8') : ''
+    check('非餐饮报告出「坪效与投入对账」', nfMd.includes('坪效与投入对账'))
+    check('非餐饮报告给出坪效数值', nfMd.includes('3,000 元/㎡/月') || nfMd.includes('3000 元/㎡/月'))
+    check('非餐饮报告不出座位/翻台行', !nfMd.includes('| 座位数 |') && !nfMd.includes('| 翻台率 |'))
+    check('非餐饮 HTML 同样给坪效', nfHtml.includes('坪效与投入对账'))
+  }
+
   // ── 3：render-map 相对路径（L5 回归）
   let mapOk = false
   try {

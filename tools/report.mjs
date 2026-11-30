@@ -76,15 +76,27 @@ const GLOSSARY = [
     '年化投资回报率：一年赚的钱 ÷ 投进去的钱'],
 ]
 
-/** HTML 版术语行：左列术语做成锚点链接，右列按 **…** 转 <b> */
-const glossaryHtmlRows = GLOSSARY.map(([term, anchors, plain]) => {
-  const [id, fb] = anchors.split('|')
-  const body = esc(plain).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-  return `<tr><td><a class="gl" href="#${id}"${fb ? ` data-fb="${fb}"` : ''}>${term}</a></td><td>${body}</td></tr>`
-}).join('\n')
+/**
+ * 座位产能专属术语：非餐饮报告里这些概念整段不出现，
+ * 术语表也不该解释「店里能坐的位子」——留着等于指向一个没有的小节。
+ */
+const GLOSSARY_SEAT_ONLY = new Set(['翻台率', '容量利用率', '保本客单量'])
 
-/** MD 版术语行：表格语法，强调保留 **…** */
-const glossaryMdRows = GLOSSARY.map(([term, , plain]) => `| **${term}** | ${plain} |`).join('\n')
+/** 按报告形态裁剪术语表：per_sqm（非餐饮）去掉座位翻台三条，其余原样 */
+function glossaryRows(isPerSqm) {
+  const rows = isPerSqm ? GLOSSARY.filter(([term]) => !GLOSSARY_SEAT_ONLY.has(term)) : GLOSSARY
+  return {
+    count: rows.length,
+    // HTML 版：左列术语做成锚点链接，右列按 **…** 转 <b>
+    html: rows.map(([term, anchors, plain]) => {
+      const [id, fb] = anchors.split('|')
+      const body = esc(plain).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      return `<tr><td><a class="gl" href="#${id}"${fb ? ` data-fb="${fb}"` : ''}>${term}</a></td><td>${body}</td></tr>`
+    }).join('\n'),
+    // MD 版：表格语法，强调保留 **…**
+    md: rows.map(([term, , plain]) => `| **${term}** | ${plain} |`).join('\n'),
+  }
+}
 
 /** 硬件字段的中文名：报告只给人看的名字，技术代号放 title 里备查 */
 const FIELD_LABELS = {
@@ -727,15 +739,15 @@ function financeSection(md) {
       out.push(`| 建筑 / 厨房 / 营业 | ${num(sp.area_sqm)} / ${num(sp.kitchen_area_sqm)}（${(sp.kitchen_ratio * 100).toFixed(0)}%）/ ${num(sp.operating_area_sqm)} ㎡ |`)
       out.push(`| 座位数 | ${sp.seats}（${sp.seat_source === 'derived' ? '按每座面积推算' : sp.seat_source === 'input' ? '调用方提供' : '无法确定'}） |`)
       if (sp.turnover_per_day >= 0) {
-        out.push(`| 翻台率 | 座口径 ${sp.turnover_per_day} 次/日（一个座位一天被坐几轮）｜ 桌口径 ${sp.turnover_tables_per_day} 次/日（${sp.tables} 桌 × ${sp.table_size} 人） ｜ 业态常规 ${sp.normal_turnover_per_day} ／ 上限 ${sp.turnover_cap_per_day} |`)
-        out.push(`| 日均客流 / 容量利用率 | ${num(sp.daily_customers)} 人 / ${sp.utilization_pct}%（店里能坐的位子实际坐满了多少，高＝座位用得透，低＝空着也要付租） |`)
+        out.push(`| 翻台率 | 座口径 ${num(sp.turnover_per_day)} 次/日（一个座位一天被坐几轮）｜ 桌口径 ${num(sp.turnover_tables_per_day)} 次/日（${num(sp.tables)} 桌 × ${num(sp.table_size)} 人） ｜ 业态常规 ${num(sp.normal_turnover_per_day)} ／ 上限 ${num(sp.turnover_cap_per_day)} |`)
+        out.push(`| 日均客流 / 容量利用率 | ${num(sp.daily_customers)} 人 / ${sp.utilization_pct == null ? '—' : sp.utilization_pct + '%'}（店里能坐的位子实际坐满了多少，高＝座位用得透，低＝空着也要付租） |`)
       }
       if (sp.implied_daily_revenue_normal > 0) {
         const ratioPct = (sp.revenue_vs_normal_ratio * 100).toFixed(1)
         out.push(`| 面积产能校验 | 该面积按常规翻台应做 ${num(sp.implied_daily_revenue_normal)} 元/日；当前假设为其 **${ratioPct}%**${sp.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'} |`)
       }
       if (sp.breakeven_turnover_per_day >= 0) {
-        out.push(`| 建议翻台率 | 保本 ${sp.breakeven_turnover_per_day} 次/日 ｜ ${sp.target_payback_months} 个月回本需 ${sp.target_turnover_per_day} 次/日（会计口径） ｜ 业态上限 ${sp.turnover_cap_per_day} |`)
+        out.push(`| 建议翻台率 | 保本 ${num(sp.breakeven_turnover_per_day)} 次/日 ｜ ${num(sp.target_payback_months)} 个月回本需 ${num(sp.target_turnover_per_day)} 次/日（会计口径） ｜ 业态上限 ${num(sp.turnover_cap_per_day)} |`)
       }
       if (sp.typical_ticket_max > 0) {
         out.push(`| 客单价校验 | ${sp.avg_ticket >= 0 ? `${sp.avg_ticket} 元` : '未提供'} ｜ 该业态典型 ${sp.typical_ticket_min}~${sp.typical_ticket_max} 元 ｜ ${sp.ticket_matches_format ? '匹配' : '⚠️ 与业态标签不符'} |`)
@@ -764,9 +776,24 @@ function financeSection(md) {
       }
       out.push('| 这个数怎么来的 | 用月租、人力、其他固定和毛利率反推，**不是预测值**：没开业也能算，因为它是门槛不是成绩 |')
       out.push('')
-      if (sp.defaults_used.length > 0) out.push(`> 空间模型缺省系数：${sp.defaults_used.join('、')}`)
-      for (const w of sp.warnings) out.push(`> ⚠️ ${w}`)
-      if (sp.defaults_used.length > 0 || sp.warnings.length > 0) out.push('')
+      if ((sp.defaults_used ?? []).length > 0) out.push(`> 空间模型缺省系数：${sp.defaults_used.join('、')}`)
+      for (const w of sp.warnings ?? []) out.push(`> ⚠️ ${w}`)
+      if ((sp.defaults_used ?? []).length > 0 || (sp.warnings ?? []).length > 0) out.push('')
+    } else if (sp.capacity_mode === 'per_sqm') {
+      // 非餐饮：座位×翻台不成立。原来这里只写「未计算」，等于把唯一能给的坪效也吞掉了。
+      out.push('**坪效与投入对账（该业态不做座位产能评估）**', '')
+      out.push('| 项 | 值 |', '| --- | --- |')
+      out.push(`| 建筑面积 | ${num(sp.area_sqm)} ㎡（非餐饮不切厨房，全部按营业面积计） |`)
+      out.push(`| 坪效 | ${num(sp.revenue_per_sqm_month)} 元/㎡/月（每平米每月能做多少营业额，按**建筑面积**算；${(sp.revenue_per_sqm_benchmark ?? 0) > 0 ? `经验基准 ${sp.revenue_per_sqm_benchmark}` : '无内置基准，本值按本次营业额反算'}） |`)
+      out.push(`| 单方造价 | ${num(sp.investment_per_sqm)} 元/㎡（每平米投了多少钱：装修+设备+其他初始投入） |`)
+      out.push(`| **保本业绩（估算）** | 每日最低 **${num(Math.round(sp.breakeven_revenue_monthly / 30))} 元** / 每月最低 **${num(sp.breakeven_revenue_monthly)} 元** —— 卖不到这个数就是亏 |`)
+      out.push('| 这个数怎么来的 | 用月租、人力、其他固定和毛利率反推，**不是预测值**：没开业也能算，因为它是门槛不是成绩 |')
+      out.push('| 为什么不给座位 / 翻台 | 座位×翻台只在**餐饮堂食**成立；本业态按坪效与投入对账，不做座位产能评估 |')
+      out.push('')
+      for (const w of sp.warnings ?? []) {
+        if (!String(w).startsWith('非餐饮业态：')) out.push(`> ⚠️ ${w}`)
+      }
+      if ((sp.warnings ?? []).some((w) => !String(w).startsWith('非餐饮业态：'))) out.push('')
     } else {
       out.push(`**空间容量**：未计算（${sp.note}）`, '')
       out.push(`**保本业绩（估算）**：每日最低 ${num(Math.round(sp.breakeven_revenue_monthly / 30))} 元 / 每月最低 ${num(sp.breakeven_revenue_monthly)} 元 —— 用月租、人力、毛利率反推，不是预测值`, '')
@@ -866,6 +893,8 @@ export function buildReport(data, profile) {
   const transit = data.transit ?? {}
   const now = new Date().toLocaleString('zh-CN')
   const m = (transit.metro ?? [])[0]
+  // 术语表按产能模型裁剪：非餐饮不提座位翻台（见 glossaryRows）
+  const gl = glossaryRows(data.finance?.space_model?.capacity_mode === 'per_sqm')
 
   const md = []
   md.push(`# ${data.site_mode === 'area' ? '选址区域初筛' : '选址评估报告'}：${data.address}`, '')
@@ -894,7 +923,7 @@ export function buildReport(data, profile) {
   }
 
   // 指引：白话表排在最下方，必须让读者在开头就知道它存在
-  md.push(`> 看不惯行业黑话的话，**文末《附：白话版》**有 ${GLOSSARY.length} 条术语对照表；`
+  md.push(`> 看不惯行业黑话的话，**文末《附：白话版》**有 ${gl.count} 条术语对照表；`
     + '内文重要行也已就地注成「原说法 —— 大白话」。', '')
 
   // ── 地图与竞品排名：HTML 版是交互地图 + 榜单；Markdown 版只保留榜单与圈层说明 ──
@@ -953,7 +982,10 @@ export function buildReport(data, profile) {
       ['竞品 / POI / 地铁站', '高德（+ 腾讯交叉校验）', '检索值，不是实地核查；闭店、搬店会滞后'],
       ['人口 / 客流', 'WorldPop 栅格、小区与写字楼密度', '代理指标，不是实测客流'],
       ['距离与步行时长', '本地路网；无路网时用直线', '直线为【估算】，遇江面 / 快速路会高估'],
-      ['业态基准值（翻台、每座面积、坪效、租售比）', '行业平均（20 城 × 51 业态）', '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
+      [spq.capacity_mode === 'per_sqm'
+        ? '业态基准值（坪效、租售比）'
+        : '业态基准值（翻台、每座面积、坪效、租售比）',
+      '行业平均（20 城 × 51 业态）', '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
       ['日 / 月营业额', revSrc, revKind],
       ['保本业绩（每日 / 每月最低）', beSrc, '**估算**：是门槛不是预测，没开业也能算'],
       ['回本周期 / 极限租金 / 敏感度', '由上面几项推算', '推算值：输入一变结论就变，「会翻转」的那几项必须先实测'],
@@ -1233,7 +1265,7 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
   md.push('## 附：看不懂的话先看这里（白话版）', '')
   md.push('> 这节不用记，遇到不懂的词回来查一眼就行。', '')
   md.push('| 报告里的说法 | 大白话 |', '| --- | --- |')
-  md.push(glossaryMdRows)
+  md.push(gl.md)
   md.push('')
 
   md.push('---', '')
@@ -1474,15 +1506,27 @@ ${leaseLm.yearly.map((y) => `<tr><td>${y.year}</td><td>${num(y.rent_monthly)}</t
     : ''
 
   const spLm = data.finance?.space_model
+  // 非餐饮：没有座位/翻台，但坪效与单方造价是算出来的，必须照原样给出——
+  // 早期版本落到「未计算」分支，把唯一能给的数吞掉了。
+  const spacePerSqmHtml = spLm && spLm.capacity_mode === 'per_sqm'
+    ? `<h3 id="sec-space">坪效与投入对账（不做座位产能评估）</h3>
+<table class="kv"><tr><th>项</th><th>值</th></tr>
+<tr><td>建筑面积</td><td>${num(spLm.area_sqm)} ㎡（非餐饮不切厨房，全部按营业面积计）</td></tr>
+<tr><td>坪效</td><td>${num(spLm.revenue_per_sqm_month)} 元/㎡/月（按<b>建筑面积</b>；${(spLm.revenue_per_sqm_benchmark ?? 0) > 0 ? `经验基准 ${spLm.revenue_per_sqm_benchmark}` : '无内置基准，本值按本次营业额反算'}）</td></tr>
+<tr><td>单方造价</td><td>${num(spLm.investment_per_sqm)} 元/㎡</td></tr>
+<tr><td><b>保本业绩（估算）</b></td><td>每日最低 <b>${num(Math.round(spLm.breakeven_revenue_monthly / 30))} 元</b> / 每月最低 <b>${num(spLm.breakeven_revenue_monthly)} 元</b> —— 卖不到这个数就是亏；用月租、人力、毛利率反推，不是预测值</td></tr>
+<tr><td>为什么不给座位 / 翻台</td><td>座位×翻台只在<b>餐饮堂食</b>成立；本业态按坪效与投入对账，不做座位产能评估</td></tr></table>
+${(spLm.warnings ?? []).filter((w) => !String(w).startsWith('非餐饮业态：')).map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`).join('')}`
+    : ''
   const spaceHtml = spLm && spLm.available
     ? `<h3 id="sec-space">空间容量（面积 ↔ 营收对账）</h3>
 <table class="kv"><tr><th>项</th><th>值</th></tr>
 <tr><td>建筑 / 厨房 / 营业</td><td>${num(spLm.area_sqm)} / ${num(spLm.kitchen_area_sqm)}（${(spLm.kitchen_ratio * 100).toFixed(0)}%）/ ${num(spLm.operating_area_sqm)} ㎡</td></tr>
 <tr><td>座位数</td><td>${spLm.seats}（${spLm.seat_source === 'derived' ? '按每座面积推算' : spLm.seat_source === 'input' ? '调用方提供' : '无法确定'}）</td></tr>
-${spLm.turnover_per_day >= 0 ? `<tr><td>翻台率</td><td>座口径 ${spLm.turnover_per_day} 次/日 ｜ 桌口径 ${spLm.turnover_tables_per_day} 次/日（${spLm.tables} 桌 × ${spLm.table_size} 人） ｜ 业态常规 ${spLm.normal_turnover_per_day} ／ 上限 ${spLm.turnover_cap_per_day}</td></tr>
-<tr><td>日均客流 / 容量利用率</td><td>${num(spLm.daily_customers)} 人 / ${spLm.utilization_pct}%</td></tr>` : ''}
+${spLm.turnover_per_day >= 0 ? `<tr><td>翻台率</td><td>座口径 ${num(spLm.turnover_per_day)} 次/日 ｜ 桌口径 ${num(spLm.turnover_tables_per_day)} 次/日（${num(spLm.tables)} 桌 × ${num(spLm.table_size)} 人） ｜ 业态常规 ${num(spLm.normal_turnover_per_day)} ／ 上限 ${num(spLm.turnover_cap_per_day)}</td></tr>
+<tr><td>日均客流 / 容量利用率</td><td>${num(spLm.daily_customers)} 人 / ${spLm.utilization_pct == null ? '—' : spLm.utilization_pct + '%'}</td></tr>` : ''}
 ${spLm.implied_daily_revenue_normal > 0 ? `<tr><td>面积产能校验</td><td>该面积按常规翻台应做 ${num(spLm.implied_daily_revenue_normal)} 元/日；当前假设为其 <b>${(spLm.revenue_vs_normal_ratio * 100).toFixed(1)}%</b>${spLm.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'}</td></tr>` : ''}
-${spLm.breakeven_turnover_per_day >= 0 ? `<tr><td>建议翻台率</td><td>保本 ${spLm.breakeven_turnover_per_day} 次/日（会计口径） ｜ ${spLm.target_payback_months} 个月回本需 ${spLm.target_turnover_per_day} 次/日 ｜ 业态上限 ${spLm.turnover_cap_per_day}</td></tr>` : ''}
+${spLm.breakeven_turnover_per_day >= 0 ? `<tr><td>建议翻台率</td><td>保本 ${num(spLm.breakeven_turnover_per_day)} 次/日（会计口径） ｜ ${num(spLm.target_payback_months)} 个月回本需 ${num(spLm.target_turnover_per_day)} 次/日 ｜ 业态上限 ${num(spLm.turnover_cap_per_day)}</td></tr>` : ''}
 ${spLm.ticket_matches_format === false ? `<tr><td>客单价校验</td><td style="color:var(--danger)">${spLm.avg_ticket} 元 ｜ 该业态典型 ${spLm.typical_ticket_min}~${spLm.typical_ticket_max} 元 ｜ ⚠️ 与业态标签不符</td></tr>` : ''}
 ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
   const mk = {
@@ -1502,9 +1546,9 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
 <tr><td>单方造价</td><td>${num(spLm.investment_per_sqm)} 元/㎡</td></tr>
 <tr><td><b>保本业绩（估算）</b></td><td>每日最低 <b>${num(Math.round(spLm.breakeven_revenue_monthly / 30))} 元</b> / 每月最低 <b>${num(spLm.breakeven_revenue_monthly)} 元</b> —— 卖不到这个数就是亏；用月租、人力、毛利率反推，不是预测值</td></tr>
 ${spLm.breakeven_customers_daily >= 0 ? `<tr><td>保本客单量</td><td>${spLm.breakeven_customers_daily} 单/日</td></tr>` : ''}</table>
-${spLm.defaults_used.length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">空间模型缺省系数（${spLm.defaults_used.length} 项）<span class="tt-body">空间模型缺省系数：${esc(spLm.defaults_used.join('、'))}</span></span></p>` : ''}
+${(spLm.defaults_used ?? []).length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">空间模型缺省系数（${spLm.defaults_used.length} 项）<span class="tt-body">空间模型缺省系数：${esc(spLm.defaults_used.join('、'))}</span></span></p>` : ''}
 ${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`).join('')}`
-    : (spLm ? `<h3 id="sec-space">空间容量</h3><p style="color:var(--ink3)">未计算（${esc(spLm.note)}）</p>` : '')
+    : (spacePerSqmHtml || (spLm ? `<h3 id="sec-space">空间容量</h3><p style="color:var(--ink3)">未计算（${esc(spLm.note)}）</p>` : ''))
 
   const bmRows = data.benchmark?.matched ? data.benchmark : null
   const bmHtml = bmRows
@@ -1830,7 +1874,7 @@ ${data._staticMapSvg
 ${data._staticMapSvg ? '<p style="color:var(--ink2);font-size:12px;margin:6px 0 0">地图已内嵌瓦片，<b>打印 / 存 PDF 会一并保留</b>；圈层按主圈绘制。</p>' : ''}
 
 
-<p style="color:var(--ink2);font-size:13px;margin:10px 0 0">看不惯行业黑话的话，<a class="ref" href="#sec-glossary">文末《附：白话版》</a>有 ${GLOSSARY.length} 条术语对照表；内文重要行也已就地注成「原说法 —— 大白话」。</p>
+<p style="color:var(--ink2);font-size:13px;margin:10px 0 0">看不惯行业黑话的话，<a class="ref" href="#sec-glossary">文末《附：白话版》</a>有 ${gl.count} 条术语对照表；内文重要行也已就地注成「原说法 —— 大白话」。</p>
 
 <h2 id="sec-1">1. 数据质量</h2><table class="kv">
 <tr><td>原始 POI</td><td>${num(d.raw)}</td></tr>
@@ -1900,7 +1944,7 @@ ${traceHtml}
 <p style="color:var(--ink2);font-size:13px;margin:6px 0 10px">这节不用记——<b>点左边任意一个词</b>，会跳到正文讲它的那一段；看完点左下角「↑ 回到术语表」再回来查下一个。</p>
 <table>
 <tr><th style="width:26%">报告里的说法（点一下跳过去）</th><th>大白话</th></tr>
-${glossaryHtmlRows}
+${gl.html}
 </table>
 
 数据来源：高德/腾讯 POI、本地路网引擎、用户录入调研表。—— 竞品和配套是从地图公司的商家库抓的，距离和走路时间是用本地导航引擎按真实道路算的，财务参数是你自己填的。建议拿这份跟现场实测对一遍再拍板。</blockquote>

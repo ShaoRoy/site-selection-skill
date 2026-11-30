@@ -396,7 +396,11 @@ def build_space(p, code, area, space, be_daily, target, overrides):
     if ticket <= 0:
         ticket = 0
     if not area or area <= 0:
-        return {"available": False, "note": "未提供建筑面积，空间容量未计算",
+        # 缺面积时也要说清「本来该走哪条模型」：非餐饮不该被写成「空间容量未计算」，
+        # 它本来就不做座位评估，缺面积影响的是坪效与单方造价。
+        return {"available": False, "capacity_mode": capacity_mode,
+                "note": ("未提供建筑面积，无法计算坪效与单方造价" if capacity_mode == "per_sqm"
+                         else "未提供建筑面积，空间容量未计算"),
                 "breakeven_revenue_monthly": r2(be_daily * 30), "turnover_per_day": -1}
 
     # 非餐饮：座位×翻台不成立，改走坪效对账；不产出任何座位/翻台/产能字段。
@@ -1018,6 +1022,14 @@ def selftest():
     chk("餐饮仍走座位×翻台模型",
         r_cn["space_model"].get("capacity_mode") == "seat_turnover"
         and r_cn["space_model"].get("seats", 0) > 0)
+    # 缺面积是「另一种」不计算：不能因此把非餐饮写成「空间容量未计算」——
+    # 它本来就不做座位评估，缺面积影响的是坪效与单方造价。
+    sm_noarea = (finance(P, area=0, code="apparel_store").get("space_model") or {})
+    chk("非餐饮缺面积仍标 per_sqm 且提示缺坪效口径",
+        sm_noarea.get("capacity_mode") == "per_sqm" and "坪效" in (sm_noarea.get("note") or ""))
+    sm_noarea_cn = (finance(P, area=0, code="mid_dining").get("space_model") or {})
+    chk("餐饮缺面积仍标 seat_turnover",
+        sm_noarea_cn.get("capacity_mode") == "seat_turnover")
     chk("租期覆盖投资 verdict=healthy", L["covers_investment"] and L["verdict"] == "healthy")
     chk("租期短于面积建议下限给出警告", "建议下限 7 年" in (L["term_warning"] or ""))
 

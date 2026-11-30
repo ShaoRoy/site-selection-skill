@@ -168,6 +168,30 @@ const noArea = await tool.execute({ store_id: 'T-005', format_code: 'large_yueca
 check('无面积时空间模型不可用', noArea.space_model.available === false)
 check('无面积时仍给出盈亏平衡月额', noArea.space_model.breakeven_revenue_monthly > 0)
 check('无面积时翻台率记 -1', noArea.space_model.turnover_per_day === -1)
+check('无面积时仍标明产能模型（餐饮 seat_turnover）', noArea.space_model.capacity_mode === 'seat_turnover')
+
+// ── 11b. 非餐饮：座位×翻台不成立，只做坪效与投入对账（capacity_mode = per_sqm）
+// 这里锁两件事：① 不再产出座位/翻台 ② 坪效/单方造价照常算出来（报告靠它们出数）
+const cvs = await tool.execute({
+  store_id: 'T-007', format_code: 'convenience', params: P, area_sqm: 120,
+})
+check('便利店走 per_sqm（不是座位模型）', cvs.space_model.capacity_mode === 'per_sqm')
+check('per_sqm 不产出座位数', cvs.space_model.seats === -1)
+check('per_sqm 不产出翻台率', cvs.space_model.turnover_per_day === -1)
+check('per_sqm 标 not_applicable', cvs.space_model.input_consistency === 'not_applicable')
+check('坪效 = 22000×30÷120 = 5500', near(cvs.space_model.revenue_per_sqm_month, 5500, 0.5))
+check('单方造价 = 3800000÷120 = 31666.67', near(cvs.space_model.investment_per_sqm, 31666.67, 0.5))
+check('per_sqm 不出空间侧敏感度', cvs.space_sensitivity.length === 0)
+check('无面积时仍标明产能模型（非餐饮 per_sqm）',
+  (await tool.execute({ store_id: 'T-009', format_code: 'apparel_store', params: P })).space_model.capacity_mode === 'per_sqm')
+
+// 未建模业态没有内置坪效 → 必须显式报错，不许静默套餐饮兜底
+const { daily_revenue: _omitRev, ...P_noRev } = P
+let noBenchMsg = ''
+try {
+  await tool.execute({ store_id: "T-010", format_code: "apparel_store", params: P_noRev, area_sqm: 120 })
+} catch (e) { noBenchMsg = String(e?.message ?? e) }
+check('非餐饮缺营业额且无基准 → missing_benchmark', noBenchMsg.includes('missing_benchmark'))
 
 // ── 12. 锚点不可达：人力抬到 30 万，零租金也达不到目标回本
 const doomed = await tool.execute({

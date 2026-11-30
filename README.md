@@ -11,7 +11,7 @@
 - **全链路可审计**：结论、证据、财务逐层附公式与代入值，附录列字段来源；缺省值与估算值进《待确认的假设》台账。
 - **纯 Python 计算内核**：`scripts/site_core.py` 只用标准库，6 个核心工具零第三方依赖；Node / TypeScript 只承担 HTML 渲染与 DSH 原生插件。
 - **多宿主接入**：三种装法共用同一套引擎与口径——WorkBuddy 导入技能包；DeepSeek Harness 走 `install.ps1` + 原生插件；Claude Code / claude.ai 按 Agent Skills 目录规范安装（见 [INSTALL-CLAUDE.md](INSTALL-CLAUDE.md)）；其余 Agent 有 shell 即可直接调 `scripts/*.py`。
-- **303 条断言 + 20 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
+- **326 条断言 + 20 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
 
 **适用人群**
 
@@ -24,7 +24,7 @@
 
 ```bash
 cd <仓库或技能目录>
-python scripts/site_core.py selftest      # 53/53，零网络、零 Key
+python scripts/site_core.py selftest      # 58/58，零网络、零 Key
 ```
 
 只做财务测算时不需要任何 Key；采集类脚本才要高德 / 腾讯凭证，见[安装](#安装)与[凭证配置](#凭证配置高德--腾讯各一把-key)。
@@ -52,7 +52,7 @@ python scripts/site_core.py selftest      # 53/53，零网络、零 Key
 | **财务测算** | 财务双口径测算 | 保本营业额、毛利、回本周期（现金 / 会计双口径）、投产 ROI |
 | | 极限租金反推 | 保本上限、目标回本上限、跨档锚点 |
 | | 行业基准对标 | 同业态、同城市、同面积的行业均值对标，逐项偏离 |
-| | 租期现金流 / 空间容量 | 年递增、翻新、座位、翻台、坪效对账 |
+| | 租期现金流 / 空间容量 | 年递增、翻新；餐饮算座位×翻台，非餐饮只做坪效与投入对账 |
 | **数据与校验** | 高德开放平台 POI | 周边业态、竞品、交通配套采集（**全量主力**）；个人 Key，须选「Web 服务」类型 |
 | | 高德步行路径规划 | 动线阻断初判（点位 → 地铁口 / 竞品 / 小区大门），供第 1 / 1.5 筛使用 |
 | | 腾讯位置服务 POI | 竞品交叉校验（第 2 筛，抽样） |
@@ -272,8 +272,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.64.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，36 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.64.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，102 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.65.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，36 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.65.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，102 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -293,7 +293,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.64.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.65.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -337,7 +337,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.64.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.65.zip，不要自己打包
 ```
 
 
@@ -363,7 +363,7 @@ cd <技能目录>      # DSH: ~/.dsh/skills/restaurant-location-analysis；Claud
 python scripts/site_core.py selftest
 ```
 
-看到 `53/53 通过` / 全绿，说明计算内核 OK。如果报错，先看是不是 Python 版本低于 3.9。
+看到 `58/58 通过` / 全绿，说明计算内核 OK。如果报错，先看是不是 Python 版本低于 3.9。
 
 #### Claude Code 与 claude.ai：三处必须知道的差异
 
@@ -424,7 +424,7 @@ Agent 应该会：读 `SKILL.md` → 调 `scripts/site_core.py` 算财务口径 
 再加毛利率 / 初始投资 → 完整财务锁盘。少给几项也行，报告会把缺的标成「待确认」。
 
 **营业额不用你估**：店还没开，本来就没有。报告反过来算三个数——**每月/每日最低业绩**（月租+人力+其他固定）÷（毛利率−税率），再 ÷30 得日、
-**产能上限**（座位×正常翻台×客单价）、**目标回本所需营业额**（投入÷目标月数÷（毛利率−税率）÷30）。
+**产能上限**（仅餐饮：座位×正常翻台×客单价；非餐饮没有这一项）、**目标回本所需营业额**（投入÷目标月数÷（毛利率−税率）÷30）。
 不给营业额时，报告按「建筑面积 × 该业态每㎡月营收基准 ÷ 30」估一个**日营业额**（月营业额 = 日 × 30，基准取自行业平均数），
 并在《待确认的假设》里标明「按业态坪效基准估算」——不冒充实测；你手里有同城同品牌同面积店的收银数据时替换掉它即可。
 
@@ -498,7 +498,7 @@ python scripts/site_core.py finance \
 
 ```bash
 # ── 先自检：引擎能不能跑（零网络、零 Key）─────────────────────────
-python scripts/site_core.py selftest          # 53 条断言
+python scripts/site_core.py selftest          # 58 条断言
 
 # ── 判断该进哪一筛：从口语里识别月租金 ────────────────────────────
 python scripts/site_core.py rent --text "租金2万一个月"
@@ -588,24 +588,24 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 > 也就是说：**装个 Python 3.9 就能跑核心计算**，其余都是可选的。
 
 
-## 质量保障体系：303 条断言与 CI
+## 质量保障体系：326 条断言与 CI
 
-### 自动化断言（303 条）
+### 自动化断言（326 条）
 
 全部断言在每次 push 时自动执行，不靠人工触发：
 
 | 层 | 内容 | 条数 |
 |---|---|---|
-| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 | 53 |
+| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型（含产能模型分流） | 58 |
 | 网格评分 | `grid-scan.py --self-test` 纯函数断言，加「夹具 → 打分 → 链路」端到端（**0 次接口调用**） | 17 + 30 |
 | 网格注册表 | `grid-registry.py --self-test`：状态机、编号唯一性、枚举完整性 | 12 |
 | 调研表解析 | `test-survey-csv.mjs`：千分位、引号、空尾列、年份开头等边界——锁死一次真实的「12750 → NaN → 默认值」误判 | 12 |
 | 坐标换算 | `test-worldpop.py`：WGS84 ↔ 栅格行列换算（缺 GDAL 的 2 项**显式跳过**，不假通过） | 18 + 2 |
-| 渲染链 | `test-tools-smoke.mjs`：报告生成、HTML 自包含、无未渲染占位、缺数据时明确报错 | 14 |
+| 渲染链 | `test-tools-smoke.mjs`：报告生成、HTML 自包含、无未渲染占位、缺数据时明确报错、非餐饮报告给坪效不出座位 | 18 |
 | 等时圈 | `test-isochrone.mjs`：GCJ-02 ↔ WGS84 往返、境外不转换、径向插值三种边界、环闭合 | 16 |
-| 跨引擎契约 | `test-parity.mjs`：TS 引擎 ↔ Python 引擎逐字段比对，口径不许分叉 | 136 |
+| 跨引擎契约 | `test-parity.mjs`：TS 引擎 ↔ Python 引擎逐字段比对，口径不许分叉 | 145 |
 
-- **合计 303 条断言通过**（另有 2 条因缺 GDAL 显式跳过，不算通过）。
+- **合计 326 条断言通过**（另有 2 条因缺 GDAL 显式跳过，不算通过）。
 
 ### CI 流程
 
@@ -619,7 +619,7 @@ CI 共 20 个 `run` 步骤（`.github/workflows/ci.yml`，含独立契约 job）
 
 `verify-release.mjs` 8 类核对——两包 ↔ `_src` ↔ `release` ↔ 线上附件 digest 逐字节比对、看板哈希自洽、homepage 回读；`check-lockstep.py` 强制 01 ↔ 03 同源、两份 README 全文逐字节一致、工作副本不得落后于已发布源码。
 
-> 想自己验一遍：`npm test` 跑快速段（文本 + 14 项渲染冒烟 + 136 项契约，约 3 秒）；
+> 想自己验一遍：`npm test` 跑快速段（文本 + 18 项渲染冒烟 + 145 项契约，约 3 秒）；
 > 完整门禁以 `.github/workflows/ci.yml` 为准：20 个 `run` 步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
 
 
@@ -690,7 +690,7 @@ site-selection-skill/
 |---|---|
 | 财务双口径测算 | 现金回本 / 会计净利，公式与地区无关 |
 | 极限租金反推 | 保本上限、目标回本上限、跨档锚点 |
-| 租期现金流 / 空间容量对账 | 年递增、翻新、座位、翻台、坪效 |
+| 租期现金流 / 空间容量对账 | 年递增、翻新；座位×翻台（餐饮）／坪效与投入对账（非餐饮） |
 | POI 去重与三级分层 | 逻辑通用 |
 | 坐标系转换 | 全国统一 GCJ-02 / WGS84 |
 | 网格编号与台账 | 经纬度算法通用 |
@@ -740,7 +740,7 @@ site-selection-skill/
 | **交通可达** | 最近地铁、停车场 |
 | **需求侧** | POI 代理指标 + WorldPop 人口交叉校验 |
 | **场地核查** | 待核实清单（**提醒，不裁决**） |
-| **财务测算** | **三档情景参数**（基准 ×1/×1、保守 ×0.85/×1.05、乐观 ×1.15/×0.97，报告可据此复算每一档）· 极限租金 · 租期现金流 · 空间容量 · 比值校验 · 假设台账 · 敏感度 |
+| **财务测算** | **三档情景参数**（基准 ×1/×1、保守 ×0.85/×1.05、乐观 ×1.15/×0.97，报告可据此复算每一档）· 极限租金 · 租期现金流 · 空间容量（餐饮）/ 坪效对账（非餐饮） · 比值校验 · 假设台账 · 敏感度 |
 | **行业基准对标** | 逐项偏离 + 数据性质警示 |
 | **附录** | 公式与本次代入值 |
 

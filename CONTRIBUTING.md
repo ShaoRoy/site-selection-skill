@@ -8,7 +8,7 @@
 
 ```bash
 cd <本 SKILL.md 所在目录>
-python scripts/site_core.py selftest        # 期望 53/53
+python scripts/site_core.py selftest        # 期望 58/58
 python scripts/site_core.py formats         # 期望 业态规则可加载
 python scripts/grid-scan.py --self-test     # 期望 17/17
 python scripts/grid-registry.py --self-test # 期望 12/12
@@ -47,7 +47,7 @@ python -m py_compile scripts/*.py
 node tools/check-text.mjs
 python scripts/site_core.py selftest
 node tools/test-tools-smoke.mjs
-node tools/test-parity.mjs      # 136 项字段比对
+node tools/test-parity.mjs      # 144 项字段比对
 ```
 
 额外约定：

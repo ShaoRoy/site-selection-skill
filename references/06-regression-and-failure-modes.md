@@ -7,7 +7,7 @@
 
 ```bash
 # 技能包内可直接跑（零依赖、离线）
-python scripts/site_core.py selftest         # 53/53
+python scripts/site_core.py selftest         # 58/58
 python scripts/grid-scan.py --self-test      # 17/17（评分纯函数，不联网、不需要 Key）
 python scripts/grid-registry.py --self-test  # 12/12（注册表，不联网）
 
@@ -23,18 +23,18 @@ node tools/check-text.mjs                                                 # 发�
 
 | 组 | 条数 | 覆盖 |
 |---|---|---|
-| `site_core.py selftest` | 53 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型 |
+| `site_core.py selftest` | 58 | 营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型（含产能模型分流） |
 | `grid-scan.py --self-test` | 17 | 网格评分纯函数（权重、归一、缺字段、公式版本） |
 | `test-grid.mjs` | 30 | 网格编号公式 + 候选评分双口径 + sidecar 可复算 |
 | `grid-registry.py --self-test` | 12 | 注册表状态机、编号唯一性、枚举完整性 |
 | `test-survey-csv.mjs` | 12 | 调研表解析（千分位 / 引号 / 空尾列 / 年份开头） |
 | `test-worldpop.py` | 18（+2 跳过） | WGS84 ↔ 栅格行列换算；缺 GDAL 的两项显式跳过，不计入 |
-| `test-tools-smoke.mjs` | 14 | 渲染链（报告生成 / HTML 自包含 / 缺数据报错），仅源码包可执行 |
+| `test-tools-smoke.mjs` | 18 | 渲染链（报告生成 / HTML 自包含 / 缺数据报错 / 非餐饮只出坪效），仅源码包可执行 |
 | `test-isochrone.mjs` | 16 | 等时圈：GCJ-02 ↔ WGS84 往返、境外不转换、径向插值三种边界、环闭合 |
-| `test-parity.mjs` | 136 | TS ↔ Python 逐字段比对，口径不许分叉 |
-| **合计** | **303** | 2 条因缺 GDAL 跳过，不算通过 |
+| `test-parity.mjs` | 145 | TS ↔ Python 逐字段比对，口径不许分叉（含非餐饮 per_sqm 用例） |
+| **合计** | **326** | 2 条因缺 GDAL 跳过，不算通过 |
 
-**基线：303/303 通过 + typecheck 0 error + Python selftest 53/53 + grid-scan self-test 17/17。**
+**基线：326/326 通过 + typecheck 0 error + Python selftest 58/58 + grid-scan self-test 17/17。**
 
 ## 二、失败模式台账（踩过的坑，按症状索引）
 

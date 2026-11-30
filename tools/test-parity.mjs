@@ -111,6 +111,24 @@ const CASE_B = {
   target: undefined,
 }
 
+/**
+ * CASE-C：非餐饮（便利店）——座位×翻台不成立，走 per_sqm。
+ * 只比 space_model：两条链路的财务主体在 A/B 已逐字段比过，
+ * 这里要锁的是「非餐饮不产出座位产能，但坪效与投入对账必须两边一致」。
+ */
+const CASE_C = {
+  name: 'CASE-C 非餐饮 per_sqm',
+  params: {
+    daily_revenue: 12000, gross_margin: 0.25, monthly_rent: 25000,
+    monthly_labor: 18000, monthly_other_fixed: 6000, initial_investment: 350000,
+  },
+  format: 'convenience',
+  area: 120,
+  space: {},
+  catchment: undefined,
+  target: undefined,
+}
+
 // ───────────────────────── 断言收集 ─────────────────────────
 const checks = []
 const record = (label, ok, detail) => checks.push({ label, ok: Boolean(ok), detail })
@@ -273,6 +291,31 @@ for (const c of [CASE_A, CASE_B]) {
   const ts = await runTs(c)
   const py = runPy(c)
   compare(c, ts, py)
+}
+
+// CASE-C：非餐饮只比空间模型分流。两侧「未计算」的哨兵不同
+// （TS 用 -1，Python 用 null），所以座位/翻台只比「有没有产出」，不比哨兵值。
+function comparePerSqm(c, ts, py) {
+  const a = ts.space_model ?? {}
+  const b = py.space_model ?? {}
+  const noSeat = (v) => v === null || v === undefined || (typeof v === 'number' && v < 0)
+  const eq = (label, x, y) => record(`${c.name} · ${label}`, x === y, { ts: x, py: y })
+  eq('capacity_mode', a.capacity_mode, b.capacity_mode)
+  eq('available 两边都为 false', a.available, b.available)
+  eq('input_consistency', a.input_consistency, b.input_consistency)
+  eq('seat_source（非餐饮应为 not_applicable）', a.seat_source, b.seat_source)
+  record(`${c.name} · 均不产出座位数`, noSeat(a.seats) && noSeat(b.seats), { ts: a.seats, py: b.seats })
+  record(`${c.name} · 均不产出翻台率`, noSeat(a.turnover_per_day) && noSeat(b.turnover_per_day),
+    { ts: a.turnover_per_day, py: b.turnover_per_day })
+  for (const f of ['revenue_per_sqm_month', 'investment_per_sqm', 'breakeven_revenue_monthly']) {
+    record(`${c.name} · ${f}`, near(a[f], b[f]), { ts: a[f], py: b[f] })
+  }
+}
+
+{
+  const ts = await runTs(CASE_C)
+  const py = runPy(CASE_C)
+  comparePerSqm(CASE_C, ts, py)
 }
 
 const failed = checks.filter((x) => !x.ok)
