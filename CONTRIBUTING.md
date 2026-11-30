@@ -60,6 +60,8 @@ node tools/test-parity.mjs      # 144 项字段比对
 
 ## 五、许可
 
-本项目采用 [Custom NonCommercial License](LICENSE)，**不是 OSI 开源许可**。提交 PR 即表示同意你的贡献以同一许可分发，并保留原作者署名与仓库链接。不接受把项目改为 OSI / Creative Commons 许可的改动。
+本项目采用 [Apache License 2.0](LICENSE)。提交 PR 即表示同意你的贡献以同一许可（Apache 2.0）分发，并保留版权声明、`LICENSE` 与 `NOTICE`。
 
-商业使用（付费产品、商业 SaaS、对外 API、收费交付、企业内部经营性系统等）须事先取得作者书面许可。
+Apache 2.0 允许商用、闭源与付费 SaaS；分发代码副本时保留版权声明、`LICENSE`、`NOTICE` 即可，不再需要单独取得商业授权。
+
+许可变更的生效范围见 [LICENSE_CHANGE.md](LICENSE_CHANGE.md)：仅对变更 commit 及之后的版本生效，历史版本沿用旧自定义许可。

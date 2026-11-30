@@ -42,13 +42,13 @@ const BOARD = join(UPLOAD, 'README-先看我.md')
 const ARGS = process.argv.slice(2)
 const ONLINE = !ARGS.includes('--no-online')
 
-const EXPECT_VERSION = '2.10.69'
-const EXPECT_LICENSE_SHA = '32bc0352284c'
-const EXPECT_LICENSE_BYTES = 4543
+const EXPECT_VERSION = '2.10.70'
+const EXPECT_LICENSE_SHA = 'c71d239df917'
+const EXPECT_LICENSE_BYTES = 11357
 
 const PACKS = [
-  { file: '01-skill-导入技能.zip', prefix: 'site-report', rel: 'site-selection-workbuddy-v2.10.69.zip', srcDir: '01-skill/site-report' },
-  { file: '03-github-仓库源码.zip', prefix: '', rel: 'site-selection-dsh-v2.10.69.zip', srcDir: '03-source' },
+  { file: '01-skill-导入技能.zip', prefix: 'site-report', rel: 'site-selection-workbuddy-v2.10.70.zip', srcDir: '01-skill/site-report' },
+  { file: '03-github-仓库源码.zip', prefix: '', rel: 'site-selection-dsh-v2.10.70.zip', srcDir: '03-source' },
 ]
 
 const fails = []
@@ -184,7 +184,7 @@ for (const f of versionTargets) {
   const v = j.version
   const lic = j.license
   if (v !== EXPECT_VERSION) bad(`${f.replace(SRC + '\\', '')} version=${v}，期望 ${EXPECT_VERSION}`)
-  else if (lic !== 'LicenseRef-Custom-NonCommercial') bad(`${f.replace(SRC + '\\', '')} license=${lic}`)
+  else if (lic !== 'Apache-2.0') bad(`${f.replace(SRC + '\\', '')} license=${lic}`)
   else ok(`${f.replace(SRC + '\\', '')} ${v} / ${lic}`)
 }
 // SKILL.md 的 frontmatter version 是 WorkBuddy / Skill 平台实际读取的版本来源。

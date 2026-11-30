@@ -1,6 +1,6 @@
 {
   "name": "site-selection-skill",
-  "version": "2.10.69",
+  "version": "2.10.70",
   "private": true,
   "description": "连锁餐饮选址评估：双源 POI · 空间分析 · 财务三档 · 报告生成",
   "scripts": {
@@ -16,5 +16,5 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "LicenseRef-Custom-NonCommercial"
+  "license": "Apache-2.0"
 }

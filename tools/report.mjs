@@ -1840,6 +1840,10 @@ button{padding:7px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;
   <span style="color:#8a5a00">别选「网页，全部」——会多出一个文件夹，发出去容易漏图。</span>
 </div>
 <h1>${data.site_mode === 'area' ? '选址区域初筛' : '选址评估报告'}：${esc(data.address)}</h1>
+<!-- 署名（v2.10.70 起）：Apache 2.0 的约束范围是「分发代码副本」，
+     不约束本工具输出的报告与页面展示。这一行是社区友好标注，不是协议法定义务，
+     使用者可自行删除或替换，不影响任何功能。详见 LICENSE_CHANGE.md。 -->
+<div style="text-align:center;color:#666;font-size:0.9rem;margin:6px 0 16px 0;">Powered by site-selection-skill | © ShaoRoy</div>
 <p>业态档案：<b>${esc(profile?.name ?? '未指定')}</b>${data.site_mode === 'area' ? '' : `｜坐标 ${data.center?.lat?.toFixed(6)}, ${data.center?.lng?.toFixed(6)}`}｜${esc(now)}</p>
 ${isoNoticeHtml(data.isochrone_notice)}
 <div class="concl">${esc(v.line)}</div>
@@ -2214,6 +2218,10 @@ h1{font-size:22px}table{border-collapse:collapse;width:100%;font-size:14px;margi
 td,th{border:1px solid #e8eaed;padding:7px 12px;text-align:left;vertical-align:top;line-height:1.55}th{background:#f8f9fa;font-weight:600}
 tr:first-child td{font-weight:600}.rank{color:#1f2328;font-weight:700}</style></head><body>
 <h1>多方案对比 · ${esc(profile?.name ?? '')}</h1>
+<!-- 署名（v2.10.70 起）：Apache 2.0 的约束范围是「分发代码副本」，
+     不约束本工具输出的报告与页面展示。这一行是社区友好标注，不是协议法定义务，
+     使用者可自行删除或替换，不影响任何功能。详见 LICENSE_CHANGE.md。 -->
+<div style="text-align:center;color:#666;font-size:0.9rem;margin:6px 0 16px 0;">Powered by site-selection-skill | © ShaoRoy</div>
 <table><tr><th>排名</th><th>地址</th><th>同段竞品</th><th>最近(m)</th><th>内圈家数</th><th>内圈Top1</th><th>地铁(m)</th><th>停车(m)</th><th>竞品峰值距离带</th></tr>
 ${ranked.map((r, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(r.address)}</td><td>${r.same}</td><td>${r.nearest}</td><td>${r.innerCount}</td><td>${r.top1}%（${esc(r.top1name)}）</td><td>${r.metro}</td><td>${r.parking}</td><td>${esc(r.peakLabel)}（${r.peakCount} 家）</td></tr>`).join('')}
 </table>

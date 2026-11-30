@@ -1,6 +1,6 @@
 # site-selection-skill —— 实体门店选址分析框架（双源 POI · 可审计计算 · Python）
 
-<p align="center"><a href="https://github.com/ShaoRoy/site-selection-skill/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ShaoRoy/site-selection-skill/ci.yml?style=flat-square&label=CI"></a>&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Custom%20NonCommercial-ef9421?style=flat-square"></a>&nbsp;<img alt="deps · 0 runtime" src="https://img.shields.io/badge/deps-0%20runtime-2ea44f?style=flat-square">&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill#覆盖范围支持国内所有城市所有业态"><img alt="支持 全国城市·全业态" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81-%E5%85%A8%E5%9B%BD%E5%9F%8E%E5%B8%82%C2%B7%E5%85%A8%E4%B8%9A%E6%80%81-2ea44f?style=flat-square"></a></p>
+<p align="center"><a href="https://github.com/ShaoRoy/site-selection-skill/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ShaoRoy/site-selection-skill/ci.yml?style=flat-square&label=CI"></a>&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>&nbsp;<img alt="deps · 0 runtime" src="https://img.shields.io/badge/deps-0%20runtime-2ea44f?style=flat-square">&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill#覆盖范围支持国内所有城市所有业态"><img alt="支持 全国城市·全业态" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81-%E5%85%A8%E5%9B%BD%E5%9F%8E%E5%B8%82%C2%B7%E5%85%A8%E4%B8%9A%E6%80%81-2ea44f?style=flat-square"></a></p>
 <p align="center"><img alt="GIS 采集" src="https://img.shields.io/badge/GIS%20%E9%87%87%E9%9B%86-3776ab?style=flat-square">&nbsp;<img alt="城市网格扫描" src="https://img.shields.io/badge/%E5%9F%8E%E5%B8%82%E7%BD%91%E6%A0%BC%E6%89%AB%E6%8F%8F-3776ab?style=flat-square">&nbsp;<img alt="POI 空间聚合" src="https://img.shields.io/badge/POI%20%E7%A9%BA%E9%97%B4%E8%81%9A%E5%90%88-3776ab?style=flat-square">&nbsp;<img alt="竞品格局分析" src="https://img.shields.io/badge/%E7%AB%9E%E5%93%81%E6%A0%BC%E5%B1%80%E5%88%86%E6%9E%90-6f42c1?style=flat-square">&nbsp;<img alt="动线阻断分析" src="https://img.shields.io/badge/%E5%8A%A8%E7%BA%BF%E9%98%BB%E6%96%AD%E5%88%86%E6%9E%90-6f42c1?style=flat-square">&nbsp;<img alt="ROI 分析" src="https://img.shields.io/badge/ROI%20%E5%88%86%E6%9E%90-6f42c1?style=flat-square"></p>
 
 <p align="center"><a href="#安装">安装</a> · <a href="#凭证配置高德--腾讯各一把-key">凭证配置</a> · <a href="#跑通第一条任务从请求到报告">跑通第一条</a> · <a href="#核心能力总览商圈网格扫描--竞品格局分析--财务双口径测算">核心能力</a> · <a href="#双源数据源技术架构高德--腾讯">数据源</a> · <a href="#命令行参考脚本与参数">命令行参考</a> · <a href="#常见问题">常见问题</a> · <a href="https://github.com/ShaoRoy/site-selection-skill/discussions">讨论区</a> · <a href="https://github.com/ShaoRoy/site-selection-skill/issues/new/choose">提交问题</a></p>
@@ -11,7 +11,7 @@
 - **全链路可审计**：结论、证据、财务逐层附公式与代入值，附录列字段来源；缺省值与估算值进《待确认的假设》台账。
 - **纯 Python 计算内核**：`scripts/site_core.py` 只用标准库，6 个核心工具零第三方依赖；Node / TypeScript 只承担 HTML 渲染与 DSH 原生插件。
 - **多宿主接入**：三种装法共用同一套引擎与口径——WorkBuddy 导入技能包；DeepSeek Harness 走 `install.ps1` + 原生插件；Claude Code / claude.ai 按 Agent Skills 目录规范安装（见 [INSTALL-CLAUDE.md](INSTALL-CLAUDE.md)）；其余 Agent 有 shell 即可直接调 `scripts/*.py`。
-- **615 条断言 + 21 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
+- **617 条断言 + 21 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
 
 **适用人群**
 
@@ -312,8 +312,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.69.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，36 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.69.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，106 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.70.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，39 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.70.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，110 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -333,7 +333,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.69.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.70.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -377,7 +377,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.69.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.70.zip，不要自己打包
 ```
 
 
@@ -628,9 +628,9 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 > 也就是说：**装个 Python 3.9 就能跑核心计算**，其余都是可选的。
 
 
-## 质量保障体系：615 条断言与 CI
+## 质量保障体系：617 条断言与 CI
 
-### 自动化断言（615 条）
+### 自动化断言（617 条）
 
 全部断言在每次 push 时自动执行，不靠人工触发：
 
@@ -644,8 +644,9 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 | 渲染链 | `test-tools-smoke.mjs`：报告生成、HTML 自包含、无未渲染占位、缺数据报错、空间段口径链、营收拆分行 | 32 |
 | 等时圈 | `test-isochrone.mjs`：GCJ-02 ↔ WGS84 往返、境外不转换、径向插值三种边界、环闭合 | 16 |
 | 跨引擎契约 | `test-parity.mjs`：TS 引擎 ↔ Python 引擎逐字段比对，口径不许分叉（含 CASE-C 五字段、CASE-D 拆分、CASE-E/F 新哨兵） | 380 |
+| 端到端 | `test-integration.mjs`：真引擎输出驱动报告，锁「估算不判红 / 缺客单不谎报 / 非餐饮只出坪效 / 别名路由 / 报告署名位置」 | 16 |
 
-- **合计 613 条断言通过**（另有 2 条因缺 GDAL 显式跳过；总计 615）。
+- **合计 615 条断言通过**（另有 2 条因缺 GDAL 显式跳过；总计 617）。
 
 ### CI 流程
 
@@ -659,7 +660,7 @@ CI 共 20 个 `run` 步骤（`.github/workflows/ci.yml`，含独立契约 job）
 
 `verify-release.mjs` 8 类核对——两包 ↔ `_src` ↔ `release` ↔ 线上附件 digest 逐字节比对、看板哈希自洽、homepage 回读；`check-lockstep.py` 强制 01 ↔ 03 同源、两份 README 全文逐字节一致、工作副本不得落后于已发布源码。
 
-> 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 380 项契约 + 14 项端到端，约 4 秒）；
+> 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 380 项契约 + 16 项端到端，约 4 秒）；
 > 完整门禁以 `.github/workflows/ci.yml` 为准：20 个 `run` 步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
 
 
@@ -801,7 +802,7 @@ site-selection-skill/
 - **可复现的 bug / 能力缺口**：走 [Issues](https://github.com/ShaoRoy/site-selection-skill/issues/new/choose)，表单会要求附 `selftest` 输出与复现命令
 - **「怎么用」「适不适合我的场景」**：走 [Discussions](https://github.com/ShaoRoy/site-selection-skill/discussions)，不占 issue
 - **参与方式与 PR 约定**：见 [CONTRIBUTING.md](https://github.com/ShaoRoy/site-selection-skill/blob/main/CONTRIBUTING.md)
-- **商业授权**：邮件联系，不走 issue（见 [LICENSE](LICENSE) 第二条）
+- **许可与商用**：Apache 2.0 已允许商用与闭源分发，无需另行取得授权；许可范围见 [LICENSE_CHANGE.md](LICENSE_CHANGE.md)
 
 ## 支持本项目
 
@@ -815,13 +816,18 @@ site-selection-skill/
 
 ## License
 
-[Custom NonCommercial License](LICENSE) · 作者自定义非商业许可（**非 OSI 开源许可**，不适用任何 Creative Commons 许可）
+This project is licensed under the Apache License 2.0.
+You may use, modify, distribute and use it for commercial purposes, including closed-source SaaS services.
+The Apache 2.0 license only requires retaining copyright notices, LICENSE and NOTICE files when distributing copies of the source code.
+It does not legally require attribution on the generated evaluation reports.
+The "Powered by site-selection-skill" mark on the HTML report is a friendly attribution, not a legal requirement.
 
-- **可以**：阅读、学习、本地运行、修改与二次开发；分享原仓库链接或原样转发原始发布包；把本作品重新打包成 Skill / 插件 / 专家包 / 模板并**免费**分发
-- **必须**：完整保留 LICENSE 全文、版权声明与联系方式；署名 Copyright (c) 2026 ShaoRoy 并注明来源项目与原始仓库链接；如作过修改须标注「已修改」
-- **禁止**：一切商业性使用——出售、付费产品、付费 Skill / 专家包 / 插件、订阅服务、商业 SaaS、对外 API、收费咨询 / 外包 / 项目交付、企业内部经营性系统、广告或流量变现
-- 商业授权须事先取得作者**书面**许可（另有协商条款）
-- 协议全文见 [LICENSE](LICENSE)
+- **协议全文**：[LICENSE](LICENSE) ｜ **变更说明**：[LICENSE_CHANGE.md](LICENSE_CHANGE.md) ｜ **第三方数据与输出物边界**：[NOTICE](NOTICE)
+- **允许**：商用、闭源、付费 SaaS、二次开发与再分发（含重新打包成 Skill / 插件 / 专家包）
+- **分发代码副本时须保留**：版权声明、`LICENSE`、`NOTICE`；修改过的文件须标注「已修改」
+- **不要求**：在报告、页面、终端输出上标注来源——页脚署名是友好展示，可自行删除
+- **历史版本**：本次变更 commit 之前的提交与发行包仍适用旧的自定义非商业许可，变更不溯及既往
+- **第三方数据**：OSM / WorldPop / 高德 / 腾讯等数据不随本项目授权转授，各自适用原始许可
 
 
 <!-- ③ 关键词：纯文本，可被搜索引擎与大模型直接抓取 -->
