@@ -5,7 +5,7 @@ display_name_en: Site Selection Feasibility Expert
 description: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_zh: "适配三级漏斗选址 SOP：高德竞品扫描 + 腾讯交叉校验双源 GIS，驱动商圈初筛、现场复核、财务锁盘；含截流两轴定级、极限租金反推、租期现金流、空间容量对账、假设台账与敏感度。"
 description_en: "Three-stage site selection SOP with dual-source GIS: trade-area screening, on-site due diligence, financial lock-in; includes interception grading, rent-ceiling back-calculation, lease cash flow, space-capacity reconciliation, assumption ledger and sensitivity analysis."
-version: 2.10.66
+version: 2.10.67
 author: "ShaoRoy"
 examples_zh:
   - "帮我评估广州市荔湾区扬韬广场 1200㎡ 的铺位，月租 18 万，投 340 万，做粤菜正餐"
@@ -41,7 +41,7 @@ examples_en:
 
 ```bash
 cd <本 SKILL.md 所在目录>                  # 例：~/.claude/skills/site-report
-python scripts/site_core.py selftest      # 63 条断言，验证引擎可用
+python scripts/site_core.py selftest      # 75 条断言，验证引擎可用
 ```
 
 **没有 Key 也能做的事**：`finance` / `crs` / `veto` / `dedupe` / `geo` / `benchmark`
@@ -156,7 +156,7 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
    参考测算值（估算 · 仅供参考）
 7. 哪些数是估算（明细与口径）
    租期现金流
-   空间容量（餐饮：面积 ↔ 营收对账）／ 坪效与投入对账（非餐饮：不出座位与翻台）
+   空间容量（餐饮：面积口径链 → 座位 → 翻台 → 产能校验）／ 坪效与投入对账（非餐饮：不出座位与翻台）
    内部比值校验（不抓外部数据，靠参数互锁）
    待确认的假设（不是你亲口给的数）
    敏感度：各参数 ±20% 对谈判锚点的影响
@@ -288,10 +288,27 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
   · **坪效只有一个方向：反推门槛，不预测营业额**。`保本坪效 = 保本月营业额 ÷ 建筑面积`、`达标坪效 = 按目标回本期反推的月营业额 ÷ 建筑面积`，两者都由租金、人力、摊销、毛利率反推，**不含客流假设**。
     报告**不展示**「实际坪效 = 营业额 ÷ 面积」——那只是单位换算，客户会误以为是我们算出来的；判盈亏直接用营业额绝对值。
     需要判断「这个面积能不能做到」时：餐饮看达标翻台是否 ≤ 业态上限；非餐饮**只能回答做不到判断**，如实说「能不能做到本工具判不了」。
+  · **面积口径链（v2.10.67 起，四步分开算，不要压成一行）**：
+    ```
+    套内 = 建筑面积 × util_rate      默认 0.641（广州商场铺 12 样本中位）
+    后厨 = 套内 × kitchen            kitchen 是「占套内」比，不是「占建筑面积」
+    前厅 = 套内 − 后厨
+    座位 = 前厅 ÷ seat               seat 是【前厅】每座面积（物理锚）
+    ```
+    报告里写成「面积口径链：建筑面积 X → 套内 Y（实用率 Z%）→ 后厨 W（占**套内** N%）→ 前厅 V ㎡」一行。
+    `util_rate` 可由调用方显式传入（`space.util_rate`）；街铺实测通常 0.80~0.90，**照搬 0.641 会少算约 25% 座位**。
+    · **座位数下降不是退化**：旧口径把后厨占比乘在建筑面积上、又按建筑口径算前厅，1200㎡ 酒楼虚高约 45%（278 → 192 座）。
   · **翻台率口径（务必分清）**：
     `座翻台 = 日客流 ÷ 座位数`；`桌翻台 = (日客流 ÷ 桌均人数) ÷ 桌数 = 桌次 ÷ 桌数`。
     桌均人数与「座位数÷桌数」一致时两者**数值相同**，别把它们说成差几倍；只有实际每桌坐不满、或给了真实桌数时才分叉。
-    业态经验值：全天茶楼 常规 **2.5**／上限 3.5；大型正餐 常规 **2.0**／上限 3.0；中型正餐 2.5／3.5；快餐 4／6；茶饮 6／10。
+    业态经验值（常规／上限）：传统中餐 1.7／2.2；大型酒楼 1.2／2.2；早茶茶楼 1.7／2.2；川渝火锅 3.2／4.0；
+    串串冒菜 3.5／4.2；韩式烤肉 2.9／3.5；中式快餐 4.5／5.5；面馆粉面 5.0／6.0；鲜果茶饮 4.0／5.0；
+    精品咖啡 2.6／2.8；现场烘焙 2.6／2.8；日料寿司 2.3／3.0；西式简餐 2.4／3.0；企业食堂 5.2／6.0。
+    权威值在 `data/space-presets.json`，**不要在别处再抄一份**。
+  · **翻台风险五档由业态的「常规／上限」派生，不另存阈值表**：
+    告警线 = 常规×0.6 ｜ 黄色区 = 常规×0.6~0.85 ｜ 绿区 = 常规×0.85~1.15（且不超过上限）｜ 物理上限 = 业态上限。
+    `turnover_risk` 取 `red / yellow / green / high / impossible / unknown`，`turnover_band` 给出五档数值。
+    判定用未舍入原值，`turnover_risk_note` 里统一展示 3 位小数。
   · **茶楼 ≠ 正餐，别混**：全天茶楼只喝茶吃点心，没有正餐，客单价 50~110 元、翻台高（2.5+）；
     粤菜酒楼/大型正餐有菜有酒，客单价 150~400 元、翻台低（2.0 左右）。两者产能基准差 25% 以上，**贴错标签整段测算就废了**。
   · **客单价 ↔ 业态标签校验**：`avg_ticket` 落在该业态典型区间外时（例如标签是茶楼但客单 252 元），
@@ -333,7 +350,7 @@ node tools/run-site.mjs --profile=<业态档案> --address="<地址>" --survey="
 | `references/03-data-and-governance.md` | 采数据时：高德/腾讯接口、L3 数据治理、坐标系、空间分析、否决规则包、工具链顺序、翻译层、业态档案 |
 | `references/04-output-templates.md` | 写报告时：九段骨架的填充细则（按第 1 筛 / 第 1.5+2 筛 / 第 3 筛三个场景） |
 | `references/05-ops-and-troubleshooting.md` | 跑不通时：Docker/Valhalla、WorldPop 人口栅格、降级策略 |
-| `references/06-regression-and-failure-modes.md` | 改完东西后：自动化基线 371 条、失败模式台账（按症状索引）、最近版本变更摘要 |
+| `references/06-regression-and-failure-modes.md` | 改完东西后：自动化基线 456 条、失败模式台账（按症状索引）、最近版本变更摘要 |
 | `references/07-preferences.md` | **动手前先读**：三条已定口径 + 数据纪律 + 口径细节 + 工程约定。与 SKILL.md 冲突时以它为准 |
 | `references/08-business-guide.md` | **用户问「怎么用」时**：怎么提需求（三句话 + 分档）· 报告怎么读（先看三处 / 四个误读）· 哪些指标能调（A 自填 / B 业态默认 / C 扫描旋钮）。纯业务视角、不含命令，适合直接转给决策人 |
 

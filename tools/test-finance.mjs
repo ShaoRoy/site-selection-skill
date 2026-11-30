@@ -104,19 +104,26 @@ check('第 1–4 年无翻新', L.yearly.slice(0, 4).every((y) => y.renovation =
 check('租期内回本月份 > 0', L.payback_month > 0)
 check('1500㎡ 用 5 年租期 → 触发租期过短警告', L.term_warning.includes('短于'))
 
-// ── 5. 空间容量：厨房 35%、营业 975、座位 floor(975/2.8)=348
+// ── 5. 空间容量（v2.10.67 起为套内口径链）
+//     1500㎡ 建筑面积 → 套内 1500×0.641=961.5 → 后厨 961.5×0.35=336.5
+//     → 前厅 625 → ÷2.6 每座 = 240 座
+//     旧口径（后厨占比乘在建筑面积、座位按前厅面积算）给的是 278 座，虚高 16%。
 const S = base.space_model
-check('厨房面积 = 525', near(S.kitchen_area_sqm, 525, 0.5))
-check('营业面积 = 975', near(S.operating_area_sqm, 975, 0.5))
-check('座位数 = 348', S.seats === 348)
+check('实用率 = 0.641', near(S.util_rate, 0.641, 0.0001))
+check('套内面积 = 961.5（1500 × 实用率）', near(S.indoor_area_sqm, 961.5, 0.1))
+check('后厨面积 = 336.53（占套内 35%）', near(S.kitchen_area_sqm, 336.53, 0.1))
+check('前厅面积 = 624.98（套内 − 后厨）', near(S.operating_area_sqm, 624.98, 0.1))
+check('座位数 = 240（前厅 624.98 ÷ 2.6）', S.seats === 240)
 check('座位为推算来源', S.seat_source === 'derived')
-check('应有日营收 = 348×2.0×252 = 175392', near(S.implied_daily_revenue_normal, 175392, 1))
-check('营收占比 ≈ 12.5%', near(S.revenue_vs_normal_ratio, 0.1254, 0.002))
-check('输入自洽性 = revenue_too_low', S.input_consistency === 'revenue_too_low')
-check('客单 252 与粤菜正餐区间匹配', S.ticket_matches_format === true)
-check('保本翻台率 ≈ 0.17', near(S.breakeven_turnover_per_day, 0.165, 0.01))
+check('应有日营收 = 240×1.2×252 = 72576', near(S.implied_daily_revenue_normal, 72576, 1))
+check('营收占比 ≈ 30.3%', near(S.revenue_vs_normal_ratio, 0.3031, 0.002))
+check('输入自洽性 = revenue_too_low（30.3% < 40%）', S.input_consistency === 'revenue_too_low')
+check('客单 252 与酒楼区间 150–400 匹配', S.ticket_matches_format === true)
+check('保本翻台率 ≈ 0.24', near(S.breakeven_turnover_per_day, 0.24, 0.01))
 check('目标翻台率 > 保本翻台率', S.target_turnover_per_day > S.breakeven_turnover_per_day)
 check('盈亏平衡月 = 保本日 × 30', near(S.breakeven_revenue_monthly, b.breakeven_revenue_daily * 30, 1))
+check('容量利用率有分母说明', typeof S.utilization_basis === 'string' && S.utilization_basis.includes('业态翻台上限'))
+check('桌口径：60 桌 × 4 人', S.tables === 60 && S.table_size === 4)
 
 // ── 6. 内部比值校验：人力占比与单方造价都应偏低，且给出反推值
 const byItem = (name) => base.ratio_checks.find((c) => c.item === name)
@@ -151,7 +158,7 @@ const ov = await tool.execute({
   overrides: { normal_turnover: 2.5, param_version: 'TEST-OV-1' },
 })
 check('覆盖生效：常规翻台 = 2.5', near(ov.space_model.normal_turnover_per_day, 2.5, 0.001))
-check('覆盖后应有日营收 = 219240', near(ov.space_model.implied_daily_revenue_normal, 219240, 1))
+check('覆盖后应有日营收 = 240×2.5×252 = 151200', near(ov.space_model.implied_daily_revenue_normal, 151200, 1))
 check('覆盖键被审计记录', has(ov.param_overrides_applied, 'normal_turnover'))
 check('覆盖版本号透传', ov.param_version_source === 'TEST-OV-1')
 
@@ -247,34 +254,38 @@ const turnCase = async (code, dailyRevenue) => tool.execute({
   area_sqm: 1200, space: { avg_ticket: 120, seats: 278 },
 })
 
-// 验收点 ①：粤式大酒楼 1.499 → 红；且展示必须 3 位（不能显示 1.50）
+// 验收点 ①：档位由业态的 turn/cap 派生（v2.10.67 起不再另存阈值表）
+//   大型酒楼/宴会：turn=1.2、cap=2.2
+//     告警线 = 1.2×0.6 = 0.72 ｜ 绿色下界 = 1.2×0.85 = 1.02
+//     绿色上界 = min(1.2×1.15, 2.2) = 1.38 ｜ 物理上限 = 2.2
 const q1 = (await turnCase('large_yuecai', 278 * 1.499 * 120)).space_model
-check('翻台 1.499 × 粤式大酒楼 → red', q1.turnover_risk === 'red')
 check('翻台展示保留 3 位（1.499，不是 1.50）', q1.turnover_per_day === 1.499)
-check('红档说明含未舍入值 1.499', q1.turnover_risk_note.includes('1.499'))
-check('大酒楼告警线 1.5', q1.turnover_band?.alert_below === 1.5)
-check('大酒楼绿区 1.8–2.2', q1.turnover_band?.normal_low === 1.8 && q1.turnover_band?.normal_high === 2.2)
-check('大酒楼物理上限 2.6', q1.turnover_band?.max_real === 2.6)
-check('大酒楼客单区间取自基准表 150–400', q1.typical_ticket_min === 150 && q1.typical_ticket_max === 400)
+check('档位说明含未舍入值 1.499', q1.turnover_risk_note.includes('1.499'))
+check('告警线 = turn×0.6 = 0.72', near(q1.turnover_band?.alert_below, 0.72, 0.0001))
+check('绿色下界 = turn×0.85 = 1.02', near(q1.turnover_band?.normal_low, 1.02, 0.0001))
+check('绿色上界 = min(turn×1.15, cap) = 1.38', near(q1.turnover_band?.normal_high, 1.38, 0.0001))
+check('物理上限 = cap = 2.2', near(q1.turnover_band?.max_real, 2.2, 0.0001))
+check('档位标注业态名', q1.turnover_band?.label === '大型酒楼/宴会')
+check('大酒楼客单区间取自业态参数表 150–400', q1.typical_ticket_min === 150 && q1.typical_ticket_max === 400)
 
-// 验收点 ②：粤式全天茶楼 1.499 → 黄，无红色
-const q2 = (await turnCase('tea_house', 278 * 1.499 * 120)).space_model
-check('翻台 1.499 × 24h 纯茶市 → yellow', q2.turnover_risk === 'yellow')
-check('茶楼告警线 1.3（非 1.5）', q2.turnover_band?.alert_below === 1.3)
-check('同一翻台值，两业态判定不同', q1.turnover_risk !== q2.turnover_risk)
+// 验收点 ②：五档边界（同一业态、不同翻台）
+const qRed = (await turnCase('large_yuecai', 278 * 0.5 * 120)).space_model
+check('翻台 0.5（低于告警线 0.72）→ red', qRed.turnover_risk === 'red')
+const qYellow = (await turnCase('large_yuecai', 278 * 0.9 * 120)).space_model
+check('翻台 0.9（告警线与绿区之间）→ yellow', qYellow.turnover_risk === 'yellow')
+const qGreen = (await turnCase('large_yuecai', 278 * 1.2 * 120)).space_model
+check('翻台 1.2（绿区内）→ green', qGreen.turnover_risk === 'green')
+const qHigh = (await turnCase('large_yuecai', 278 * 1.8 * 120)).space_model
+check('翻台 1.8（绿区上界 1.38 之上、cap 之下）→ high', qHigh.turnover_risk === 'high')
+const qImpossible = (await turnCase('large_yuecai', 278 * 2.5 * 120)).space_model
+check('翻台 2.5（超物理上限 2.2）→ impossible', qImpossible.turnover_risk === 'impossible')
 
-// 全天茶楼（非 24h）：告警线 1.4
-const q3 = (await turnCase('yumcha_day', 278 * 1.499 * 120)).space_model
-check('全天茶楼告警线 1.4', q3.turnover_band?.alert_below === 1.4)
-check('全天茶楼 1.499 → yellow', q3.turnover_risk === 'yellow')
-
-// 五档边界：绿区 / 高于常态 / 超物理上限
-const q4 = (await turnCase('large_yuecai', 278 * 2.0 * 120)).space_model
-check('翻台 2.0 → green', q4.turnover_risk === 'green')
-const q5 = (await turnCase('large_yuecai', 278 * 2.4 * 120)).space_model
-check('翻台 2.4（绿上限 2.2 之上）→ high', q5.turnover_risk === 'high')
-const q6 = (await turnCase('large_yuecai', 278 * 2.8 * 120)).space_model
-check('翻台 2.8（超物理上限 2.6）→ impossible', q6.turnover_risk === 'impossible')
+// 验收点 ③：同一翻台值、不同业态判定不同（档位随业态 turn 变化）
+const qTea = (await turnCase('tea_house', 278 * 1.2 * 120)).space_model
+check('茶楼档位不同（turn=1.7 → 告警线 1.02）', near(qTea.turnover_band?.alert_below, 1.02, 0.0001))
+check('同一翻台 1.2：大酒楼 green / 茶楼 yellow', qGreen.turnover_risk === 'green' && qTea.turnover_risk === 'yellow')
+const qFast = (await turnCase('chinese_fastfood', 278 * 1.2 * 120)).space_model
+check('同一翻台 1.2：中式快餐 red（turn=4.5 → 告警线 2.7）', qFast.turnover_risk === 'red')
 
 // 客单配对校验：同一业态，客单跑出区间要告警
 const q7 = (await turnCase('large_yuecai', 278 * 2.0 * 120)).space_model
@@ -287,11 +298,13 @@ check('茶楼客单 100 落在 60–120 → 相符', q8.ticket_matches_format ==
 
 // 未配置业态：返回 unknown，不臆造
 const q9 = (await tool.execute({
-  store_id: 'T-TQ9', format_code: 'convenience_store', params: TQ, area_sqm: 200,
+  store_id: 'T-TQ9', format_code: 'bookstore', params: TQ, area_sqm: 200,
   space: { avg_ticket: 20, seats: 10 },
 })).space_model
-check('未配置业态翻台判为 unknown', q9.turnover_risk === 'unknown')
-check('未配置业态不输出 turnover_band', q9.turnover_band === undefined)
+check('未建模业态走 per_sqm（不做座位产能）', q9.capacity_mode === 'per_sqm')
+check('未建模业态不产出座位', q9.available === false)
+check('未建模业态翻台判为 unknown', q9.turnover_risk === 'unknown')
+check('未建模业态不输出 turnover_band', q9.turnover_band === undefined)
 
 // ── 达标线必须含固定成本与摊销（v2.10.66）
 //     旧实现只算「投资 ÷ 回本月」，会得出「回本比保本还容易」的反向结论。

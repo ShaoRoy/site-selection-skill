@@ -12,10 +12,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // 千分位只用于千以上的数，小数保持两位；避免 1035000 这种要数零的写法
 const num = (v, d = '—') => {
   if (typeof v !== 'number' || !Number.isFinite(v)) return d
-  return Math.abs(v) >= 1000
-    ? v.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-    : String(v)
+  if (Math.abs(v) >= 1000) return v.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+  // 小于 1000 的数统一截到 4 位再转字符串：否则 1.7×0.85 这类派生值
+  // 会把浮点尾巴原样印出来（1.4449999999999998）
+  return String(Number(v.toFixed(4)))
 }
+
+/** 阈值表专用：固定两位小数 */
+const n2 = (v, d = '—') =>
+  (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(2) : d)
 
 /**
  * 白话术语表：报告里的行业口径 → 大白话。
@@ -737,22 +742,31 @@ function financeSection(md) {
     if (sp.available) {
       out.push('**空间容量（面积 ↔ 营收对账）**', '')
       out.push('| 项 | 值 |', '| --- | --- |')
-      out.push(`| 建筑 / 厨房 / 营业 | ${num(sp.area_sqm)} / ${num(sp.kitchen_area_sqm)}（${(sp.kitchen_ratio * 100).toFixed(0)}%）/ ${num(sp.operating_area_sqm)} ㎡ |`)
-      out.push(`| 座位数 | ${sp.seats}（${sp.seat_source === 'derived' ? '按每座面积推算' : sp.seat_source === 'input' ? '调用方提供' : '无法确定'}） |`)
+      // 面积口径链：建筑面积 → 套内 → 后厨 → 前厅。四个数分属两个口径，
+      // 以前压成一行「建筑 / 厨房 / 营业」看着像加法，实际加不上（v2.10.67 修）。
+      out.push(`| 面积口径链 | 建筑面积 ${num(sp.area_sqm)} ㎡ → 套内 ${num(sp.indoor_area_sqm)} ㎡（实用率 ${(sp.util_rate * 100).toFixed(1)}%）→ 后厨 ${num(sp.kitchen_area_sqm)} ㎡（占**套内** ${(sp.kitchen_ratio * 100).toFixed(0)}%）→ 前厅（营业）${num(sp.operating_area_sqm)} ㎡ |`)
+      out.push(`| 座位数 | ${sp.seats}（${sp.seat_source === 'derived' ? `按前厅每座 ${num(sp.seat_area_sqm)} ㎡ 推算` : sp.seat_source === 'input' ? '调用方提供' : '无法确定'}） |`)
+      // 实用率是静默系数，必须提示它的来源与适用范围：默认 0.641 来自广州商场铺样本，
+      // 街铺公摊小、实用率通常 0.80~0.90，照搬默认值会少算三成座位。
+      out.push('| 实用率口径 | ' + `套内 ÷ 建筑面积 = ${(sp.util_rate * 100).toFixed(1)}%；默认值来自广州商场铺 12 个样本，`
+        + '**街铺公摊小、实用率通常 0.80~0.90**，照搬默认值会少算座位，建议按实测产权/测绘面积填写')
       if (sp.turnover_per_day >= 0) {
         // 桌口径要「桌数 × 桌均人数」都有了才算得出来；缺了就整段不写，
         // 不能渲染成「— 桌 × — 人」——那看起来像算错。
         const tbl = Number(sp.tables) > 0 && Number(sp.table_size) > 0
           ? `｜ 桌口径 ${num(sp.turnover_tables_per_day)} 次/日（${num(sp.tables)} 桌 × ${num(sp.table_size)} 人）`
           : ''
-        out.push(`| 翻台率 | 座口径 ${num(sp.turnover_per_day)} 次/日（一个座位一天被坐了几轮）${tbl} ｜ 业态常规 ${num(sp.normal_turnover_per_day)} ／ 上限 ${num(sp.turnover_cap_per_day)} |`)
-        out.push(sp.utilization_pct == null
+        // 主表只留三个翻台数：座口径（本次实际）、保本、达标。
+        // 「业态常规」不再并列出现——它是产能校验公式里的一个组成部分，
+        // 不是与保本/达标并列的第三个指标（见下方「面积产能校验」行）。
+        out.push(`| 翻台率 | 座口径 ${num(sp.turnover_per_day)} 次/日（一个座位一天被坐了几轮）${tbl} |`)
+        out.push(sp.utilization_pct == null || sp.utilization_pct < 0
           ? `| 日均客流 | ${num(sp.daily_customers)} 人（按营业额 ÷ 客单价推算） |`
-          : `| 日均客流 / 容量利用率 | ${num(sp.daily_customers)} 人 / ${sp.utilization_pct}%（店里能坐的位子实际坐满了多少，高＝座位用得透，低＝空着也要付租） |`)
+          : `| 日均客流 / 容量利用率 | ${num(sp.daily_customers)} 人 / ${sp.utilization_pct}%（分母：${sp.utilization_basis ?? '座位数 × 业态翻台上限'}；越接近上限说明营收已顶到座位容量） |`)
       }
       if (sp.implied_daily_revenue_normal > 0) {
         const ratioPct = (sp.revenue_vs_normal_ratio * 100).toFixed(1)
-        out.push(`| 面积产能校验 | 该面积按常规翻台应做 ${num(sp.implied_daily_revenue_normal)} 元/日；当前假设为其 **${ratioPct}%**${sp.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'} |`)
+        out.push(`| 面积产能校验 | 该面积常规可做 ${num(sp.implied_daily_revenue_normal)} 元/日（${num(sp.seats)} 座 × 常规 ${num(sp.normal_turnover_per_day)} 次/日 × 客单 ${num(sp.avg_ticket)} 元）；当前假设为其 **${ratioPct}%**${sp.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'} |`)
       }
       if (sp.breakeven_turnover_per_day >= 0) {
         const capOk = sp.turnover_cap_per_day > 0 && sp.target_turnover_per_day <= sp.turnover_cap_per_day
@@ -770,9 +784,9 @@ function financeSection(md) {
         const tb = sp.turnover_band
         if (tb) {
           out.push(
-            `| 翻台基准（座位翻台） | ${tb.label}：告警 <${tb.alert_below}`
-            + ` ｜ 黄色 ${tb.warn_low}–${tb.warn_high} ｜ 绿色 ${tb.normal_low}–${tb.normal_high}`
-            + ` ｜ 物理上限 ${tb.max_real}（**不用于财务测算**） |`,
+            `| 翻台基准（座位翻台） | ${tb.label}：告警 <${n2(tb.alert_below)}`
+            + ` ｜ 黄色 ${n2(tb.warn_low)}–${n2(tb.warn_high)} ｜ 绿色 ${n2(tb.normal_low)}–${n2(tb.normal_high)}`
+            + ` ｜ 物理上限 ${n2(tb.max_real)}（**不用于财务测算**） |`,
           )
           out.push('| 口径提醒 | 本表是**座位翻台率**，不是桌翻台率；座位翻台受空座、拼台影响，同店同经营下低于桌翻台，两套口径不可混用 |')
         }
@@ -1535,18 +1549,19 @@ ${(spLm.warnings ?? []).filter((w) => !String(w).startsWith('非餐饮业态：'
   const spaceHtml = spLm && spLm.available
     ? `<h3 id="sec-space">空间容量（面积 ↔ 营收对账）</h3>
 <table class="kv"><tr><th>项</th><th>值</th></tr>
-<tr><td>建筑 / 厨房 / 营业</td><td>${num(spLm.area_sqm)} / ${num(spLm.kitchen_area_sqm)}（${(spLm.kitchen_ratio * 100).toFixed(0)}%）/ ${num(spLm.operating_area_sqm)} ㎡</td></tr>
-<tr><td>座位数</td><td>${spLm.seats}（${spLm.seat_source === 'derived' ? '按每座面积推算' : spLm.seat_source === 'input' ? '调用方提供' : '无法确定'}）</td></tr>
+<tr><td>面积口径链</td><td>建筑面积 ${num(spLm.area_sqm)} ㎡ → 套内 ${num(spLm.indoor_area_sqm)} ㎡（实用率 ${(spLm.util_rate * 100).toFixed(1)}%）→ 后厨 ${num(spLm.kitchen_area_sqm)} ㎡（占<b>套内</b> ${(spLm.kitchen_ratio * 100).toFixed(0)}%）→ 前厅（营业）${num(spLm.operating_area_sqm)} ㎡</td></tr>
+<tr><td>座位数</td><td>${spLm.seats}（${spLm.seat_source === 'derived' ? `按前厅每座 ${num(spLm.seat_area_sqm)} ㎡ 推算` : spLm.seat_source === 'input' ? '调用方提供' : '无法确定'}）</td></tr>
+<tr><td>实用率口径</td><td>套内 ÷ 建筑面积 = ${(spLm.util_rate * 100).toFixed(1)}%；默认值来自广州商场铺 12 个样本，<b>街铺公摊小、实用率通常 0.80~0.90</b>，照搬默认值会少算座位，建议按实测产权/测绘面积填写</td></tr>
 ${spLm.turnover_per_day >= 0 ? (() => {
   const tbl = Number(spLm.tables) > 0 && Number(spLm.table_size) > 0
     ? ` ｜ 桌口径 ${num(spLm.turnover_tables_per_day)} 次/日（${num(spLm.tables)} 桌 × ${num(spLm.table_size)} 人）`
     : ''
-  const utilRow = spLm.utilization_pct == null
+  const utilRow = (spLm.utilization_pct == null || spLm.utilization_pct < 0)
     ? `<tr><td>日均客流</td><td>${num(spLm.daily_customers)} 人（按营业额 ÷ 客单价推算）</td></tr>`
-    : `<tr><td>日均客流 / 容量利用率</td><td>${num(spLm.daily_customers)} 人 / ${spLm.utilization_pct}%</td></tr>`
-  return `<tr><td>翻台率</td><td>座口径 ${num(spLm.turnover_per_day)} 次/日${tbl} ｜ 业态常规 ${num(spLm.normal_turnover_per_day)} ／ 上限 ${num(spLm.turnover_cap_per_day)}</td></tr>` + utilRow
+    : `<tr><td>日均客流 / 容量利用率</td><td>${num(spLm.daily_customers)} 人 / ${spLm.utilization_pct}%（分母：${spLm.utilization_basis ?? '座位数 × 业态翻台上限'}；越接近上限说明营收已顶到座位容量）</td></tr>`
+  return `<tr><td>翻台率</td><td>座口径 ${num(spLm.turnover_per_day)} 次/日${tbl}</td></tr>` + utilRow
 })() : ''}
-${spLm.implied_daily_revenue_normal > 0 ? `<tr><td>面积产能校验</td><td>该面积按常规翻台应做 ${num(spLm.implied_daily_revenue_normal)} 元/日；当前假设为其 <b>${(spLm.revenue_vs_normal_ratio * 100).toFixed(1)}%</b>${spLm.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'}</td></tr>` : ''}
+${spLm.implied_daily_revenue_normal > 0 ? `<tr><td>面积产能校验</td><td>该面积常规可做 ${num(spLm.implied_daily_revenue_normal)} 元/日（${num(spLm.seats)} 座 × 常规 ${num(spLm.normal_turnover_per_day)} 次/日 × 客单 ${num(spLm.avg_ticket)} 元）；当前假设为其 <b>${(spLm.revenue_vs_normal_ratio * 100).toFixed(1)}%</b>${spLm.input_consistency === 'ok' ? '' : ' ⚠️ 不自洽'}</td></tr>` : ''}
 ${spLm.breakeven_turnover_per_day >= 0 ? `<tr><td>建议翻台率</td><td>保本 ${num(spLm.breakeven_turnover_per_day)} 次/日（会计口径） ｜ ${num(spLm.target_payback_months)} 个月回本需 ${num(spLm.target_turnover_per_day)} 次/日 ｜ 业态上限 ${num(spLm.turnover_cap_per_day)} → ${spLm.turnover_cap_per_day > 0 && spLm.target_turnover_per_day <= spLm.turnover_cap_per_day ? '✅ 门槛在上限内' : '⛔ 超过上限，这个「面积 × 租金」组合做不出来'}</td></tr>` : ''}
 ${spLm.ticket_matches_format === false ? `<tr><td>客单价校验</td><td style="color:var(--danger)">${spLm.avg_ticket} 元 ｜ 该业态典型 ${spLm.typical_ticket_min}~${spLm.typical_ticket_max} 元 ｜ ⚠️ 与业态标签不符</td></tr>` : ''}
 ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
@@ -1556,9 +1571,9 @@ ${spLm.turnover_risk && spLm.turnover_risk !== "unknown" ? (() => {
   }[spLm.turnover_risk]
   const tb = spLm.turnover_band
   const bandRow = tb
-    ? `<tr><td>翻台基准（座位翻台）</td><td>${esc(tb.label)}：告警 &lt;${tb.alert_below}`
-      + ` ｜ 黄色 ${tb.warn_low}–${tb.warn_high} ｜ 绿色 ${tb.normal_low}–${tb.normal_high}`
-      + ` ｜ 物理上限 ${tb.max_real}（<b>不用于财务测算</b>）</td></tr>`
+    ? `<tr><td>翻台基准（座位翻台）</td><td>${esc(tb.label)}：告警 &lt;${n2(tb.alert_below)}`
+      + ` ｜ 黄色 ${n2(tb.warn_low)}–${n2(tb.warn_high)} ｜ 绿色 ${n2(tb.normal_low)}–${n2(tb.normal_high)}`
+      + ` ｜ 物理上限 ${n2(tb.max_real)}（<b>不用于财务测算</b>）</td></tr>`
       + `<tr><td>口径提醒</td><td>本表是<b>座位翻台率</b>，不是桌翻台率；座位翻台受空座、拼台影响，同店同经营下低于桌翻台，两套口径不可混用</td></tr>`
     : ""
   return `<tr><td>翻台风险判定</td><td><b>${mk}</b>：${esc(spLm.turnover_risk_note)}</td></tr>` + bandRow

@@ -1297,100 +1297,41 @@ export interface TurnoverBand {
   normalHigh: number
   /** 物理上限：超过即参数可疑，非日常预期 */
   maxReal: number
-  /** 典型客单价下限（元/人） */
-  ticketMin: number
-  /** 典型客单价上限（元/人） */
-  ticketMax: number
   label: string
 }
 
-/** 顺序敏感：更具体的子类型必须排在通用档之前。 */
-const TURNOVER_RISK_BANDS: ReadonlyArray<{ match: RegExp; band: TurnoverBand }> = [
-  // ── 粤式 ──
-  {
-    match: /yue_grand|grand_banquet|粤式大酒楼|大酒楼|large_yuecai|large_dining|large_|酒楼|宴会/i,
-    band: { alertBelow: 1.5, warnLow: 1.5, warnHigh: 1.8, normalLow: 1.8, normalHigh: 2.2, maxReal: 2.6, ticketMin: 150, ticketMax: 400, label: '粤式大酒楼（正餐宴请 >1000㎡）' },
-  },
-  {
-    match: /yumcha_day|tea_house_day|全天茶楼|早茶|yumcha/i,
-    band: { alertBelow: 1.4, warnLow: 1.4, warnHigh: 1.7, normalLow: 1.7, normalHigh: 2.2, maxReal: 2.7, ticketMin: 60, ticketMax: 130, label: '粤式全天茶楼（早茶+午晚市，非 24h）' },
-  },
-  {
-    match: /tea_house|24h|纯茶市|茶楼|茶居|点心/,
-    band: { alertBelow: 1.3, warnLow: 1.3, warnHigh: 1.6, normalLow: 1.6, normalHigh: 2.1, maxReal: 2.6, ticketMin: 60, ticketMax: 120, label: '24h 纯茶市茶楼' },
-  },
-  {
-    match: /cha_chaan|chachaan|茶餐厅|冰室/,
-    band: { alertBelow: 2.5, warnLow: 2.5, warnHigh: 3.0, normalLow: 3.0, normalHigh: 4.0, maxReal: 5.0, ticketMin: 40, ticketMax: 75, label: '茶餐厅（简餐粤式）' },
-  },
-  // ── 火锅 ──
-  {
-    match: /hotpot_mini|小火锅|一人食/,
-    band: { alertBelow: 2.4, warnLow: 2.4, warnHigh: 2.8, normalLow: 2.8, normalHigh: 3.5, maxReal: 4.2, ticketMin: 70, ticketMax: 110, label: '精品小火锅 / 一人食火锅' },
-  },
-  {
-    match: /hotpot|火锅|海底捞/i,
-    band: { alertBelow: 2.0, warnLow: 2.0, warnHigh: 2.4, normalLow: 2.4, normalHigh: 3.0, maxReal: 3.8, ticketMin: 100, ticketMax: 160, label: '大众连锁火锅（>800㎡）' },
-  },
-  // ── 烧烤 ──
-  {
-    match: /bbq|烧烤|烤肉|grill/i,
-    band: { alertBelow: 1.8, warnLow: 1.8, warnHigh: 2.2, normalLow: 2.2, normalHigh: 2.8, maxReal: 3.4, ticketMin: 90, ticketMax: 140, label: '大众烧烤（夜间为主）' },
-  },
-  // ── 中式正餐 ──
-  {
-    match: /fine_private|私房菜|高端宴请/,
-    band: { alertBelow: 1.0, warnLow: 1.0, warnHigh: 1.3, normalLow: 1.3, normalHigh: 1.8, maxReal: 2.0, ticketMin: 260, ticketMax: 600, label: '高端私房菜 / 宴请正餐' },
-  },
-  {
-    match: /single_dish|酸菜鱼|太二|单品正餐/,
-    band: { alertBelow: 2.0, warnLow: 2.0, warnHigh: 2.4, normalLow: 2.4, normalHigh: 3.1, maxReal: 3.8, ticketMin: 85, ticketMax: 130, label: '特色单品正餐（酸菜鱼类）' },
-  },
-  {
-    match: /sichuan|hunan|川湘|家常菜|湘菜|川菜/i,
-    band: { alertBelow: 1.8, warnLow: 1.8, warnHigh: 2.1, normalLow: 2.1, normalHigh: 2.7, maxReal: 3.2, ticketMin: 90, ticketMax: 160, label: '川湘家常菜大店（>800㎡）' },
-  },
-  // ── 快餐简餐 ──
-  {
-    match: /noodle|粉面|面馆|粉店/,
-    band: { alertBelow: 4.0, warnLow: 4.0, warnHigh: 5.0, normalLow: 5.0, normalHigh: 7.0, maxReal: 8.5, ticketMin: 22, ticketMax: 38, label: '粉面门店（堂食为主）' },
-  },
-  {
-    match: /chinese_fast|中式快餐|老乡鸡|快餐|fast_food|fastfood|小吃/,
-    band: { alertBelow: 3.5, warnLow: 3.5, warnHigh: 4.2, normalLow: 4.2, normalHigh: 6.0, maxReal: 7.5, ticketMin: 28, ticketMax: 45, label: '中式快餐（老乡鸡模式）' },
-  },
-  // ── 日料西餐 ──
-  {
-    match: /fine_dining|法餐|高端日料|米其林/i,
-    band: { alertBelow: 0.9, warnLow: 0.9, warnHigh: 1.1, normalLow: 1.1, normalHigh: 1.5, maxReal: 1.8, ticketMin: 400, ticketMax: 1000, label: '高端日料 / 法餐 fine-dining' },
-  },
-  {
-    match: /izakaya|居酒屋|酒馆|烧鸟/,
-    band: { alertBelow: 1.4, warnLow: 1.4, warnHigh: 1.7, normalLow: 1.7, normalHigh: 2.3, maxReal: 2.8, ticketMin: 120, ticketMax: 200, label: '居酒屋（夜间）' },
-  },
-  // ── 咖啡茶饮 ──
-  {
-    match: /cafe|coffee|咖啡/i,
-    band: { alertBelow: 2.2, warnLow: 2.2, warnHigh: 2.8, normalLow: 2.8, normalHigh: 4.0, maxReal: 5.5, ticketMin: 40, ticketMax: 65, label: '精品咖啡馆（堂食占比高）' },
-  },
-]
-
-/** 按业态码找翻台基准；未配置返回 undefined（不臆造结论）。 */
-function findTurnoverBand(formatCode: string): TurnoverBand | undefined {
-  return TURNOVER_RISK_BANDS.find((x) => x.match.test(formatCode))?.band
-}
-
-/** 客单价区间：翻台基准表优先，未匹配业态回落到面积预设。 */
-function bandTicketRange(
-  formatCode: string,
-  fallbackMin: number,
-  fallbackMax: number,
-): { min: number; max: number } {
-  const b = findTurnoverBand(formatCode)
-  return b === undefined ? { min: fallbackMin, max: fallbackMax } : { min: b.ticketMin, max: b.ticketMax }
-}
-
 export type TurnoverRisk = 'red' | 'yellow' | 'green' | 'high' | 'impossible' | 'unknown'
+
+/**
+ * 由业态常规翻台 turn 与旺店上限 cap 派生翻台风险五档。
+ *
+ * 派生式（Python 引擎逐字一致）：
+ *   告警线 = 黄色下界 = turn × 0.6
+ *   黄色上界 = 绿色下界 = turn × 0.85
+ *   绿色上界 = min(turn × 1.15, cap)
+ *   物理上限 = cap
+ *
+ * 为什么不再另存一张阈值表：v2.10.67 之前 TS 里硬编码了 15 档翻台阈值，
+ * Python 引擎完全没有，且与业态参数表里的 turn 互相矛盾
+ * （一张说「常规 2.1~2.7」，另一张说「常规 1.7」）→ 同一份报告出现两套参考。
+ * 改为从同一组参数派生，不可能打架，也不会漏掉某个引擎。
+ */
+function deriveTurnoverBand(
+  normalTurnover: number,
+  turnoverCap: number,
+  label: string,
+): TurnoverBand | null {
+  if (!(normalTurnover > 0) || !(turnoverCap > 0)) return null
+  return {
+    alertBelow: normalTurnover * 0.6,
+    warnLow: normalTurnover * 0.6,
+    warnHigh: normalTurnover * 0.85,
+    normalLow: normalTurnover * 0.85,
+    normalHigh: Math.min(normalTurnover * 1.15, turnoverCap),
+    maxReal: turnoverCap,
+    label,
+  }
+}
 
 /**
  * 按业态判定座位翻台风险（五档）。
@@ -1399,15 +1340,16 @@ export type TurnoverRisk = 'red' | 'yellow' | 'green' | 'high' | 'impossible' | 
  * 避免出现「显示 1.50 却判 1.499 < 1.5」这种视觉矛盾。
  */
 function gradeTurnoverRisk(
-  formatCode: string,
   turnover: number | undefined,
-  override?: TurnoverBand,
+  normalTurnover: number,
+  turnoverCap: number,
+  label: string,
 ): { risk: TurnoverRisk; note: string; band: TurnoverBand | null } {
   if (turnover === undefined || !Number.isFinite(turnover) || turnover <= 0) {
     return { risk: 'unknown', note: '翻台率无法计算', band: null }
   }
-  const band = override ?? findTurnoverBand(formatCode)
-  if (band === undefined) return { risk: 'unknown', note: '该业态未配置翻台阈值', band: null }
+  const band = deriveTurnoverBand(normalTurnover, turnoverCap, label)
+  if (band === null) return { risk: 'unknown', note: '该业态未配置翻台阈值', band: null }
 
   const t = turnover.toFixed(3)
   const nearTip = Math.abs(turnover - band.alertBelow) < 0.01
@@ -1418,7 +1360,7 @@ function gradeTurnoverRisk(
   if (turnover < band.alertBelow) {
     return {
       risk: 'red', band,
-      note: `翻台 ${t} 次/日（座位翻台·未舍入值）低于 ${band.label} 告警线 ${band.alertBelow}：`
+      note: `翻台 ${t} 次/日（座位翻台·未舍入值）低于 ${band.label} 告警线 ${band.alertBelow.toFixed(2)}：`
         + '这个参数组合现实可行性低，财务结果只能做压力测算，不代表正常经营预期' + nearTip,
     }
   }
@@ -1438,27 +1380,29 @@ function gradeTurnoverRisk(
   if (turnover <= band.maxReal) {
     return {
       risk: 'high', band,
-      note: `翻台 ${t} 次/日（座位翻台·未舍入值）高于 ${band.label} 常态上限 ${band.normalHigh}：`
-        + `通常只在节假日或爆火期出现，物理天花板约 ${band.maxReal}，不宜按全年稳态测算`,
+      note: `翻台 ${t} 次/日（座位翻台·未舍入值）高于 ${band.label} 常态上限 ${band.normalHigh.toFixed(2)}：`
+        + `通常只在节假日或爆火期出现，物理天花板约 ${band.maxReal.toFixed(2)}，不宜按全年稳态测算`,
     }
   }
   return {
     risk: 'impossible', band,
-    note: `翻台 ${t} 次/日（座位翻台·未舍入值）已超过 ${band.label} 的物理上限 ${band.maxReal}：`
+    note: `翻台 ${t} 次/日（座位翻台·未舍入值）已超过 ${band.label} 的物理上限 ${band.maxReal.toFixed(2)}：`
       + '这个数字现实中做不出来，大概率是营收或座位数录错了，请先核参数',
   }
 }
 
+
 // 业态空间参数唯一真相源：space-presets.ts（由 data/space-presets.json 自动生成）。
 // 代码内不再保留第二套硬编码表，避免「参数源丢失就静默回退旧值」。
 const SPACE_DEFAULTS_FALLBACK = {
-  kitchenRatio: SPACE_PRESETS.fallback.kitchen,
-  seatAreaSqm: SPACE_PRESETS.fallback.seat,
-  normalTurnover: SPACE_PRESETS.fallback.turn,
-  turnoverCap: SPACE_PRESETS.fallback.cap,
+  kitchenRatio: SPACE_PRESETS.fallback.kitchen ?? 0,
+  seatAreaSqm: SPACE_PRESETS.fallback.seat ?? 0,
+  normalTurnover: SPACE_PRESETS.fallback.turn ?? 0,
+  turnoverCap: SPACE_PRESETS.fallback.cap ?? 0,
   revenuePerSqmBenchmark: SPACE_PRESETS.fallback.rps,
   ticketMin: SPACE_PRESETS.fallback.tmin,
   ticketMax: SPACE_PRESETS.fallback.tmax,
+  label: SPACE_PRESETS.fallback.label ?? '通用餐饮兜底',
 } as const
 
 /** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
@@ -1474,13 +1418,13 @@ function spaceProfile(formatCode: string): {
 } {
   const code = formatCode ?? ''
   const rule = (SPACE_PRESETS.rules as ReadonlyArray<{
-    pattern: string; rps: number; capacity_mode?: CapacityMode
+    pattern: string; rps: number | null; capacity_mode?: CapacityMode
   }>).find((r) => new RegExp(r.pattern).test(code))
   if (rule !== undefined) {
-    return { mode: rule.capacity_mode ?? 'seat_turnover', revenuePerSqmBenchmark: rule.rps }
+    return { mode: rule.capacity_mode ?? 'seat_turnover', revenuePerSqmBenchmark: rule.rps ?? undefined }
   }
   if (code === '' || SPACE_FALLBACK_PATTERNS.some((p) => new RegExp(p).test(code))) {
-    return { mode: 'seat_turnover', revenuePerSqmBenchmark: SPACE_DEFAULTS_FALLBACK.revenuePerSqmBenchmark }
+    return { mode: 'seat_turnover', revenuePerSqmBenchmark: SPACE_DEFAULTS_FALLBACK.revenuePerSqmBenchmark ?? undefined }
   }
   return { mode: 'per_sqm', revenuePerSqmBenchmark: undefined }
 }
@@ -1495,6 +1439,10 @@ export interface SpaceModel {
   capacity_mode: CapacityMode
   note: string
   area_sqm: number
+  /** 实用率（套内 ÷ 建筑面积）；默认 0.641（广州商场铺实测），街铺应按实测填写 */
+  util_rate: number
+  /** 套内使用面积 = 建筑面积 × util_rate */
+  indoor_area_sqm: number
   kitchen_ratio: number
   kitchen_area_sqm: number
   operating_area_sqm: number
@@ -1611,6 +1559,8 @@ function buildSpaceModel(
     capacity_mode: 'seat_turnover',
     note: '',
     area_sqm: 0,
+    util_rate: 0,
+    indoor_area_sqm: 0,
     kitchen_ratio: 0,
     kitchen_area_sqm: 0,
     operating_area_sqm: 0,
@@ -1657,6 +1607,10 @@ function buildSpaceModel(
     defaults_used: [],
   }
 
+  // 实用率：调用方显式给 > overrides > 参数源默认（0.641，广州商场铺实测）
+  const utilRatePerSqm = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
+    ?? SPACE_PRESETS.util_rate_default
+
   // 非餐饮：座位×翻台不成立 → 只做坪效与投入对账，不产出座位/翻台/产能字段。
   const profile = spaceProfile(formatCode)
 
@@ -1693,6 +1647,8 @@ function buildSpaceModel(
       capacity_mode: 'per_sqm',
       note: '该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账',
       area_sqm: roundTo(area, 2),
+      util_rate: roundTo(utilRatePerSqm, 4),
+      indoor_area_sqm: roundTo(area * utilRatePerSqm, 2),
       operating_area_sqm: roundTo(area, 2),
       seat_source: 'not_applicable',
       input_consistency: 'not_applicable',
@@ -1708,12 +1664,17 @@ function buildSpaceModel(
   }
 
   // 单一参数源：外部 formats.json（经 overrides）> space-presets > 内置硬编码兜底
-  const sharedRule = (SPACE_PRESETS.rules as ReadonlyArray<{ pattern: string; kitchen: number; seat: number; turn: number; cap: number; rps: number; tmin: number; tmax: number }>)
-    .find((r) => new RegExp(r.pattern).test(formatCode))
+  const sharedRule = (SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; key?: string; label?: string; capacity_mode?: CapacityMode
+    kitchen: number | null; seat: number | null; turn: number | null
+    cap: number | null; rps: number | null; tmin: number; tmax: number
+  }>).find((r) => new RegExp(r.pattern).test(formatCode))
   const presetBase = sharedRule
-    ? { kitchenRatio: sharedRule.kitchen, seatAreaSqm: sharedRule.seat,
-        normalTurnover: sharedRule.turn, turnoverCap: sharedRule.cap,
-        revenuePerSqmBenchmark: sharedRule.rps, ticketMin: sharedRule.tmin, ticketMax: sharedRule.tmax }
+    ? { kitchenRatio: sharedRule.kitchen ?? 0, seatAreaSqm: sharedRule.seat ?? 0,
+        normalTurnover: sharedRule.turn ?? 0, turnoverCap: sharedRule.cap ?? 0,
+        revenuePerSqmBenchmark: sharedRule.rps ?? 0,
+        ticketMin: sharedRule.tmin, ticketMax: sharedRule.tmax,
+        label: sharedRule.label ?? formatCode }
     : SPACE_DEFAULTS_FALLBACK
   // 坪效精确匹配优先级高于 pattern 规则（与 Python 引擎一致）
   const rpsExact = (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
@@ -1723,9 +1684,11 @@ function buildSpaceModel(
     normalTurnover: overrideNumber(overridesRaw, 'normal_turnover') ?? presetBase.normalTurnover,
     turnoverCap: overrideNumber(overridesRaw, 'turnover_cap') ?? presetBase.turnoverCap,
     revenuePerSqmBenchmark:
-      overrideNumber(overridesRaw, 'revenue_per_sqm_benchmark') ?? rpsExact ?? presetBase.revenuePerSqmBenchmark,
+      overrideNumber(overridesRaw, 'revenue_per_sqm_benchmark') ?? rpsExact
+      ?? presetBase.revenuePerSqmBenchmark ?? 0,
     ticketMin: overrideNumber(overridesRaw, 'typical_ticket_min') ?? presetBase.ticketMin,
     ticketMax: overrideNumber(overridesRaw, 'typical_ticket_max') ?? presetBase.ticketMax,
+    label: presetBase.label ?? formatCode,
   }
   const tableSizeOverride = overrideNumber(overridesRaw, 'table_size')
   const defaultsUsed: string[] = []
@@ -1738,8 +1701,15 @@ function buildSpaceModel(
   }
   if (kitchenRatio > 1) kitchenRatio = kitchenRatio / 100
 
-  const kitchenArea = area * kitchenRatio
-  const operatingArea = area - kitchenArea
+  // 面积口径链（v2.10.67）：
+  //   建筑面积 area --×util_rate--> 套内 indoor --> 前厅 operating（前厅 = 套内 − 后厨）
+  //   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
+  // 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
+  const utilRate = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
+    ?? SPACE_PRESETS.util_rate_default
+  const indoorArea = area * utilRate
+  const kitchenArea = indoorArea * kitchenRatio
+  const operatingArea = indoorArea - kitchenArea
 
   // 座位数：优先用调用方给的，其次按每座面积推算；每座面积也要披露
   const seatsInput = readNum('seats')
@@ -1849,9 +1819,11 @@ function buildSpaceModel(
     consistency = 'revenue_too_low'
   }
 
-  const turnoverGrade = gradeTurnoverRisk(formatCode, turnover)
-  // 客单价区间与翻台基准同源：成对校验，避免「业态标签贴错、整套判读跑偏」
-  const ticketRange = bandTicketRange(formatCode, preset.ticketMin, preset.ticketMax)
+  const turnoverGrade = gradeTurnoverRisk(
+    turnover, preset.normalTurnover, preset.turnoverCap, preset.label,
+  )
+  // 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
+  const ticketRange = { min: preset.ticketMin, max: preset.ticketMax }
 
   // 客单价 ↔ 业态标签一致性：茶楼（只喝茶吃点心，50~110 元）与正餐（有菜有酒，150~400 元）不能混
   const formatLabel = suggestTargetPayback(formatCode).label
@@ -1895,6 +1867,8 @@ function buildSpaceModel(
     capacity_mode: profile.mode,
     note: '',
     area_sqm: roundTo(area, 2),
+    util_rate: roundTo(utilRate, 4),
+    indoor_area_sqm: roundTo(indoorArea, 2),
     kitchen_ratio: roundTo(kitchenRatio, 4),
     kitchen_area_sqm: roundTo(kitchenArea, 2),
     operating_area_sqm: roundTo(operatingArea, 2),

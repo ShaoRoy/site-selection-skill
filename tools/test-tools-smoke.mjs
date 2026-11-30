@@ -129,6 +129,105 @@ try {
       nfHtml.includes('坪效门槛与投入对账') && nfHtml.includes('保本坪效') && nfHtml.includes('2,390.24'))
   }
 
+  // ── 1c：餐饮（seat_turnover）空间段——v2.10.67 套内口径链
+  //     旧版把「建筑 / 厨房 / 营业」压成一行，三个数分属两种口径，加起来对不上；
+  //     且「业态常规翻台」与保本/达标并排，读者分不清哪个是本次测算值。
+  {
+    const dn = {
+      ...probe,
+      address: '测试正餐',
+      scene: { label: '中式正餐', pattern: '正餐' },
+      finance: {
+        space_model: {
+          available: true,
+          capacity_mode: 'seat_turnover',
+          note: '',
+          area_sqm: 120,
+          util_rate: 0.641,
+          indoor_area_sqm: 76.92,
+          kitchen_ratio: 0.35,
+          kitchen_area_sqm: 26.92,
+          operating_area_sqm: 50,
+          seats: 19,
+          seat_source: 'derived',
+          seat_area_sqm: 2.6,
+          avg_ticket: 60,
+          daily_customers: 200,
+          turnover_per_day: 10.526,
+          breakeven_turnover_per_day: 2.58,
+          target_turnover_per_day: 3.66,
+          target_daily_revenue: 4169.17,
+          target_within_capacity: false,
+          target_payback_months: 24,
+          normal_turnover_per_day: 1.7,
+          turnover_cap_per_day: 2.2,
+          tables: 4,
+          table_size: 4,
+          turnover_tables_per_day: 12.5,
+          implied_daily_revenue_normal: 1938,
+          revenue_vs_normal_ratio: 6.192,
+          input_consistency: 'turnover_impossible',
+          typical_ticket_min: 80,
+          typical_ticket_max: 130,
+          ticket_matches_format: false,
+          ticket_note: '客单价 60 元不在该业态典型区间 80~130 元',
+          capacity_customers_per_day: 41.8,
+          utilization_pct: 478.5,
+          utilization_basis: '座位数 19 × 业态翻台上限 2.2',
+          daily_customers_raw: 200,
+          catchment_multiplier: 1,
+          breakeven_customers_daily: 49,
+          turnover_risk: 'impossible',
+          turnover_risk_note: '翻台 10.526 次/日（座位翻台·未舍入值）已超过 传统中餐（家常菜） 的物理上限 2.20',
+          turnover_band: {
+            alert_below: 1.02, warn_low: 1.02, warn_high: 1.445,
+            normal_low: 1.445, normal_high: 1.955, max_real: 2.2, label: '传统中餐（家常菜）',
+          },
+          revenue_per_sqm_month: 3000,
+          revenue_per_sqm_benchmark: 612,
+          breakeven_revenue_monthly: 88288.2,
+          breakeven_revenue_per_sqm_month: 735.74,
+          target_revenue_per_sqm_month: 1042.29,
+          investment_per_sqm: 2916.67,
+          defaults_used: ['table_size=4'],
+          warnings: [],
+        },
+      },
+    }
+    const dnPath = join(tmp, 'probe-seat.json')
+    writeFileSync(dnPath, JSON.stringify(dn, null, 2), 'utf8')
+    let dnRan = false
+    try {
+      execFileSync(process.execPath, [join(HERE, 'report.mjs'), `--in=${dnPath}`], {
+        cwd: tmp, stdio: 'ignore', timeout: 60000,
+      })
+      dnRan = true
+    } catch { dnRan = false }
+    const dnMd = dnRan && existsSync(join(tmp, 'probe-seat.md'))
+      ? readFileSync(join(tmp, 'probe-seat.md'), 'utf8') : ''
+    const dnHtml = dnRan && existsSync(join(tmp, 'probe-seat.html'))
+      ? readFileSync(join(tmp, 'probe-seat.html'), 'utf8') : ''
+
+    check('餐饮报告出「面积口径链」（建筑面积→套内→后厨→前厅）',
+      dnMd.includes('面积口径链') && dnMd.includes('套内 76.92')
+      && dnMd.includes('后厨 26.92') && dnMd.includes('前厅（营业）50'))
+    check('旧行「建筑 / 厨房 / 营业」已下线', !dnMd.includes('建筑 / 厨房 / 营业'))
+    check('实用率口径有来源与街铺提示',
+      dnMd.includes('实用率口径') && dnMd.includes('街铺') && dnMd.includes('0.80~0.90'))
+    check('座位数标注按前厅每座推算', dnMd.includes('按前厅每座 2.6 ㎡ 推算'))
+    check('翻台率行不再并列「业态常规」（主表只留本次测算值）',
+      !/\| 翻台率 \|[^\n]*业态常规/.test(dnMd))
+    check('面积产能校验写出公式（座位×常规×客单）',
+      dnMd.includes('该面积常规可做 1,938 元/日') && dnMd.includes('19 座 × 常规 1.7 次/日 × 客单 60 元'))
+    check('翻台风险判定与五档基准都渲染',
+      dnMd.includes('翻台风险判定') && dnMd.includes('翻台基准（座位翻台）')
+      && dnMd.includes('告警 <1.02'))
+    check('五档数字不漏浮点尾巴', !dnMd.includes('1.4449999'))
+    check('HTML 同样出面积口径链与实用率口径',
+      dnHtml.includes('面积口径链') && dnHtml.includes('实用率口径')
+      && !dnHtml.includes('建筑 / 厨房 / 营业'))
+  }
+
   // ── 3：render-map 相对路径（L5 回归）
   let mapOk = false
   try {

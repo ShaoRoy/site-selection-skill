@@ -48,6 +48,14 @@ if (!PY_CLI) {
 
 const TOL = 0.02
 
+/** 比例/系数类字段的紧容差：这些字段不是「大概相等」，而是必须同源同精度 */
+const TIGHT_TOL = {
+  util_rate: 0.0001,
+  kitchen_ratio: 0.0001,
+  revenue_vs_normal_ratio: 0.001,
+  catchment_multiplier: 0.0001,
+}
+
 // ───────────────────────── 比对字段清单 ─────────────────────────
 /** recommendation 里必须两边相等的字段 */
 const REC_FIELDS = [
@@ -293,6 +301,25 @@ function compare(c, ts, py) {
   const sVal = (v) => (v === null || v === undefined ? -1 : v)
   const SPACE_NUM_FIELDS = [
     'area_sqm',
+    'util_rate',
+    'indoor_area_sqm',
+    'kitchen_ratio',
+    'seat_area_sqm',
+    'avg_ticket',
+    'turnover_cap_per_day',
+    'normal_turnover_per_day',
+    'tables',
+    'table_size',
+    'turnover_tables_per_day',
+    'implied_daily_revenue_normal',
+    'revenue_vs_normal_ratio',
+    'utilization_pct',
+    'capacity_customers_per_day',
+    'daily_customers_raw',
+    'catchment_multiplier',
+    'breakeven_customers_daily',
+    'target_daily_revenue_cash',
+    'target_turnover_cash_per_day',
     'kitchen_area_sqm',
     'operating_area_sqm',
     'seats',
@@ -308,14 +335,42 @@ function compare(c, ts, py) {
     'implied_daily_revenue_normal',
   ]
   for (const f of SPACE_NUM_FIELDS) {
-    record(`${c.name} · space_model.${f}`, near(sVal(tsSp[f]), sVal(pySp[f])), {
+    // 逐字段容差：比例类字段用紧容差。
+    // 之前 util_rate 一侧取 2 位（0.64）一侧取 4 位（0.641），
+    // 被通用容差 0.02 掩盖，报告里就少了一档精度——这类差异必须能被抓到。
+    const tol = TIGHT_TOL[f] ?? TOL
+    record(`${c.name} · space_model.${f}`, near(sVal(tsSp[f]), sVal(pySp[f]), tol), {
       ts: tsSp[f],
       py: pySp[f],
     })
   }
-  for (const f of ['capacity_mode', 'seat_source', 'input_consistency', 'available']) {
+  for (const f of ['capacity_mode', 'seat_source', 'input_consistency', 'available',
+                   'turnover_risk', 'ticket_matches_format', 'target_within_capacity']) {
     record(`${c.name} · space_model.${f}`, tsSp[f] === pySp[f], { ts: tsSp[f], py: pySp[f] })
   }
+  // 翻台五档基准：逐字段比（对象整体比会把 null / 缺字段的差异吞掉）
+  const tsBand = tsSp.turnover_band ?? null
+  const pyBand = pySp.turnover_band ?? null
+  record(`${c.name} · space_model.turnover_band 存在性`, (tsBand === null) === (pyBand === null), {
+    ts: tsBand === null ? 'null' : '有',
+    py: pyBand === null ? 'null' : '有',
+  })
+  if (tsBand !== null && pyBand !== null) {
+    for (const f of ['alert_below', 'warn_low', 'warn_high', 'normal_low', 'normal_high', 'max_real']) {
+      record(`${c.name} · space_model.turnover_band.${f}`, near(tsBand[f], pyBand[f]), {
+        ts: tsBand[f], py: pyBand[f],
+      })
+    }
+    record(`${c.name} · space_model.turnover_band.label`, tsBand.label === pyBand.label, {
+      ts: tsBand.label, py: pyBand.label,
+    })
+  }
+  // 告警条数：文案不逐字比（两侧措辞可不同），但条数必须一致——
+  // 否则会出现「Python 侧整段风险判定缺失」这种分裂而契约不报
+  record(`${c.name} · space_model.warnings 条数`,
+    (tsSp.warnings ?? []).length === (pySp.warnings ?? []).length, {
+      ts: (tsSp.warnings ?? []).length, py: (pySp.warnings ?? []).length,
+    })
 }
 
 // ───────────────────────── 主流程 ─────────────────────────

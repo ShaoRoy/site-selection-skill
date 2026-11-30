@@ -7,7 +7,7 @@
 
 ```bash
 # 技能包内可直接跑（零依赖、离线）
-python scripts/site_core.py selftest         # 63/63
+python scripts/site_core.py selftest         # 75/75
 python scripts/grid-scan.py --self-test      # 17/17（评分纯函数，不联网、不需要 Key）
 python scripts/grid-registry.py --self-test  # 12/12（注册表，不联网）
 
@@ -31,10 +31,10 @@ node tools/check-text.mjs                                                 # 发�
 | `test-worldpop.py` | 18（+2 跳过） | WGS84 ↔ 栅格行列换算；缺 GDAL 的两项显式跳过，不计入 |
 | `test-tools-smoke.mjs` | 18 | 渲染链（报告生成 / HTML 自包含 / 缺数据报错 / 非餐饮只出坪效），仅源码包可执行 |
 | `test-isochrone.mjs` | 16 | 等时圈：GCJ-02 ↔ WGS84 往返、境外不转换、径向插值三种边界、环闭合 |
-| `test-parity.mjs` | 184 | TS ↔ Python 逐字段比对，口径不许分叉（含非餐饮 per_sqm 用例） |
-| **合计** | **371** | 2 条因缺 GDAL 跳过，不算通过 |
+| `test-parity.mjs` | 246 | TS ↔ Python 逐字段比对，口径不许分叉（含 space_model 全字段 40 项） |
+| **合计** | **456** | 2 条因缺 GDAL 跳过，不算通过 |
 
-**基线：371/371 通过 + typecheck 0 error + Python selftest 63/63 + grid-scan self-test 17/17。**
+**基线：456/456 通过 + typecheck 0 error + Python selftest 75/75 + grid-scan self-test 17/17 + 空间参数门禁 19/19。**
 
 ## 二、失败模式台账（踩过的坑，按症状索引）
 

@@ -36,7 +36,7 @@ jobs:
       - name: 文本控制字符检查（防止行内代码被转义吃掉首字符）
         run: node tools/check-text.mjs
 
-      - name: 核心计算自检（63 条断言）
+      - name: 核心计算自检（75 条断言）
         run: python scripts/site_core.py selftest
 
       - name: 网格评分自检（17 条纯函数断言，不联网）
@@ -63,6 +63,15 @@ jobs:
 
       - name: 业态规则可加载
         run: python scripts/site_core.py formats
+
+      # 空间参数自洽门禁（v2.10.67 转强制）：
+      # 座位密度 / 后厨占比 / 翻台自洽 / 座位规模 / 风险档位单调 / 客单区间 /
+      # 产能模式纯净 / 路由无遮蔽 / formats.json 折叠完整。
+      # 历史事故：后厨占比乘在建筑面积上、座位按建筑口径算 → 1200㎡ 酒楼虚高 45% 座位；
+      # 「旺店翻台」与「全样本坪效」硬凑 → 火锅被压成 11 座。
+      # 这类错都是「看起来有依据的错数字」，只能靠门禁拦。
+      - name: 空间参数自洽门禁（19 条规则 · 强制阻断）
+        run: python tools/check-space-params.py --enforce
 
       - name: 基准库与参数文件为合法 JSON
         run: |
@@ -156,7 +165,7 @@ jobs:
   # 为什么单独一个 job：Python 侧不需要 Node，TS 侧需要 Node + 运行时依赖，
   # 分开跑能让失败原因一眼可辨（是口径分裂，还是依赖装不上）。      # 渲染链冒烟：report.mjs 独立运行、缺 _staticMapSvg 自动补图、render-map 相对路径、HTML 自包含性。
       # 全部用本地 fixture，不碰网络。13 项。
-      - name: 渲染链冒烟（19 项，不联网）
+      - name: 渲染链冒烟（28 项，不联网）
         run: node tools/test-tools-smoke.mjs
 
       - name: 等时圈坐标与插值（16 项，不联网）
@@ -192,5 +201,5 @@ jobs:
             @deepseek-ai/dsh-tools@^0.1.0-rc.7 \
             @deepseek-ai/cordis@^4.0.1
 
-      - name: 契约测试（144 项字段比对）
+      - name: 契约测试（246 项字段比对）
         run: node tools/test-parity.mjs

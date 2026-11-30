@@ -112,9 +112,18 @@ def load_space_presets(path=None):
         pat = r.get("pattern")
         if not pat:
             continue
-        rules.append((pat, {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
-                                 "capacity_mode") if k in r}))
-    return rules, d.get("fallback"), d.get("rps_by_format") or {}
+        cfg = {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
+                                 "capacity_mode", "label", "key") if k in r}
+        cfg["key"] = r.get("key")
+        cfg["label"] = r.get("label")
+        cfg["payback_months"] = r.get("payback_months")
+        rules.append((pat, cfg))
+    fb = d.get("fallback") or {}
+    if fb:
+        fb = {k: fb[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
+                                 "capacity_mode", "label", "key") if k in fb}
+        fb["payback_months"] = d["fallback"].get("payback_months")
+    return rules, (fb or None), d.get("rps_by_format") or {}
 # 用户业态名 -> 基准库业态名（来自 data/formats.json 的 benchmark_format 字段）
 FORMAT_ALIASES = {}
 
@@ -163,9 +172,11 @@ def load_format_rules(path=None):
             lr = tuple(rs["labor_ratio"]) if rs.get("labor_ratio") else RATIO_FALLBACK[1]
             ip = tuple(rs["investment_per_sqm"]) if rs.get("investment_per_sqm") else RATIO_FALLBACK[2]
             ratio.append((pat, gm, lr, ip))
-        sp = f.get("space")
-        if sp:
-            space.append((pat, {**SPACE_FALLBACK, **sp}))
+        # v2.10.67：formats.json 的 space 覆盖已由 _patches/build-space-presets-v2.py
+        # 折进 data/space-presets.json（作为优先级最高的规则，含 rps 与客单区间）。
+        # 此处不再二次合并——两处都读会让同一业态出现两套参数（此前本帮菜的 rps
+        # 就是被这里的 SPACE_FALLBACK.rps 覆盖成 None 的）。
+        # 漏折的检查在 tools/check-space-params.py（门禁 F 项）。
     # 外部规则前置 = 优先命中
     PAYBACK_BY_FORMAT = pay + PAYBACK_BY_FORMAT
     RENT_RATIO_BY_FORMAT = rent + RENT_RATIO_BY_FORMAT
@@ -183,6 +194,17 @@ if not _PRESET_FALLBACK:
         "请运行 python _patches/build-space-presets.py 生成后再启动")
 SPACE_FALLBACK = _PRESET_FALLBACK
 SPACE_BY_FORMAT = list(_PRESET_RULES)
+# 实用率默认（套内 ÷ 建筑面积）：广州商场铺 48 条谈铺记录中 12 条含两个面积，中位 0.641
+def _util_rate_default():
+    try:
+        with open(SPACE_PRESETS_FILE, encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+        return float(d.get("util_rate_default") or 0.641)
+    except (OSError, ValueError):
+        return 0.641
+
+
+_UTIL_RATE_DEFAULT = _util_rate_default()
 
 
 def _load_preset_meta(path=None):
@@ -345,6 +367,21 @@ def target_revenue_daily(p, target):
     return (invest_slice + fixed_m + amort_m) / contrib / 30
 
 
+def target_revenue_daily_cash(p, target):
+    """现金流口径的达标日营业额：月营业额 ×（毛利率 − 税率）= 月固定成本 + 投资 ÷ 回本月。
+
+    与会计口径的差别只在【不含月摊销】：会计口径算「月净利 = 投资 ÷ 回本月」，
+    现金流口径算「现金回正 = 投资 ÷ 回本月」。两者都要出，读者才能区分
+    「账上什么时候回本」和「口袋里什么时候回本」。口径与 TS 引擎一致。
+    """
+    contrib = p["gross_margin"] - p["tax_rate"]
+    if contrib <= 0:
+        return 0.0
+    fixed_m = p["monthly_rent"] + p["monthly_labor"] + p["monthly_other_fixed"]
+    invest_slice = p["initial_investment"] / target if target and target > 0 else 0.0
+    return (invest_slice + fixed_m) / contrib / 30
+
+
 def simulate_lease(p, area, lease, target, code, target_explicit):
     term = int(lease.get("term_years") or LEASE_DEFAULTS["term_years"])
     esc = lease.get("rent_escalation_pct")
@@ -403,8 +440,97 @@ def simulate_lease(p, area, lease, target, code, target_explicit):
     }
 
 
-def build_space(p, code, area, space, be_daily, target, overrides):
+def _util_rate_for(space, overrides):
+    """实用率：调用方显式给 > overrides > 参数源默认（0.641，广州商场铺实测）。"""
+    u = (space or {}).get("util_rate")
+    if u is None:
+        u = (overrides or {}).get("util_rate")
+    if u is None:
+        u = _UTIL_RATE_DEFAULT
+    try:
+        u = float(u)
+    except (TypeError, ValueError):
+        u = _UTIL_RATE_DEFAULT
+    return u if 0 < u <= 1 else _UTIL_RATE_DEFAULT
+
+
+# ── 翻台风险分级（v2.10.67）────────────────────────────────────────────
+#   五档由业态参数表的 turn（常规翻台）与 cap（旺店上限）派生：
+#     告警线 = 黄色下界 = turn × 0.6
+#     黄色上界 = 绿色下界 = turn × 0.85
+#     绿色上界 = min(turn × 1.15, cap)
+#     物理上限 = cap
+#   为什么派生而不是另存一张阈值表：v2.10.67 之前 TS 里硬编码了 15 档翻台阈值，
+#   Python 引擎完全没有 → 同一份报告，Python 出的版本整段缺「翻台风险判定」；
+#   而且那张表与业态参数表的 turn 互相矛盾（一张说常规 2.1~2.7，一张说 1.7）。
+#   派生后与产能校验、报告里的其他翻台数同源，不可能打架。
+DEFAULT_TABLE_SIZE = 4
+
+
+def _jsnum(v):
+    """按 JS 的 number→string 规则渲染数字，保证两引擎文案逐字一致（2.0 → "2"）。"""
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v)
+
+
+def derive_turnover_band(normal_turnover, turnover_cap, label):
+    """由业态常规翻台与旺店上限派生翻台风险五档；参数不成立时返回 None。"""
+    if not (normal_turnover and normal_turnover > 0):
+        return None
+    if not (turnover_cap and turnover_cap > 0):
+        return None
+    return {
+        "alertBelow": normal_turnover * 0.6,
+        "warnLow": normal_turnover * 0.6,
+        "warnHigh": normal_turnover * 0.85,
+        "normalLow": normal_turnover * 0.85,
+        "normalHigh": min(normal_turnover * 1.15, turnover_cap),
+        "maxReal": turnover_cap,
+        "label": label,
+    }
+
+
+def grade_turnover_risk(turnover, normal_turnover, turnover_cap, label):
+    """按业态判定座位翻台风险（五档）。与 TS 侧 gradeTurnoverRisk 同判据、同文案。"""
+    if turnover is None or turnover <= 0:
+        return "unknown", "翻台率无法计算", None
+    band = derive_turnover_band(normal_turnover, turnover_cap, label)
+    if band is None:
+        return "unknown", "该业态未配置翻台阈值", None
+    t = "%.3f" % turnover
+    diff = abs(turnover - band["alertBelow"])
+    near_tip = ("（贴线：与下限只差 %s，营收或客流稍微一改就会翻档）" % ("%.4f" % diff)) if diff < 0.01 else ""
+    rng = "%s–%s" % ("%.2f" % band["normalLow"], "%.2f" % band["normalHigh"])
+    lb = band["label"]
+    if turnover < band["alertBelow"]:
+        return ("red",
+                "翻台 %s 次/日（座位翻台·未舍入值）低于 %s 告警线 %s："
+                "这个参数组合现实可行性低，财务结果只能做压力测算，不代表正常经营预期%s"
+                % (t, lb, "%.2f" % band["alertBelow"], near_tip), band)
+    if turnover < band["normalLow"]:
+        return ("yellow",
+                "翻台 %s 次/日（座位翻台·未舍入值）落在黄色提示区间（%s 合理区间 %s）："
+                "薄利，需要较好的运营把客流做起来才算稳" % (t, lb, rng), band)
+    if turnover <= band["normalHigh"]:
+        return ("green",
+                "翻台 %s 次/日（座位翻台·未舍入值）落在 %s 合理区间 %s" % (t, lb, rng), band)
+    if turnover <= band["maxReal"]:
+        return ("high",
+                "翻台 %s 次/日（座位翻台·未舍入值）高于 %s 常态上限 %s："
+                "通常只在节假日或爆火期出现，物理天花板约 %s，不宜按全年稳态测算"
+                % (t, lb, "%.2f" % band["normalHigh"], "%.2f" % band["maxReal"]), band)
+    return ("impossible",
+            "翻台 %s 次/日（座位翻台·未舍入值）已超过 %s 的物理上限 %s："
+            "这个数字现实中做不出来，大概率是营收或座位数录错了，请先核参数"
+            % (t, lb, "%.2f" % band["maxReal"]), band)
+
+
+def build_space(p, code, area, space, be_daily, target, overrides, catchment=None):
     _profile, capacity_mode, _has_rps = space_profile(code)
+    defaults_used = []
     cfg = dict(_profile if _profile else SPACE_FALLBACK)
     for k, src in (("kitchen_ratio", "kitchen"), ("seat_area_sqm", "seat"),
                    ("normal_turnover", "turn"), ("turnover_cap", "cap")):
@@ -427,6 +553,7 @@ def build_space(p, code, area, space, be_daily, target, overrides):
         return {"available": False, "capacity_mode": capacity_mode,
                 "note": ("未提供建筑面积，无法计算坪效与单方造价" if capacity_mode == "per_sqm"
                          else "未提供建筑面积，空间容量未计算"),
+                "util_rate": r2(_util_rate_for(space, overrides)),
                 "breakeven_revenue_monthly": r2(be_daily * 30), "turnover_per_day": -1}
 
     # 非餐饮：座位×翻台不成立，改走坪效对账；不产出任何座位/翻台/产能字段。
@@ -438,7 +565,8 @@ def build_space(p, code, area, space, be_daily, target, overrides):
             "available": False,
             "capacity_mode": "per_sqm",
             "note": "该业态不适用座位产能模型（座位×翻台为餐饮堂食专属），只做坪效与投入对账",
-            "area_sqm": r2(area),
+            "area_sqm": r2(area), "util_rate": r2(_util_rate_for(space, overrides)),
+            "indoor_area_sqm": r2(area * _util_rate_for(space, overrides)),
             "kitchen_ratio": None, "kitchen_area_sqm": None, "operating_area_sqm": r2(area),
             "seats": None, "seat_source": "not_applicable", "seat_area_sqm": None,
             "avg_ticket": ticket,
@@ -460,56 +588,154 @@ def build_space(p, code, area, space, be_daily, target, overrides):
             "warnings": ["非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）"],
         }
 
-    kitchen = area * cfg["kitchen"]
-    operating = area - kitchen
+    # 面积口径链（v2.10.67）：
+    #   建筑面积 area --×util_rate--> 套内 indoor --> 前厅 operating（前厅 = 套内 − 后厨）
+    #   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
+    # 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
+    util_rate = _util_rate_for(space, overrides)
+    indoor = area * util_rate
+    kitchen = indoor * cfg["kitchen"]
+    operating = indoor - kitchen
     seats = int(operating // cfg["seat"]) if cfg["seat"] > 0 else 0
-    customers = (p["daily_revenue"] / ticket) if ticket > 0 else 0
-    turnover = (customers / seats) if seats > 0 else 0
+    seats_known = seats > 0
+
+    # 客流：finance() 已把 p["daily_revenue"] 乘过截流系数，
+    # 所以「日营业额 ÷ 客单价」本身就是【截流后】客流，这里不能再乘一次
+    # （v2.10.66 修过 TS 侧的二次放大，两侧现同口径）。
+    customers_in = space.get("daily_customers")
+    if customers_in is not None:
+        customers = float(customers_in)
+    elif ticket > 0:
+        customers = p["daily_revenue"] / ticket
+    else:
+        customers = None
+    cap_info = CATCHMENT.get((catchment or "").upper())
+    catchment_mult = cap_info[1] if cap_info else 1
+    daily_customers_raw = (customers / catchment_mult) if (customers is not None and catchment_mult > 0) else None
+
+    turnover = (customers / seats) if (seats_known and customers is not None and customers > 0) else None
+    # 容量利用率：分母是「座位数 × 业态翻台上限」，不是「座位数 × 常规翻台」，
+    # 所以它与翻台率不是一回事，报告里必须写全名
+    capacity_customers = seats * cfg["cap"] if seats_known else 0
+    utilization = ((customers / capacity_customers) * 100) if (capacity_customers > 0 and customers is not None) else None
+    utilization_basis = "座位数 %d × 业态翻台上限 %s" % (seats, _jsnum(cfg["cap"]))
+
     implied = seats * cfg["turn"] * ticket
-    ratio = (p["daily_revenue"] / implied) if implied > 0 else 0
-    be_turn = (be_daily / ticket / seats) if (ticket > 0 and seats > 0) else 0
+    ratio = (p["daily_revenue"] / implied) if implied > 0 else -1
+    be_turn = (be_daily / ticket / seats) if (ticket > 0 and seats_known) else None
     tgt_rev = target_revenue_daily(p, target)
-    tgt_turn = (tgt_rev / ticket / seats) if (ticket > 0 and seats > 0) else 0
+    tgt_turn = (tgt_rev / ticket / seats) if (ticket > 0 and seats_known) else None
+    tgt_rev_cash = target_revenue_daily_cash(p, target)
+    tgt_turn_cash = (tgt_rev_cash / ticket / seats) if (ticket > 0 and seats_known) else None
+    be_customers = (be_daily / ticket) if ticket > 0 else None
     rps = (p["daily_revenue"] * 30) / area
     inps = p["initial_investment"] / area
 
+    # 桌口径（行业口语常用）
+    table_size = space.get("table_size")
+    if table_size is None:
+        table_size = overrides.get("table_size")
+    if table_size is None:
+        table_size = DEFAULT_TABLE_SIZE
+        defaults_used.append("table_size=%d" % DEFAULT_TABLE_SIZE)
+    table_size = int(table_size)
+    tables_in = space.get("tables")
+    if tables_in is not None:
+        tables = int(tables_in)
+    elif seats_known and table_size > 0:
+        tables = seats // table_size
+    else:
+        tables = -1
+    turnover_tables = (customers / table_size / tables) if (tables > 0 and table_size > 0 and customers is not None) else None
+
+    # 输入自洽性判定（v2.10.67 起与 TS 侧同判据、同顺序）：
+    #   1) 翻台率 > 业态上限 cap → turnover_impossible（物理上不可能，营收/客单/座位至少一个错）
+    #   2) 营收仅为该面积常规产能的 40% 以下 → revenue_too_low
+    # 旧实现用「营收 > 常规产能 × 1.3」判定并命名为 capacity_too_small，
+    # 那是另一个魔法倍率（≈ 1.3×常规翻台），与业态 cap 参数无关，
+    # 导致同一组参数两侧给出不同结论——现统一到物理上限这一个判据。
     consistency = "ok"
-    if ratio > 0 and ratio < 0.4:
+    turn_cap = cfg.get("cap") or 0
+    if turn_cap > 0 and turnover is not None and turnover > turn_cap:
+        consistency = "turnover_impossible"
+    elif ratio >= 0 and ratio < 0.4:
         consistency = "revenue_too_low"
-    elif ratio > 1.3:
-        consistency = "capacity_too_small"
+
+    # 客单价区间与业态参数表同源：成对校验，避免「业态标签贴错、整套判读跑偏」
     tmin, tmax = cfg["tmin"], cfg["tmax"]
-    ticket_ok = (tmin <= ticket <= tmax) if ticket > 0 else False
+    ticket_ok = True if ticket <= 0 else (tmin <= ticket <= tmax)
+    ticket_note = ""
     if ticket > 0 and not ticket_ok:
-        note = f"客单价 {ticket} 不在该业态常规区间 {tmin}~{tmax}，确认业态标签是否贴错"
+        ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
+                       f"先确认业态归类再算，两类业态的产能基准不同")
 
     warns = []
     if consistency == "revenue_too_low":
-        warns.append(f"营收假设 {r2(p['daily_revenue'],0)} 元/日，仅为该面积常规产能（{r2(implied,0)} 元/日）的 "
-                     f"{r2(ratio*100,0)}% —— 面积与营收严重不匹配：要么营收估低了，要么面积选大了")
-    if consistency == "capacity_too_small":
-        warns.append(f"营收是应有产能的 {r2(ratio*100,0)}%，超出该业态常规翻台上限，核实座位数与翻台假设")
+        warns.append(f"营收假设 {r2(p['daily_revenue'], 0)} 元/日，仅为该面积常规产能（{r2(implied, 0)} 元/日）的 "
+                     f"{r2(ratio * 100, 1)}%：**面积与营收严重不匹配**——要么营收估低了，要么面积选大了，先核这一个再谈别的")
+    elif consistency == "turnover_impossible":
+        warns.append(f"翻台率 {r2(turnover, 2)} 次/日 超过该业态上限 {_jsnum(turn_cap)}：物理上不可能，"
+                     f"营收、客单价、座位数至少有一个是错的")
+    elif turnover is not None and cfg["turn"] > 0 and turnover < cfg["turn"] * 0.6:
+        warns.append(f"翻台率 {r2(turnover, 2)} 次/日，低于该业态常规 {_jsnum(cfg['turn'])}：营收偏保守或面积偏大")
+    if rps < (cfg["rps"] or 0) * 0.6 and (cfg["rps"] or 0) > 0:
+        warns.append(f"坪效 {r2(rps, 0)} 元/㎡/月，低于该业态经验基准 {r2(cfg['rps'], 0)}：面积利用率偏低")
+    target_within_capacity = (tgt_turn <= turn_cap) if (tgt_turn is not None and turn_cap > 0) else False
+    if tgt_turn is not None and not target_within_capacity:
+        warns.append(f"按当前租金与面积，达到 {int(target or 0)} 个月回本需 {r2(tgt_turn, 2)} 次/日翻台，"
+                     f"超过该业态上限 {_jsnum(turn_cap)}：这个「面积 × 租金」组合做不出来")
+    if utilization is not None and utilization > 95:
+        warns.append(f"容量利用率 {utilization:.0f}%：营收假设已接近座位上限，要再增长只能加面积或提客单")
+
+    # 翻台风险分级（五档）：与 TS 引擎同读 data/space-presets.json 的 turnover_bands
+    risk, risk_note, band = grade_turnover_risk(
+        turnover, cfg["turn"], cfg["cap"], cfg.get("label") or code)
 
     return {
-        "available": True, "capacity_mode": capacity_mode, "note": note,
-        "area_sqm": r2(area), "kitchen_ratio": cfg["kitchen"],
+        "available": True, "capacity_mode": capacity_mode, "note": "",
+        "area_sqm": r2(area), "util_rate": r2(util_rate, 4), "indoor_area_sqm": r2(indoor),
+        "kitchen_ratio": cfg["kitchen"],
         "kitchen_area_sqm": r2(kitchen), "operating_area_sqm": r2(operating),
         "seats": seats, "seat_source": "derived", "seat_area_sqm": cfg["seat"],
-        "avg_ticket": ticket, "daily_customers": r2(customers, 1),
-        "turnover_per_day": r2(turnover, 2), "breakeven_turnover_per_day": r2(be_turn, 2),
-        "target_turnover_per_day": r2(tgt_turn, 2), "target_daily_revenue": r2(tgt_rev),
+        "avg_ticket": r2(ticket, 2), "daily_customers": r2(customers, 1) if customers is not None else -1,
+        "turnover_per_day": r2(turnover, 3) if turnover is not None else -1,
+        "breakeven_turnover_per_day": r2(be_turn, 2) if be_turn is not None else -1,
+        "target_turnover_per_day": r2(tgt_turn, 2) if tgt_turn is not None else -1,
+        "target_daily_revenue": r2(tgt_rev),
+        "target_within_capacity": target_within_capacity,
         "target_payback_months": int(target or 0),
         "normal_turnover_per_day": cfg["turn"], "turnover_cap_per_day": cfg["cap"],
-        "implied_daily_revenue_normal": r2(implied), "revenue_vs_normal_ratio": r2(ratio, 4),
-        "input_consistency": consistency, "typical_ticket_min": tmin, "typical_ticket_max": tmax,
+        "tables": tables, "table_size": table_size,
+        "turnover_tables_per_day": r2(turnover_tables, 2) if turnover_tables is not None else -1,
+        "implied_daily_revenue_normal": r2(implied) if implied > 0 else -1,
+        "revenue_vs_normal_ratio": r2(ratio, 4) if ratio >= 0 else -1,
+        "input_consistency": consistency,
+        "typical_ticket_min": tmin, "typical_ticket_max": tmax,
         "ticket_matches_format": ticket_ok,
+        "capacity_customers_per_day": r2(capacity_customers, 1),
+        "utilization_pct": r2(utilization, 1) if utilization is not None else -1,
+        "utilization_basis": utilization_basis,
+        "daily_customers_raw": r2(daily_customers_raw, 1) if daily_customers_raw is not None else -1,
+        "catchment_multiplier": catchment_mult,
+        "ticket_note": ticket_note,
+        "breakeven_customers_daily": r2(be_customers, 1) if be_customers is not None else -1,
+        "target_daily_revenue_cash": r2(tgt_rev_cash),
+        "target_turnover_cash_per_day": r2(tgt_turn_cash, 2) if tgt_turn_cash is not None else -1,
+        "turnover_risk": risk, "turnover_risk_note": risk_note,
+        "turnover_band": ({
+            "alert_below": band["alertBelow"], "warn_low": band["warnLow"],
+            "warn_high": band["warnHigh"], "normal_low": band["normalLow"],
+            "normal_high": band["normalHigh"], "max_real": band["maxReal"],
+            "label": band["label"],
+        } if band else None),
         "revenue_per_sqm_month": r2(rps), "revenue_per_sqm_benchmark": cfg["rps"],
         "breakeven_revenue_monthly": r2(be_daily * 30), "investment_per_sqm": r2(inps),
         "breakeven_revenue_per_sqm_month": r2(be_daily * 30 / area),
         "target_revenue_per_sqm_month": r2(tgt_rev * 30 / area),
+        "defaults_used": defaults_used,
         "warnings": warns,
     }
-
+    # turnover_band 由 band 派生（未匹配业态为 None）
 
 def build_ratio_checks(p, code, area, overrides):
     gm_r, lr_r, ip_r = ratio_bench(code)
@@ -622,7 +848,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     cur_ratio = p["monthly_rent"] / base["revenue"] if base["revenue"] > 0 else 0
     verdict = "healthy" if cur_ratio <= h else ("watch" if cur_ratio <= w else "breach")
 
-    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides)
+    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment)
     lease_model = simulate_lease(p, area, lease, target, code, target is not None)
     checks = build_ratio_checks(p, code, area, overrides)
 
@@ -1014,8 +1240,50 @@ def selftest():
     chk("极限租金保本 379250", abs(b["max_rent_breakeven"] - 379250) < 1)
     chk("锚点取基准档 290361.11", abs(r["recommendation"]["target_rent"] - 290361.11) < 1)
     chk("距锚点为负（无需降）", r["recommendation"]["gap_to_target"] < 0)
-    chk("座位数 278", r["space_model"]["seats"] == 278)
-    chk("面积产能校验触发 revenue_too_low", r["space_model"]["input_consistency"] == "revenue_too_low")
+    # 套内口径后（v2.10.67）：1200㎡ 建筑 → 套内 769.2 → 后厨 269.2（占套内 35%）
+    # → 前厅 500 → ÷2.6 每座 = 192 座。旧口径给 278 座，是把后厨占比乘在建筑面积上、
+    # 又按建筑口径算前厅造成的虚高（多 45%）。
+    chk("套内面积 769.2（1200 × 实用率 0.641）",
+        abs(r["space_model"]["indoor_area_sqm"] - 769.2) < 0.1)
+    chk("后厨 269.2（占套内 35%，不再是占建筑）",
+        abs(r["space_model"]["kitchen_area_sqm"] - 269.2) < 0.1)
+    chk("座位数 192（前厅 500 ÷ 每座 2.6）", r["space_model"]["seats"] == 192)
+    chk("翻台 0.75 次/日（L2 截流后客流 143.5 ÷ 192 座）",
+        abs(r["space_model"]["turnover_per_day"] - 0.75) < 0.01)
+    chk("面积产能校验通过（营收/常规产能 0.57 在正常区间）",
+        r["space_model"]["input_consistency"] == "ok")
+    chk("前厅面积 = 套内 − 后厨（500.0）",
+        abs(r["space_model"]["operating_area_sqm"]
+            - (r["space_model"]["indoor_area_sqm"] - r["space_model"]["kitchen_area_sqm"])) < 0.05)
+    chk("实用率默认 0.641（广州商场铺样本）",
+        abs(r["space_model"]["util_rate"] - 0.641) < 0.0001)
+    chk("翻台风险分级已产出（turnover_risk 非 unknown）",
+        r["space_model"]["turnover_risk"] not in (None, "", "unknown"))
+    chk("翻台五档基准已产出（alert_below ≤ normal_low ≤ normal_high ≤ max_real）",
+        (lambda bd: bd is not None
+         and bd["alert_below"] <= bd["normal_low"] <= bd["normal_high"] <= bd["max_real"])(
+            r["space_model"].get("turnover_band")))
+    chk("容量利用率给了分母说明",
+        "业态翻台上限" in (r["space_model"].get("utilization_basis") or ""))
+
+    # 实用率必须可被显式覆盖：街铺实测 0.85 → 套内更大、座位更多
+    r_st = finance(P, area=1200, space={"avg_ticket": 230, "util_rate": 0.85},
+                   catchment="L2", code="large_yuecai")
+    chk("实用率可显式传入 0.85（套内 1020）",
+        abs(r_st["space_model"]["indoor_area_sqm"] - 1020.0) < 0.1)
+    chk("实用率变大 → 座位变多（192 → 255）",
+        r_st["space_model"]["seats"] > r["space_model"]["seats"])
+
+    # 通用餐饮兜底：命中「餐饮通用词」但没有细分规则 → 走兜底而非未建模
+    r_gen = finance(P, area=120, space={"avg_ticket": 60}, code="restaurant")
+    chk("通用餐饮词（restaurant）走兜底座位模型",
+        r_gen["space_model"]["capacity_mode"] == "seat_turnover"
+        and r_gen["space_model"]["seats"] > 0)
+    # 未建模业态：不套用任何餐饮参数
+    r_un = finance(P, area=120, space={"avg_ticket": 60}, code="bookstore")
+    chk("未建模业态走 per_sqm 且不产座位",
+        r_un["space_model"]["capacity_mode"] == "per_sqm"
+        and r_un["space_model"]["seats"] is None)
     chk("比值校验 4 项", len(r["ratio_checks"]) == 4)
     chk("台账含截流力一行", any(x["item"] == "点位截流力" for x in r["assumption_ledger"]))
     chk("口径台账 ≥ 13 行", len(r["formula_trace"]) >= 13)

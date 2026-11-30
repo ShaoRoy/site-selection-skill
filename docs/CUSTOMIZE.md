@@ -179,7 +179,7 @@ python scripts/site_core.py benchmark --city 济南 --format 鲁菜 --area 600 -
 | `ratios.gross_margin` | 毛利率区间 | 毛利率越界提示 |
 | `ratios.labor_ratio` | 人力占营收区间 | **人力估少**的主要发现手段 |
 | `ratios.investment_per_sqm` | 单方造价区间 元/㎡ | **投入漏项**的主要发现手段 |
-| `space.*` | 厨房比、每座面积、翻台、客单价区间 | 空间容量对账（仅餐饮；业态是否走座位模型由 `space-presets.json` 的 `capacity_mode` 决定） |
+| `space.*` | 后厨占套内比、前厅每座面积、常规翻台、客单价区间、实用率 `util_rate` | 空间容量对账（仅餐饮；业态是否走座位模型由 `space-presets.json` 的 `capacity_mode` 决定；`util_rate` 默认 0.641，街铺应按实测） |
 
 ### 三条规则
 

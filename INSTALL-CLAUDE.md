@@ -105,7 +105,7 @@ allowed-tools: Bash(python ${CLAUDE_SKILL_DIR}/scripts/*)
 
 ```bash
 cd ~/.claude/skills/site-report
-python scripts/site_core.py selftest          # 期望 63/63 通过
+python scripts/site_core.py selftest          # 期望 75/75 通过
 python scripts/grid-scan.py --self-test       # 期望 17/17 通过
 python scripts/grid-registry.py --self-test   # 期望 12/12 通过
 python scripts/site_core.py benchmark --city 广州 --format "中式正餐(川湘粤家常)" --area 1200 --rent-wan 18 --ticket 90
