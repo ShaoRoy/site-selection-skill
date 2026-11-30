@@ -1,3 +1,54 @@
+## 2.10.71
+
+> **文档一致性修复版：断言计数不再硬编码，改指向 README 与 selftest 运行真值。功能逻辑零改动。**
+
+### 修的问题
+
+静态文档里的断言数与引擎运行真值长期不一致。README / SKILL.md / `docs/TEST-REGRESSION.md`
+已更新为 **617 条（10 组）、selftest 82 case**，但还有三处停留在旧口径：
+
+| 位置 | 旧内容 | 与真值差 |
+|---|---|---|
+| `scripts/site_core.py` 的 `USAGE_BANNER` | `selftest  引擎自检，48 条断言` | 48 → 617 |
+| `docs/项目目录地图.md` L44 | `# 全量测试（596 条断言）` | 596 → 617 |
+| `docs/FEATURES.md` L16 / L184 | `**200 条断言**` + 旧分项明细（veto 13 / geo 17 / …） | 200 → 617 |
+
+根因不是「忘了改某一处」，而是**同一个数字有 N 个静态副本**：每加一条断言都要人工追遍
+所有文档，追漏了不报错，读者看到的是过期数字。
+
+### 修的方式（路线 1：去掉硬编码，改指向）
+
+不再维护这些文档里的断言数字，统一改为指向唯一真值源：
+
+- `USAGE_BANNER` → `selftest     引擎自检`（去数字）
+- `docs/项目目录地图.md` → `# 全量测试` + 引用块「断言总数以 README 与 selftest 运行输出为准。」
+- `docs/FEATURES.md` → 两处表格行改为「断言总数（、分组明细）以 README 与 selftest 运行输出为准」
+
+**权威来源固定为**：`README.md` 的「质量保障体系」章节 + `python scripts/site_core.py selftest`
+的实际输出。两者不一致时以运行输出为准。
+
+### 维护约定
+
+写进 `tools/preflight-release.py` 的 docstring（发版前必看的那份清单）：
+
+> 后续迭代增减断言、修改测试 case 时，**不再需要**同步维护 `docs/FEATURES.md`、
+> `docs/项目目录地图.md` 等文档里的断言数量；这些文档只写指向说明。
+
+### 清理
+
+删除 `site-selection/docs/项目目录地图.md`（5,066 B，SHA-256 `5B7375068627…`）：
+该文件未被 Git 跟踪，内容停留在 **248 条断言**口径，是 2026-11-04 的历史快照。
+保留会让检索误读到失效数字。留档见 `_archive/deleted-copies-20261130/README.txt`。
+
+### 一致性
+
+- `python scripts/site_core.py selftest` → **82/82 通过**（断言 617 条不变）
+- 工作副本 ↔ 01 包 ↔ 03 源树，`site_core.py` 三份同哈希
+- 历史注释保留：`# 历史 bug：estimate_daily_revenue 传错 fmt 触发 NameError，48 条 selftest 全漏过。`
+  属事故记录，不随本次去数字一起改
+
+---
+
 ## 2.10.70
 
 > **许可变更版：自定义非商业许可 → Apache License 2.0（向前生效，不溯及既往）。**

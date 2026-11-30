@@ -13,6 +13,14 @@
   4. 发布验收       verify-release.mjs --no-online（包字节/条目/SHA、包↔_src）
   5. 看板自洽       看板登记的 SHA-12 / 体积 / 条目数与两个 zip 实算一致
 
+断言计数维护约定（2026-11-30 起）：
+  断言总数与分组明细的**权威来源固定为 README 与引擎 `selftest` 运行输出**。
+  后续迭代增减断言、修改测试 case 时，**不再需要**同步维护 docs/FEATURES.md、
+  docs/项目目录地图.md 等文档里的断言数量；这些文档只写「以 README 与 selftest
+  运行输出为准」这类指向说明，不硬编码数字。
+  历史教训：这些文档曾各自硬编码具体断言数，彼此与运行真值长期不一致
+  （最大偏差 500 余条），每次增减断言都要人工追多处静态副本，容易漏改并误导读者。
+
 用法：
   python _patches/preflight-release.py
   python _patches/preflight-release.py --skip-online-readme   # 完全离线时跳过第 1 项
@@ -25,7 +33,26 @@ import subprocess
 import sys
 import zipfile
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+
+def _find_root(start):
+    """从脚本位置向上找项目根（含 dist/upload 的那一级）。
+
+    本脚本历史上放在 _patches/ 下（ROOT = 上两级即项目根）；后来复制进
+    tools/ 时 ROOT 少算一级，导致 PKG_DIR 变成 dist/site-selection/dist/site-selection。
+    改成按特征向上探测，两处位置都能跑。
+    """
+    cur = start
+    for _ in range(8):
+        if os.path.isdir(os.path.join(cur, 'dist', 'upload')):
+            return cur
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    return os.path.abspath(os.path.join(start, '..'))
+
+
+ROOT = _find_root(os.path.dirname(os.path.abspath(__file__)))
 PKG_DIR = os.path.join(ROOT, 'dist', 'site-selection')
 UPLOAD = os.path.join(ROOT, 'dist', 'upload')
 DASH = os.path.join(UPLOAD, 'README-先看我.md')
@@ -41,7 +68,10 @@ def record(name, ok, detail=''):
 
 
 def run(cmd, cwd=None, timeout=300):
-    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    # 子进程输出含中文/表情，Windows 默认 GBK 解码会抛 UnicodeDecodeError
+    # 并被 threading 吞成「拿不到输出」，表现为门禁假失败。
+    p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                       encoding='utf-8', errors='replace', timeout=timeout)
     return p.returncode, (p.stdout or '') + (p.stderr or '')
 
 

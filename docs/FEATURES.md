@@ -13,7 +13,7 @@
 | 工具数 | **6 个**（`veto_check` / `financial_calc` / `poi_dedupe` / `crs_guard` / `geo_analyze` / `benchmark_check`） |
 | 命令行脚本 | **17 个**（采集、扫描、报告、测试） |
 | 代码量 | `site-tools.ts` 约 4,600 行 + 脚本约 4,000 行 |
-| 测试 | **200 条断言**，全绿 |
+| 测试 | 断言总数以 README 与 selftest 运行输出为准 |
 | 版本 | SKILL 2.5.0 / 公式 fin-v4 |
 
 ---
@@ -181,7 +181,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 测试 | **200 条断言**：veto 13 / geo 17 / dedupe 15 / segments 13 / finance 73 / report 33 / benchmark 20 / grid 16 |
+| 测试 | 断言总数、分组明细以 README 与 selftest 运行输出为准 |
 | 一键验证 | `pnpm verify`（typecheck + 全部测试） |
 | 采集可信度 | 每份采集结果带 `data_quality.verdict`（ok/partial/suspicious/degraded） |
 | 口径版本 | `rule_version` / `param_version` / `formula_version` 三套版本号进报告 |
