@@ -659,7 +659,7 @@ function financeSection(md) {
         const v = sc[k]?.[key]
         if (key === 'roi' && typeof v === 'number') return `${(v * 100).toFixed(1)}%`
         if (key === 'max_rent_ratio' && typeof v === 'number') return `${(v * 100).toFixed(1)}%`
-        if ((key === 'payback_static_months' || key === 'accounting_payback_months') && typeof v === 'number') return v > 0 ? `${v}` : '无法回本（−1 为哨兵值）'
+        if ((key === 'payback_static_months' || key === 'accounting_payback_months') && typeof v === 'number') return v > 0 ? `${v}` : '无法回本'
         return num(v)
       }).join(' | ')} |`)
     }
@@ -696,13 +696,22 @@ function financeSection(md) {
       }[pv.level] ?? pv.label
       out.push('**回本周期参考标尺（估算 · 仅供参考）**', '')
       out.push('| 项 | 值 |', '| --- | --- |')
-      out.push(`| 会计口径回本（基准档） | **${b.accounting_payback_months > 0 ? num(b.accounting_payback_months) + ' 个月' : '无法回本（−1 为哨兵值）'}** → ${mark} —— 扣掉装修折旧后，账面要这么多月才回本 |`)
+      // 无法回本时不再重复「⛔ 无法回本」，也不说「要这么多月」——那时根本没这个月数
+      const acctOk = b.accounting_payback_months > 0
+      const acctTail = acctOk
+        ? `${mark} —— 扣掉装修折旧后，账面要这么多月才回本`
+        : `${pv.note || '现金流或净利为负，回本周期不存在'} —— 这个情景下本钱收不回来，先改租约或改营收假设`
+      out.push(`| 会计口径回本（基准档） | **${acctOk ? num(b.accounting_payback_months) + ' 个月' : '无法回本'}** → ${acctTail} |`)
       if (pvc) {
         const markC = {
           too_good: '🔍 估算回本偏短，建议核实参数', excellent: '✅ 优秀', acceptable: '🟡 可接受上限', risky: '⚠️ 风险偏高',
           very_risky: '❌ 按本次估算明显偏长', no_value: '⛔ 按本次估算超出常见经验区间', never: '⛔ 无法回本',
         }[pvc.level] ?? pvc.label
-        out.push(`| 现金流口径回本（基准档） | ${b.payback_static_months > 0 ? num(b.payback_static_months) + ' 个月' : '无法回本（−1 为哨兵值）'} → ${markC} —— 只算钱进出，账面数字会更好看 |`)
+        const cashOk = b.payback_static_months > 0
+        const cashTail = cashOk
+          ? `${markC} —— 只算钱进出，账面数字会更好看`
+          : `${pvc.note || '月现金流为负，回本周期不存在'} —— 这个情景下每月都在贴钱`
+        out.push(`| 现金流口径回本（基准档） | ${cashOk ? num(b.payback_static_months) + ' 个月' : '无法回本'} → ${cashTail} |`)
       }
       out.push(`| 判读依据 | ${pv.note} |`)
       out.push('')
@@ -1532,7 +1541,7 @@ ${keys.map((key) => `<tr><td>${esc(metric[key] ?? key)}</td>${order.map((k) => {
           const neg = typeof v === 'number' && v < 0 && !key.startsWith('payback') ? ' class="neg"' : ''
           if (key === 'roi' && typeof v === 'number') return `<td${neg}>${(v * 100).toFixed(1)}%</td>`
           if (key === 'max_rent_ratio' && typeof v === 'number') return `<td${neg}>${(v * 100).toFixed(1)}%</td>`
-          if ((key === 'payback_static_months' || key === 'accounting_payback_months') && typeof v === 'number') return `<td>${v > 0 ? v : '无法回本（−1 为哨兵值）'}</td>`
+          if ((key === 'payback_static_months' || key === 'accounting_payback_months') && typeof v === 'number') return `<td>${v > 0 ? v : '无法回本'}</td>`
           return `<td${neg}>${num(v)}</td>`
         }).join('')}</tr>`).join('')}</table>
 ${Array.isArray(data.finance.low_confidence_params) && data.finance.low_confidence_params.length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">⚠️ 低置信参数（${data.finance.low_confidence_params.length} 项）<span class="tt-body">低置信参数（<b>相关数值按【预估】看待，须现场核实</b>）：${esc(data.finance.low_confidence_params.join('、'))}</span></span></p>` : ''}
@@ -1570,8 +1579,8 @@ ${(() => {
     + `——<b>${tgt} 个月不是行业常态，是偏紧的要求</b>。</p>`
 })()}
 <table class="kv"><tr><th>项</th><th>值</th></tr>
-<tr><td>会计口径回本（基准档）</td><td><b>${b.accounting_payback_months > 0 ? num(b.accounting_payback_months) + ' 个月' : '无法回本（−1 为哨兵值）'}</b> → <b>${mk(pv.level, pv.label)}</b></td></tr>
-${pvc ? `<tr><td>现金流口径回本（基准档）</td><td>${b.payback_static_months > 0 ? num(b.payback_static_months) + ' 个月' : '无法回本（−1 为哨兵值）'} → ${mk(pvc.level, pvc.label)}</td></tr>` : ''}
+<tr><td>会计口径回本（基准档）</td><td><b>${b.accounting_payback_months > 0 ? num(b.accounting_payback_months) + ' 个月' : '无法回本'}</b> → <b>${b.accounting_payback_months > 0 ? mk(pv.level, pv.label) : esc(pv.note || '现金流或净利为负，回本周期不存在')}</b></td></tr>
+${pvc ? `<tr><td>现金流口径回本（基准档）</td><td>${b.payback_static_months > 0 ? num(b.payback_static_months) + ' 个月 → ' + mk(pvc.level, pvc.label) : '无法回本 → ' + esc(pvc.note || '月现金流为负，回本周期不存在')}</td></tr>` : ''}
 <tr><td>判读依据</td><td>${esc(pv.note)}</td></tr></table>
 <p class="tip tip-note">
 <b>行业实操标尺</b>（装修投入几百万的重资产大店）<br>
