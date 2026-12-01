@@ -1,0 +1,48 @@
+{
+  "name": "烧腊店/烧鹅饭",
+  "archetype": "roast_meat",
+  "params": "roast_meat",
+  "category_pattern": "烧腊店/烧鹅饭|烧腊|烧鹅|叉烧",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "烧腊店/烧鹅饭",
+    "烧腊",
+    "烧鹅",
+    "叉烧"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 40,
+    "needs_exhaust": true,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 40
+  },
+  "segments": [
+    {
+      "key": "roast_meat",
+      "match": "烧腊店/烧鹅饭",
+      "label": "烧腊店/烧鹅饭"
+    },
+    {
+      "key": "roast_meat_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "roast_meat",
+  "_说明": "烧腊店/烧鹅饭。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

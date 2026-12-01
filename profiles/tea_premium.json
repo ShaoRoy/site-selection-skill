@@ -1,0 +1,45 @@
+{
+  "name": "高端直营茶饮(奈雪型)",
+  "archetype": "tea_premium",
+  "params": "tea_premium",
+  "category_pattern": "高端直营茶饮",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "高端直营茶饮"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 120,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 60
+  },
+  "segments": [
+    {
+      "key": "tea_premium",
+      "match": "高端直营茶饮",
+      "label": "高端直营茶饮"
+    },
+    {
+      "key": "tea_premium_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "tea_premium",
+  "_说明": "高端直营茶饮(奈雪型)。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

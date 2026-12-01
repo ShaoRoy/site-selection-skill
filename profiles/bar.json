@@ -1,0 +1,46 @@
+{
+  "name": "酒吧/清吧/Livehouse",
+  "archetype": "bar",
+  "params": "bar",
+  "category_pattern": "酒吧|清吧",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "酒吧",
+    "清吧"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 150,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 60
+  },
+  "segments": [
+    {
+      "key": "bar",
+      "match": "酒吧",
+      "label": "酒吧/清吧/Livehouse"
+    },
+    {
+      "key": "bar_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "bar",
+  "_说明": "酒吧/清吧/Livehouse。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

@@ -37,6 +37,23 @@ const n2 = (v, d = '—') =>
 const TICKET_MIN_PRICED = 5
 const TICKET_MIN_COVERAGE = 30
 
+// ── 免责声明（2026-12-01）────────────────────────────────────────────
+// 这份声明是客户拿去做决策时的边界，也是使用者的责任分界。
+// 措辞铁律：不得出现「能开 / 不能开 / 建议签约 / 不推荐 / 达标」这类结论性判词，
+// 只陈述「本报告是什么、不是什么、谁负责」。
+const DISCLAIMER_LINES = [
+  '**性质**：本报告是基于**公开数据**（高德/腾讯 POI、WorldPop 人口栅格、公开行业基准）与**你录入的参数**'
+    + '推算出的**估算结果**，不是实地调研，**不构成经营、投资、法律或税务建议**，也不构成任何形式的专业意见。',
+  '**数据不担保**：数据源存在滞后、遗漏与错误（例：POI 含已闭店商家、人口栅格为 2020 年快照、'
+    + '行业基准是 20 城估算值而非实测）。本工具**不对结果的准确性、完整性、时效性作任何担保**。',
+  '**决策责任**：你基于本报告任何内容做出的商业决策及其后果，**由你自行承担**。'
+    + '租金、客流、证照、消防、排烟、电量等关键事实，**必须现场核实**并以合同与实测为准。',
+  '**第三方数据**：POI 与路网数据来自高德、腾讯等第三方服务，其使用受各自服务条款约束；'
+    + '本工具仅作检索与计算，不转售、不再分发原始数据。',
+  '**使用许可**：报告仅供**收到它的人自用**（含给你的合伙人、房东、投资人看）；'
+    + '不得转售、不得作为对外服务产品二次分发。' ,
+]
+
 const GLOSSARY = [
   ['截流 / 截流定级', 'sec-capture|sec-2',
     '你的店能"拦下"多少本来要路过的人。**重度截流**＝这条街上抢客的店太多，客人还没走到你门口就被别人截走了'],
@@ -163,9 +180,10 @@ function isoSourceLabel(source) {
 function isoNoticeMd(notice) {
   if (!notice) return ''
   if (notice.engine === 'cloud') {
-    const who = notice.provider === 'tencent' ? '腾讯 matrix' : '高德 direction'
-    return `> ℹ️ **等时圈为云端真实路网**（${who}）：本单消耗 ${notice.calls} 对，`
-      + `当日累计 ${notice.quota_used}/${notice.daily_max} 对。${notice.impact}。`
+    // v2.10.78：对客户只留「真实路网」这一句。
+    // 供应商名、本单消耗对数、当日配额、OD 对计费口径、插值重建说明——
+    // 全是操作/计费信息，占版面且让读者以为「云端」是件需要关心的事。
+    return '> ℹ️ 等时圈为**云端真实路网**计算（已沿主干道走廊去除细长尖刺）。'
   }
   return `> ⚠️ **等时圈引擎未启用**（${notice.reason}）\n`
     + `> 本次圈层为【直线估算】：${notice.impact}。\n`
@@ -176,12 +194,8 @@ function isoNoticeMd(notice) {
 function isoNoticeHtml(notice) {
   if (!notice) return ''
   if (notice.engine === 'cloud') {
-    const who = notice.provider === 'tencent' ? '腾讯 matrix' : '高德 direction'
-    return `<div class="tip tip-info">
-<b>ℹ️ 等时圈为云端真实路网</b>（${esc(who)}）：本单消耗 <b>${esc(String(notice.calls))}</b> 对，
-当日累计 ${esc(String(notice.quota_used))}/${esc(String(notice.daily_max))} 对。<br>
-${esc(notice.impact)}。
-</div>`
+    // v2.10.78：同 MD 侧，只留一句。直降级（下方 straight 分支）不动。
+    return `<div class="tip tip-info"><b>ℹ️ 等时圈为云端真实路网</b>计算（已沿主干道走廊去除细长尖刺）。</div>`
   }
   return `<div class="tip tip-warn">
 <b>⚠️ 等时圈引擎未启用</b>（${esc(notice.reason)}）<br>
@@ -1019,6 +1033,10 @@ export function buildReport(data, profile) {
     md.push(isoNoticeMd(isoN))
   }
   md.push('')
+  // 免责声明置顶：报告一打开就看得见，不用翻到页脚
+  md.push('> ⚠️ **重要声明**（请先读这一段再用本报告）', '>')
+  for (const l of DISCLAIMER_LINES) md.push('> ' + l + '  ', '>')
+  md.push('')
   md.push('## 参考判断（估算 · 仅供参考）', '')
   md.push(`**${v.line}**`, '')
   md.push('> 依据：高德 POI 检索（腾讯交叉校验如启用）；「势力份额」是距离归属，不是营业额份额。'
@@ -1448,6 +1466,10 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
   md.push('> 数据来源：高德/腾讯 POI、本地路网引擎、用户录入调研表。'
     + '—— 竞品和配套是从地图公司的商家库抓的，距离和走路时间是用本地导航引擎按真实道路算的，'
     + '财务参数是你自己填的。建议拿这份跟现场实测对一遍再拍板。')
+  md.push('')
+  md.push('---', '')
+  md.push('### 免责声明', '')
+  for (const l of DISCLAIMER_LINES) md.push('- ' + l)
 
   const markdown = md.join('\n')
 
@@ -2038,12 +2060,16 @@ button{padding:7px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;
   <span style="color:#8a5a00">别选「网页，全部」——会多出一个文件夹，发出去容易漏图。</span>
 </div>
 <h1>${data.site_mode === 'area' ? '选址区域初筛' : '选址评估报告'}：${esc(data.address)}</h1>
-<!-- 署名（v2.10.70 起）：Apache 2.0 的约束范围是「分发代码副本」，
-     不约束本工具输出的报告与页面展示。这一行是社区友好标注，不是协议法定义务，
-     使用者可自行删除或替换，不影响任何功能。详见 LICENSE_CHANGE.md。 -->
-<div style="text-align:center;color:#666;font-size:0.9rem;margin:6px 0 16px 0;">Powered by site-selection-skill | © ShaoRoy</div>
+<!-- v2.10.77：抬头署名已移除。LICENSE_CHANGE.md 已明确该标注非协议义务，
+     商用场景下抬头带工具名不合适，故整行删除。需要时可在报告页脚自行加回。 -->
 <p>业态档案：<b>${esc(profile?.name ?? '未指定')}</b>${data.site_mode === 'area' ? '' : `｜坐标 ${data.center?.lat?.toFixed(6)}, ${data.center?.lng?.toFixed(6)}`}｜${esc(now)}</p>
 ${isoNoticeHtml(data.isochrone_notice)}
+<details class="disclaimer" open style="margin:14px 0;border:1px solid #e0b4b4;border-radius:6px;background:#fff8f8">
+<summary style="cursor:pointer;padding:10px 14px;font-weight:600;color:#8a2f2f">⚠️ 重要声明（请先读这一段再用本报告）</summary>
+<div style="padding:0 14px 12px;font-size:13px;line-height:1.75;color:var(--ink2)">
+${DISCLAIMER_LINES.map((l) => `<p style="margin:0 0 8px">${esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('')}
+</div>
+</details>
 <div class="concl">${esc(v.line)}</div>
 <div class="ttline"><span class="tt" tabindex="0">参考判断的依据与边界<span class="tt-body"><b>参考判断（估算 · 仅供参考）</b><br><b>依据</b>：高德 POI 检索（腾讯交叉校验如启用）；「份额」是距离归属，不是营业额份额。数据来源等级见第 7 节《哪些数是估算》。<br><br><b>边界</b>：本报告提供数据参考，<b>不构成经营决策依据</b>；是否进入请结合现场客流与租金判断。</span></span></div>
 ${v.split ? `<p>${esc(v.split)}</p>` : ''}
@@ -2207,6 +2233,11 @@ ${gl.html}
 </table>
 
 数据来源：高德/腾讯 POI、本地路网引擎、用户录入调研表。—— 竞品和配套是从地图公司的商家库抓的，距离和走路时间是用本地导航引擎按真实道路算的，财务参数是你自己填的。建议拿这份跟现场实测对一遍再拍板。</blockquote>
+<hr>
+<h3 style="color:#8a2f2f">免责声明</h3>
+<ul style="font-size:13px;line-height:1.8;color:var(--ink2)">
+${DISCLAIMER_LINES.map((l) => `<li style="margin-bottom:8px">${esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</li>`).join('')}
+</ul>
 <style>
 tr.poirow{cursor:pointer}
 tr.poirow:hover{background:#f5f5f5}
@@ -2416,10 +2447,8 @@ h1{font-size:22px}table{border-collapse:collapse;width:100%;font-size:14px;margi
 td,th{border:1px solid #e8eaed;padding:7px 12px;text-align:left;vertical-align:top;line-height:1.55}th{background:#f8f9fa;font-weight:600}
 tr:first-child td{font-weight:600}.rank{color:#1f2328;font-weight:700}</style></head><body>
 <h1>多方案对比 · ${esc(profile?.name ?? '')}</h1>
-<!-- 署名（v2.10.70 起）：Apache 2.0 的约束范围是「分发代码副本」，
-     不约束本工具输出的报告与页面展示。这一行是社区友好标注，不是协议法定义务，
-     使用者可自行删除或替换，不影响任何功能。详见 LICENSE_CHANGE.md。 -->
-<div style="text-align:center;color:#666;font-size:0.9rem;margin:6px 0 16px 0;">Powered by site-selection-skill | © ShaoRoy</div>
+<!-- v2.10.77：抬头署名已移除。LICENSE_CHANGE.md 已明确该标注非协议义务，
+     商用场景下抬头带工具名不合适，故整行删除。需要时可在报告页脚自行加回。 -->
 <table><tr><th>排名</th><th>地址</th><th>同段竞品</th><th>最近(m)</th><th>内圈家数</th><th>内圈Top1</th><th>地铁(m)</th><th>停车(m)</th><th>竞品峰值距离带</th></tr>
 ${ranked.map((r, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(r.address)}</td><td>${r.same}</td><td>${r.nearest}</td><td>${r.innerCount}</td><td>${r.top1}%（${esc(r.top1name)}）</td><td>${r.metro}</td><td>${r.parking}</td><td>${esc(r.peakLabel)}（${r.peakCount} 家）</td></tr>`).join('')}
 </table>

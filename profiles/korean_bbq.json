@@ -1,0 +1,45 @@
+{
+  "name": "韩式烤肉",
+  "archetype": "korean_bbq",
+  "params": "korean_bbq",
+  "category_pattern": "韩式烤肉",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "韩式烤肉"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 180,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 60
+  },
+  "segments": [
+    {
+      "key": "korean_bbq",
+      "match": "韩式烤肉",
+      "label": "韩式烤肉"
+    },
+    {
+      "key": "korean_bbq_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "korean_bbq",
+  "_说明": "韩式烤肉。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

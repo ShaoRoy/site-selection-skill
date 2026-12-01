@@ -1,0 +1,48 @@
+{
+  "name": "轻食/沙拉健康餐",
+  "archetype": "light_food",
+  "params": "light_food",
+  "category_pattern": "轻食/沙拉健康餐|轻食|沙拉|健康餐",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "轻食/沙拉健康餐",
+    "轻食",
+    "沙拉",
+    "健康餐"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 60,
+    "needs_exhaust": true,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 40
+  },
+  "segments": [
+    {
+      "key": "light_food",
+      "match": "轻食/沙拉健康餐",
+      "label": "轻食/沙拉健康餐"
+    },
+    {
+      "key": "light_food_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "light_food",
+  "_说明": "轻食/沙拉健康餐。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

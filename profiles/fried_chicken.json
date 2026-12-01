@@ -1,0 +1,47 @@
+{
+  "name": "炸鸡汉堡(华莱士式)",
+  "archetype": "fried_chicken",
+  "params": "fried_chicken",
+  "category_pattern": "炸鸡汉堡|炸鸡|汉堡",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "炸鸡汉堡",
+    "炸鸡",
+    "汉堡"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 50,
+    "needs_exhaust": true,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 40
+  },
+  "segments": [
+    {
+      "key": "fried_chicken",
+      "match": "炸鸡汉堡",
+      "label": "炸鸡汉堡"
+    },
+    {
+      "key": "fried_chicken_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "fried_chicken",
+  "_说明": "炸鸡汉堡(华莱士式)。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

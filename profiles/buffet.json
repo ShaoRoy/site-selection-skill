@@ -1,0 +1,47 @@
+{
+  "name": "自助餐",
+  "archetype": "buffet",
+  "params": "buffet",
+  "category_pattern": "自助餐|自助餐|自助",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "自助餐",
+    "自助餐",
+    "自助"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 500,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 60
+  },
+  "segments": [
+    {
+      "key": "buffet",
+      "match": "自助餐",
+      "label": "自助餐"
+    },
+    {
+      "key": "buffet_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "buffet",
+  "_说明": "自助餐。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

@@ -1,0 +1,21 @@
+{
+  "param_version": "params-gz-syl-001-2026.11.24",
+  "param_source": "24 小时茶楼（早茶点心，无正餐）。厨房占比/每座面积/翻台/客单区间沿用 params/tea_house.json 的业态口径；租期与递增按业主报价（年递增 5%）写入，租期暂按 5 年测算，实签年限待谈。",
+  "payback_months": 27,
+  "rent_ratio_healthy_max": 0.1,
+  "rent_ratio_warning_max": 0.15,
+  "kitchen_ratio": 0.32,
+  "seat_area_sqm": 3.2,
+  "normal_turnover": 2.5,
+  "turnover_cap": 3.5,
+  "table_size": 4,
+  "revenue_per_sqm_benchmark": 800,
+  "typical_ticket_min": 60,
+  "typical_ticket_max": 130,
+  "term_years": 5,
+  "rent_escalation_pct": 0.05,
+  "renovation_cycle_years": 5,
+  "renovation_cost_ratio": 0.25,
+  "_免租期": "业主口径免租 1 个月。引擎的租期现金流不建模免租期，本报告数字均按「首月起付租」测算；免租 1 月相当于一次性少付 80000 元，约等于回本提前 0.4 个月，未计入报告数字。",
+  "_租期口径": "960 ㎡ 属 300~1000 ㎡ 档，建议租期 ≥5 年（长租才能摊薄重装修）；目标回本 27 个月要求的租期下限是 4.5 年（27×2÷12），5 年合同刚好容纳。"
+}

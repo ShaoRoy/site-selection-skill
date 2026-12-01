@@ -1,0 +1,47 @@
+{
+  "name": "高端日料/Omakase",
+  "archetype": "high_japanese",
+  "params": "high_japanese",
+  "category_pattern": "日料|寿司|日式",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "日料",
+    "寿司",
+    "日式"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 100,
+    "needs_exhaust": true,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 40
+  },
+  "segments": [
+    {
+      "key": "high_japanese",
+      "match": "日料",
+      "label": "高端日料/Omakase"
+    },
+    {
+      "key": "high_japanese_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "high_japanese",
+  "_说明": "高端日料/Omakase。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

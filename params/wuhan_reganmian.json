@@ -1,0 +1,49 @@
+{
+  "_说明": "武汉热干面 · 北京社区堂食店（60㎡）。参数来自用户提供《北京三品类业态数据底表.xlsx》05_单店模型 + 《北京热干面·小笼包·馄饨业态调研报告.docx》表2/表5，非行业推断值。",
+  "param_version": "params-wuhan-reganmian-2026.11",
+  "param_source": "用户在京调研底表（2026-11）：Excel 05_单店模型三档店型之「社区堂食店」+ docx 表2 价格带（毛利率 65%-70%，取下限 65%）+ 表5 落位建议（30-60㎡ 复合店，取 60㎡）",
+
+  "payback_months": 18,
+  "rent_ratio_healthy_max": 0.10,
+  "rent_ratio_warning_max": 0.13,
+
+  "_空间": "小店高频，厨房占比高、每座面积小、翻台快",
+  "kitchen_ratio": 0.38,
+  "seat_area_sqm": 2.2,
+  "normal_turnover": 3.0,
+  "turnover_cap": 4.2,
+  "table_size": 2,
+  "revenue_per_sqm_benchmark": 1900,
+  "typical_ticket_min": 12,
+  "typical_ticket_max": 35,
+
+  "_比值校验": "实测：毛利率 65%、人力占营收 21.9%、单方造价 8333 元/㎡。单方造价明显高于库内 3500-5000，因小店设备（煮面炉/冷藏/排烟）在总额中占比高，不是漏项",
+  "gross_margin_min": 0.62,
+  "gross_margin_max": 0.72,
+  "labor_ratio_min": 0.18,
+  "labor_ratio_max": 0.26,
+  "investment_per_sqm_min": 6000,
+  "investment_per_sqm_max": 11000,
+
+  "_口径参数": "税费与摊销为会计口径缺省值，有实际税负或折旧年限时在此覆盖",
+  "tax_rate": 0.045,
+  "amortization_months": 60,
+  "term_years": 5,
+  "rent_escalation_pct": 0.03,
+  "renovation_cycle_years": 5,
+  "renovation_cost_ratio": 0.25,
+
+  "_本店基准（用于反推核对）": {
+    "面积㎡": 60,
+    "初始投资万元": 50,
+    "月租金万元": 1.08,
+    "月人工万元": 2.6,
+    "月固定成本万元": 4.48,
+    "客单价元": 18,
+    "达产日单": 220,
+    "月营收万元": 11.88,
+    "月净利万元": 2.71,
+    "静态回本月": 18.5,
+    "口径": "营收×毛利率 − 月固定成本 − 税费(营收×4.5%)；未扣外卖平台抽成与折旧"
+  }
+}

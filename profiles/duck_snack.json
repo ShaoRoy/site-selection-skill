@@ -1,0 +1,50 @@
+{
+  "name": "鸭脖卤味(绝味/周黑鸭档口)",
+  "archetype": "duck_snack",
+  "params": "duck_snack",
+  "category_pattern": "鸭脖卤味|卤味|卤菜|熟食|鸭脖|卤味",
+  "exclude_pattern": "",
+  "exclude_category_pattern": "",
+  "keywords": [
+    "鸭脖卤味",
+    "卤味",
+    "卤菜",
+    "熟食",
+    "鸭脖",
+    "卤味"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 500
+  },
+  "hardware": {
+    "area_sqm": 10,
+    "needs_exhaust": false,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 20
+  },
+  "segments": [
+    {
+      "key": "duck_snack",
+      "match": "鸭脖卤味",
+      "label": "鸭脖卤味"
+    },
+    {
+      "key": "duck_snack_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "duck_snack",
+  "_说明": "鸭脖卤味(绝味/周黑鸭档口)。采集档案：决定扫什么关键词、扫多大半径、竞品怎么分段。参数由行业基准库反推，待用户修正。"
+}

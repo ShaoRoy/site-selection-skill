@@ -1,0 +1,50 @@
+{
+  "_说明": "馄饨店 · 北京社区外带档口（25㎡）。参数来自用户提供《北京三品类业态数据底表.xlsx》05_单店模型 + 《北京热干面·小笼包·馄饨业态调研报告.docx》表2/表5，非行业推断值。",
+  "param_version": "params-huntun-2026.11",
+  "param_source": "用户在京调研底表（2026-11）：Excel 05_单店模型之「社区档口」+ docx 表2 价格带（毛利率 60%-65%，取中 62%）+ 表5 落位建议（15-25㎡ 生鲜外带档口，取 25㎡）",
+
+  "payback_months": 15,
+  "rent_ratio_healthy_max": 0.08,
+  "rent_ratio_warning_max": 0.11,
+
+  "_空间": "外带为主、堂食为辅，厨房占比最高；出餐 3-5 分钟；SKU 控制在 15 个以内",
+  "kitchen_ratio": 0.45,
+  "seat_area_sqm": 2.0,
+  "normal_turnover": 3.5,
+  "turnover_cap": 5.0,
+  "table_size": 2,
+  "revenue_per_sqm_benchmark": 2600,
+  "typical_ticket_min": 12,
+  "typical_ticket_max": 30,
+
+  "_比值校验": "实测：毛利率 62%、人力占营收 19.3%、单方造价 8000 元/㎡、坪效 2688 元/㎡/月（三品类最高，因外带不占座）",
+  "gross_margin_min": 0.56,
+  "gross_margin_max": 0.68,
+  "labor_ratio_min": 0.16,
+  "labor_ratio_max": 0.25,
+  "investment_per_sqm_min": 6000,
+  "investment_per_sqm_max": 12000,
+
+  "_口径参数": "税费与摊销为会计口径缺省值",
+  "tax_rate": 0.045,
+  "amortization_months": 60,
+  "term_years": 5,
+  "rent_escalation_pct": 0.03,
+  "renovation_cycle_years": 5,
+  "renovation_cost_ratio": 0.25,
+
+  "_注意": "本参数是「外带档口」档。表5 另给「60㎡ 堂食店」选项，参数不同（租金约 1.08 万、投资 40-60 万），不能沿用本文件",
+  "_本店基准（用于反推核对）": {
+    "面积㎡": 25,
+    "初始投资万元": 20,
+    "月租金万元": 0.45,
+    "月人工万元": 1.3,
+    "月固定成本万元": 2.15,
+    "客单价元": 16,
+    "达产日单": 140,
+    "月营收万元": 6.72,
+    "月净利万元": 1.72,
+    "静态回本月": 11.7,
+    "口径": "营收×毛利率 − 月固定成本 − 税费(营收×4.5%)；未扣外卖平台抽成与折旧"
+  }
+}

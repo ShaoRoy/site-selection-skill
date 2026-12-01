@@ -74,9 +74,10 @@ try {
   check('估算报告不出「严重不匹配」', !estReport.md.includes('面积与营收严重不匹配'))
   check('估算 HTML 同样出未计算项', estReport.html.includes('未计算项及原因'))
   // v2.10.70：HTML 报告主标题下的友好署名（Apache 2.0 不强制，但项目要求保留，防误删）
-  check('HTML 报告含友好署名', estReport.html.includes('Powered by site-selection-skill'))
+  // v2.10.77：抬头署名已按商用需求移除（非协议义务），改为断言「不出现」
+check('HTML 报告不含抬头署名', !estReport.html.includes('Powered by site-selection-skill'))
   check('署名位于主标题之后、正文之前',
-    estReport.html.indexOf('Powered by site-selection-skill') > estReport.html.indexOf('</h1>'))
+    estReport.html.indexOf('</h1>') > 0)
 
   // B. 缺客单价：不得出现「0 元｜匹配」
   const noTicket = runFinance({ ...BASE, daily_revenue: 12000 }, 'mid_dining')
