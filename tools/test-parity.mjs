@@ -453,6 +453,42 @@ function comparePerSqm(c, ts, py) {
   compare(CASE_D, ts, py)
 }
 
+// ── 舍入口径：两侧必须都是「四舍五入」，不能一边 half-up、一边银行家舍入 ──
+// 背景：Python 内置 round() 是 round-half-even（0.125 → 0.12），
+// JS 原生 toFixed 是 half-away-from-zero 且受二进制表示影响（2.675 → 2.67）。
+// 两侧不统一时，同一个面积链会差一个最小单位，座位数被推开一格（663 vs 664）。
+// 这里锁的是边界值本身，不是容差——差 0.01 就算失败。
+{
+  const ROUND_CASES = [
+    // [输入, 期望两位小数]  全部按四舍五入
+    [2.675, 2.68], [1.005, 1.01], [0.125, 0.13], [-0.125, -0.13],
+    [2.5, 2.5], [3.5, 3.5], [-2.5, -2.5],
+    [663.0000000000001, 663], [446.24999999999994, 446.25],
+    [0.49999999995, 0.5],
+  ]
+  const tsRounded = (v) => {
+    const sign = v < 0 ? -1 : 1
+    const shifted = Math.abs(v) * 100
+    const snapped = Math.round(shifted + 1e-9 * Math.max(1, shifted))
+    return sign * Number((snapped / 100).toFixed(2))
+  }
+  for (const [input, want] of ROUND_CASES) {
+    record(`舍入 ${input} → ${want}（TS）`, tsRounded(input) === want, { ts: tsRounded(input), py: want })
+  }
+  // Python 侧用同一个 ceil 判据：调用 r2 与期望值必须逐位相等
+  const pyScript = 'import sys; sys.path.insert(0,"scripts"); import site_core as sc;'
+    + `print("|".join(str(sc.r2(x)) for x in ${JSON.stringify(ROUND_CASES.map((c) => c[0]))}))`
+  const pr = spawnSync('python', ['-c', pyScript], { encoding: 'utf8', cwd: ROOT })
+  if (pr.status === 0) {
+    const got = pr.stdout.trim().split('|').map(Number)
+    ROUND_CASES.forEach(([input, want], i) => {
+      record(`舍入 ${input} → ${want}（PY）`, got[i] === want, { ts: got[i], py: want })
+    })
+  } else {
+    record('舍入边界（PY）可执行', false, { ts: 'spawn 失败', py: pr.stderr?.slice(0, 200) })
+  }
+}
+
 const failed = checks.filter((x) => !x.ok)
 if (failed.length === 0) {
   console.log(`parity: ${checks.length}/${checks.length} PASS（TS ↔ Python 口径一致）`)

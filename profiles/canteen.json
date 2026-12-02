@@ -2,11 +2,14 @@
   "name": "团餐/企事业食堂",
   "archetype": "canteen",
   "params": "canteen",
-  "category_pattern": "团餐/企事业食堂",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "团餐/企事业食堂"
+    "团餐",
+    "食堂",
+    "企事业食堂",
+    "员工食堂"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -31,7 +34,7 @@
   "segments": [
     {
       "key": "canteen",
-      "match": "团餐/企事业食堂",
+      "match": "团餐|食堂|员工食堂",
       "label": "团餐/企事业食堂"
     },
     {

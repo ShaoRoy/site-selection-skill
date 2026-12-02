@@ -1,0 +1,12 @@
+type,key,value,source,confidence
+meta,store_id,GZ-TEST-TEA,,
+meta,format_code,tea_drink,,
+meta,format_name,新式茶饮,,
+meta,city,广州,,
+meta,property_type,mall,,
+field,area_sqm,40,测试夹具：商场档口建筑面积,1
+param,monthly_rent,25000,测试夹具：月租金,1
+param,monthly_labor,18000,测试夹具：月人工,1
+param,monthly_other_fixed,6000,测试夹具：其他固定成本,1
+param,initial_investment,350000,测试夹具：初始投入,1
+param,gross_margin,0.62,测试夹具：毛利率,1

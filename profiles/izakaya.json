@@ -2,13 +2,13 @@
   "name": "居酒屋",
   "archetype": "izakaya",
   "params": "izakaya",
-  "category_pattern": "居酒屋|居酒屋|日式小酒馆",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
     "居酒屋",
-    "居酒屋",
-    "日式小酒馆"
+    "日式小酒馆",
+    "烧鸟"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -33,7 +33,7 @@
   "segments": [
     {
       "key": "izakaya",
-      "match": "居酒屋",
+      "match": "居酒屋|日式小酒馆|烧鸟",
       "label": "居酒屋"
     },
     {

@@ -173,7 +173,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 - **来源**：`data/benchmarks.json`，行业基数 × 城市系数；内置值只是缺省代入，不是某家店的最好成绩，也不是实测。
 - **覆盖**：内置以餐饮为主；零售 / 生活服务 / 教培 / 仓配可算财务与商圈，但 `benchmark` 返回 `matched: false` 并提示补 `data/formats.json`，报告标注「业态参数未校准」。
-- **实测校准（已脱敏）**：`data/calibration/guangzhou-2024q4.json` 收录广州商场铺谈铺样本的统计分布——实用率中位 **64.1%**（n=12，四分位 60.0%–65.7%）、实用口径租金单价中位 **462 元/㎡/月**（n=14）、管理费中位 **35 元/㎡/月**（n=9）与租约条款分布；已去除项目名、商圈名与逐铺租金，仅保留区间统计。用途是人工校验量级，**引擎尚未自动套用**（套用会改变座位与翻台口径）。
+- **实测校准（已脱敏）**：`data/calibration/guangzhou-2024q4.json` 收录广州商场铺谈铺样本的统计分布——实用率中位 **64.1%**（n=12，四分位 60.0%–65.7%）、实用口径租金单价中位 **462 元/㎡/月**（n=14）、管理费中位 **35 元/㎡/月**（n=9）与租约条款分布。脱敏统计已迁入 `local/guangzhou.json`：商场实用率、租期与递增可作 A 级默认；租金与管理费只作点位校验，不自动补齐月租。
 - **替换**：改键或换档案，在 `param_source` 写明依据；报告会标注本次命中 A 本地实测 / B 内置基准 / C 模型估算 / D 占位 的哪一级。
 - **缺城市**：返回 `city_in_benchmark: false` 与可用城市列表，不套用其他城市；补录与改造见[跨城市 / 跨地区适配](#跨城市--跨地区适配)。
 
@@ -241,16 +241,17 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 | 人流动线 | 停留时长 | 等时圈 + 现场动线阻断实测 |
 | 客群画像 | 人口属性画像 | 职住比 + 住宅/写字楼结构（代理） |
 
-### 本地数据位（自己长期维护的官方数据）
+### 本地数据位（A 级实测/公开市场数据）
 
 项目在 `local/` 留了一个**专门放数据的地方**：你常驻的城市（例如广州）可以持续按官方公布数据更新，
 其他城市由你自行调取维护。项目**不写爬虫、不主动抓取**。
 
-- 复制 `local/_template.json` 为 `<城市>.json`，逐条填 `value / unit / source / published_at / collected_at`。
-- 只收**官方公开统计与公开市场数据**，不收自家门店经营数据；数据有延后或不准确，报告会显示发布年份，不假装实时。
+- 复制 `local/_template.json` 为 `<城市>.json`；当前 schema v2，逐条填写来源、数据期、样本量、范围与是否可作默认值。
+- 可收**官方公开统计、公开市场样本与脱敏一手调研**；原始项目名、具体铺号、逐铺租金和原始抓取页面留在发布包外。
 - 取值优先级：**A 本地实测/官方 > B 内置行业基准 > C 模型估算 > D 占位**；报告显示本次实际命中的等级。
+- 范围优先级：`store > mall > business_area > district > citywide`。月租、面积、初始投入只能来自点位输入，不能由城市均值补齐。
 - 按城市隔离，**不要改 `data/cities.json` 的广州基数**（库内其他城市由它缩放推算）。
-- 校验：`node tools/local-data.mjs --check`（CI 也跑）。字段与示例见 `local/README.md`。
+- 校验与生成：`node tools/local-data.mjs --check`、`node tools/build-market-data.mjs`；CSV 导入见 `tools/import-market-data.mjs`。
 
 ### 能力边界与局限
 
@@ -312,8 +313,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.77.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，39 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.77.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，110 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，39 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，110 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -333,7 +334,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.77.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.78.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -377,7 +378,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.77.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.78.zip，不要自己打包
 ```
 
 
@@ -704,7 +705,7 @@ site-selection-skill/
 │   ├── benchmarks.json   # 行业基准库（可补录城市）
 │   ├── cities.json       # 城市系数（投资/租金/客单/客流）
 │   └── formats.json      # 业态规则（可自定义，优先于内置）
-├── local/                # 本地数据位（用户长期维护的官方公开数据，详见「本地数据位」节）
+├── local/                # A 级本地数据位（schema v2，详见「本地数据位」节）
 │   ├── README.md         # 字段说明与示例
 │   ├── _template.json    # 城市数据模板（不计入计算）
 │   └── guangzhou.json    # 示例城市（已脱敏，不参与计算）

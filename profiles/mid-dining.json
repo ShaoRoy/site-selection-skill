@@ -1,0 +1,48 @@
+{
+  "name": "中式正餐（社区/商圈 150-350㎡）",
+  "archetype": "mid_dining",
+  "params": "mid_dining",
+  "category_pattern": "中餐厅|粤菜|家常菜|川湘菜|本帮菜|正餐|菜馆",
+  "exclude_pattern": "快餐|外卖|自助餐|茶楼|早茶|火锅|烧烤",
+  "exclude_category_pattern": "小吃快餐|茶饮",
+  "keywords": [
+    "中餐厅",
+    "粤菜",
+    "家常菜",
+    "正餐"
+  ],
+  "scan_radius": 1000,
+  "rings": [
+    {
+      "label": "步行10分圈",
+      "mode": "walk",
+      "minutes": 10,
+      "max_m": 1000
+    }
+  ],
+  "transit": {
+    "metro_threshold_m": 800,
+    "parking_threshold_m": 300
+  },
+  "hardware": {
+    "area_sqm": 250,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 100
+  },
+  "segments": [
+    {
+      "key": "mid_dining_self",
+      "match": "粤菜|家常菜|中餐厅|正餐|菜馆",
+      "label": "中式正餐"
+    },
+    {
+      "key": "mid_dining_other",
+      "match": ".",
+      "label": "其他餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "mid_dining_self",
+  "_说明": "新建标准档案：补齐原 BENCH_FORMAT_MAP 中只有键、没有 profile/params 的中式正餐链路。"
+}

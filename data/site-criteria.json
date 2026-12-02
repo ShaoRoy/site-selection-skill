@@ -1,0 +1,230 @@
+{
+  "version": "2026-11c",
+  "_disclaimer": "【本文件全部数值均为参考区间，不是硬性阈值】用户明确说明「我给的数据不是固定的」。所有区间用于给选址决策提供参照系，不用于输出任何结论性判词。工具输出使用「在参考带内 / 偏离参考带 / 无数据」三种事实描述，不使用判决式词汇。",
+  "_doc": "商圈侧参考带（选址前置参照）。与 data/benchmarks.json 的分工：benchmarks 管「开起来能不能赚钱」，本文件管「这块地的客群结构像不像这个品类要的样子」。\n数据分两类：① 可算的（住宅人口、办公岗位、同品类密度、职住比）→ 用 demand-fetch.py 的 POI 代理指标或 WorldPop 栅格近似；② 没有公开数据源的（午市单向人流、商场日均客流、早高峰动线、入住率）→ 输出「无数据」，必须现场核。",
+  "_revision": {
+    "2026-11c": "按用户说明「数据只是参考、不是固定的」重构：全部输出改为事实描述（在参考带内 / 偏离参考带 / 无数据），去除判决式词汇；职住比口径确认 = 办公 POI 密度 ÷ 住宅 POI 密度（demand 的 proxies.job_housing_ratio 即此口径），降级为参考指标，不参与任何汇总结论。",
+    "2026-11b": "用户修订版：商住比整体下调（热干面 3.5-6%；小笼包 1.8-3.5%；馄饨 1.2-2.8%），办公岗位 2500→2000，住宅人口 5000→4500，新增置信度与约束条件。",
+    "2026-11": "初版，来自用户《北京三品类业态数据底表.xlsx》+《调研报告.docx》",
+    "2026-11d": "按用户铁律「所有调研走项目公式化 POI 调取，后补数据只作校验基准」：移除 site-criteria-check.py 里自造的「住宅 POI → 人口」折合系数，人口只认 WorldPop 栅格；新增 _pipeline_rule 字段指向 docs/DATA-PIPELINE.md。"
+  },
+  "_关键口径": {
+    "商住比（biz_res_ratio）": "面积口径：办公建筑面积 ÷ 住宅建筑面积。POI 数据算不出，只在输出里列出供人工判断，不参与任何自动比较。",
+    "职住比（job_housing_ratio）": "POI 密度口径：办公类 POI 密度 ÷ 住宅类 POI 密度，即 demand 输出的 proxies.job_housing_ratio。能算，但它是面积比的人口侧代理，与商住比不是同一口径，不可互相换算。"
+  },
+  "_source": "用户提供：2026-11 初版 Excel + docx；2026-11b 修订版（带置信度）；2026-11c 按「参考非固定」原则重构",
+  "_field_meaning": {
+    "format": "品类名，与 data/benchmarks.json 的 format 字段对齐",
+    "shop_type": "对应店型",
+    "biz_res_ratio": "[下限, 上限] 推荐商住比（面积口径），仅记录",
+    "confidence": "置信度（中 / 中高），低置信度的参考带不要当约束用",
+    "customer_mix": "客群结构描述",
+    "constraints": "约束条件，kind=must 表示用户标记为「缺一不可」，kind=tolerate 表示可容忍",
+    "gates": "指标数组。measurable=true 的由工具算，false 的输出「无数据」",
+    "advisory_ratio": "职住比参考带（可算），只做事实对照，不参与判定汇总",
+    "risks": "主要风险"
+  },
+  "criteria": [
+    {
+      "format": "武汉热干面",
+      "shop_type": "复合店（早 + 午，30-60㎡）",
+      "biz_res_ratio": [
+        0.035,
+        0.06
+      ],
+      "confidence": "中",
+      "customer_mix": "住宅 + 办公混合（原表：办公岗位:住宅人口 ≈ 4:6 到 5:5）",
+      "constraints": [
+        {
+          "kind": "must",
+          "text": "优先「住宅 + 办公混合」区位"
+        },
+        {
+          "kind": "must",
+          "text": "500 米办公岗位 ≥ 2000"
+        },
+        {
+          "kind": "must",
+          "text": "工作日午市人流充足"
+        },
+        {
+          "kind": "tolerate",
+          "text": "周末接受客流下滑"
+        }
+      ],
+      "gates": [
+        {
+          "metric": "office_jobs_500m",
+          "op": ">=",
+          "value": 2000,
+          "unit": "个",
+          "measurable": false,
+          "note": "写字楼 POI 数量 × 单栋岗位数粗略区间；这不是项目调取公式，仅用于判断量级，跨阈值时输出「无数据」"
+        },
+        {
+          "metric": "lunch_peak_flow_500m",
+          "op": ">=",
+          "value": 3000,
+          "unit": "人次/2h",
+          "measurable": false,
+          "note": "11:30—13:30 单向人流，现场计数"
+        }
+      ],
+      "advisory_ratio": {
+        "key": "job_housing_ratio",
+        "label": "职住比（办公 POI 密度 ÷ 住宅 POI 密度）",
+        "reference_band": [
+          0.67,
+          1.0
+        ],
+        "basis": "由「办公岗位:住宅人口 ≈ 4:6 到 5:5」换算：4/6=0.67 到 5/5=1.00。参考值，非固定"
+      },
+      "risks": [
+        "纯住宅区午市不足",
+        "办公区周末客流归零"
+      ]
+    },
+    {
+      "format": "小笼包(24小时营业)",
+      "shop_type": "社区堂食 / 档口（40-60㎡）",
+      "biz_res_ratio": [
+        0.018,
+        0.035
+      ],
+      "confidence": "中高",
+      "customer_mix": "以居民早餐 + 晚餐简餐为主（原表：住宅:办公 ≥ 7:3）",
+      "constraints": [
+        {
+          "kind": "must",
+          "text": "500 米常住人口 ≥ 4500"
+        },
+        {
+          "kind": "must",
+          "text": "出入口 / 通勤动线优先"
+        }
+      ],
+      "gates": [
+        {
+          "metric": "residential_pop_500m",
+          "op": ">=",
+          "value": 4500,
+          "unit": "人",
+          "measurable": true,
+          "note": "只走 WorldPop 栅格（scripts/worldpop-sample.py）500m 圈求和；无栅格数据即输出「无数据」，不用 POI 数量折人口"
+        },
+        {
+          "metric": "morning_commute_flow_at_door",
+          "op": "=",
+          "value": true,
+          "unit": "布尔",
+          "measurable": false,
+          "note": "早高峰动线是否在门口，现场核"
+        }
+      ],
+      "advisory_ratio": {
+        "key": "job_housing_ratio",
+        "label": "职住比（办公 POI 密度 ÷ 住宅 POI 密度）",
+        "reference_band": [
+          0.0,
+          0.4286
+        ],
+        "basis": "由「住宅:办公 ≥ 7:3」换算：办公/住宅 ≤ 3/7 = 0.4286。参考值，非固定"
+      },
+      "risks": [
+        "与庆丰、包子铺直接竞争，需靠产品差异化"
+      ]
+    },
+    {
+      "format": "小笼包(商场店)",
+      "shop_type": "商场店（B1 或区域型商场）",
+      "biz_res_ratio": null,
+      "confidence": "中（沿用初版）",
+      "not_applicable": "商场店不适用商住比，看商场本身客流",
+      "customer_mix": "看商场本身",
+      "constraints": [
+        {
+          "kind": "must",
+          "text": "商场日均客流 ≥ 8 万人次"
+        }
+      ],
+      "gates": [
+        {
+          "metric": "mall_daily_traffic",
+          "op": ">=",
+          "value": 80000,
+          "unit": "人次/日",
+          "measurable": false,
+          "note": "商场日均客流，需招商部提供或实地计数"
+        }
+      ],
+      "advisory_ratio": null,
+      "risks": [
+        "首层或 B1 租金 450 元/㎡/月起，回本 34 个月以上"
+      ]
+    },
+    {
+      "format": "馄饨店",
+      "shop_type": "纯社区档口（15-25㎡，带外带生鲜）",
+      "biz_res_ratio": [
+        0.012,
+        0.028
+      ],
+      "confidence": "中高",
+      "customer_mix": "强依赖熟客 + 外卖（原表：住宅:办公 ≥ 8:2）",
+      "constraints": [
+        {
+          "kind": "must",
+          "text": "入住率 > 80%"
+        },
+        {
+          "kind": "must",
+          "text": "同类型馄饨店不宜密集"
+        },
+        {
+          "kind": "must",
+          "text": "强依赖熟客与外卖，选址要在居住区内部而非主干道"
+        }
+      ],
+      "gates": [
+        {
+          "metric": "residential_pop_500m",
+          "op": ">=",
+          "value": 4000,
+          "unit": "人",
+          "measurable": true,
+          "note": "只走 WorldPop 栅格（scripts/worldpop-sample.py）500m 圈求和；无栅格数据即输出「无数据」，不用 POI 数量折人口"
+        },
+        {
+          "metric": "occupancy_rate",
+          "op": ">=",
+          "value": 0.8,
+          "unit": "比重",
+          "measurable": false,
+          "note": "小区入住率，公开渠道拿不到，需物业/电网/水表数据"
+        },
+        {
+          "metric": "same_category_density_500m",
+          "op": "<=",
+          "value": 2,
+          "unit": "家",
+          "measurable": true,
+          "note": "500m 内同品类门店数，需 --competitors；≥3 家视为密集"
+        }
+      ],
+      "advisory_ratio": {
+        "key": "job_housing_ratio",
+        "label": "职住比（办公 POI 密度 ÷ 住宅 POI 密度）",
+        "reference_band": [
+          0.0,
+          0.25
+        ],
+        "basis": "由「住宅:办公 ≥ 8:2」换算：办公/住宅 ≤ 2/8 = 0.25。参考值，非固定"
+      },
+      "risks": [
+        "外带档口同质化，靠供应链与出餐速度",
+        "同品类密集区域（如吉祥馄饨已高密度覆盖）不宜进入"
+      ]
+    }
+  ],
+  "_pipeline_rule": "【项目铁律】调研主链 = 项目公式化 POI 调取（scripts/demand-fetch.py + scripts/worldpop-sample.py + scripts/grid-scan.py）。本文件的全部数值属于「用户后补数据」，**只用于校验基准数、不替代调取、不作硬阈值**。完整规则见 docs/DATA-PIPELINE.md。"
+}

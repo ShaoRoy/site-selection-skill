@@ -4,10 +4,6 @@
   "payback_months": 31.0,
   "rent_ratio_healthy_max": 0.15,
   "rent_ratio_warning_max": 0.2,
-  "kitchen_ratio": 0.45,
-  "seat_area_sqm": 2.0,
-  "normal_turnover": 3.0,
-  "turnover_cap": 4.2,
   "table_size": 2,
   "revenue_per_sqm_benchmark": 1289.0,
   "typical_ticket_min": 28.0,
@@ -24,5 +20,6 @@
   "rent_escalation_pct": 0.03,
   "renovation_cycle_years": 5,
   "renovation_cost_ratio": 0.25,
-  "_说明": "蛋糕/甜品专门店。参数由行业基准库反推，净利率对齐基准行。面积40㎡，投资15.5万，租金1.1万/月，客单40元，回本30.8月。待用户按本地实际修正。"
+  "_说明": "蛋糕/甜品专门店。参数由行业基准库反推，净利率对齐基准行。面积40㎡，投资15.5万，租金1.1万/月，客单40元，回本30.8月。待用户按本地实际修正。",
+  "_physical_anchor": "座位面积/后厨比/翻台/上限四项已移出 params，统一由 data/space-presets.json 的业态预设提供（物理锚的唯一真相源）"
 }

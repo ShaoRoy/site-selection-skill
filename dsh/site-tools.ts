@@ -15,6 +15,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
+import { MARKET_DATA_VERSION, MARKET_FACTS } from './market-data.ts'
 import { SPACE_PRESETS } from './space-presets.ts'
 
 export const name = 'site-tools'
@@ -526,6 +527,10 @@ export const DEFAULT_TARGET_PAYBACK_MONTHS = 24
 
 /** 模型可调用的情景名，同时用于参数 schema 的 enum 与固定返回顺序。 */
 const SCENARIO_CODES = ['base', 'pessimistic', 'optimistic'] as const
+/** 场景 key → 客户可读标签。引擎内部 key 不得直接印进报告（「取自 base 档」这种）。 */
+const SCENARIO_LABEL: Record<string, string> = {
+  base: '基准', pessimistic: '保守', optimistic: '乐观',
+}
 
 type ScenarioKey = (typeof SCENARIO_CODES)[number]
 
@@ -692,6 +697,8 @@ export interface FinancialCalcResult {
   catchment_code: string
   /** 等级名称 */
   catchment_label: string
+  /** A 级市场数据命中与回落上下文（未传 city 时为 null） */
+  market_context: MarketContextResult | Record<string, never>
   /** 客流乘数（1 = 未调整） */
   catchment_multiplier: number
 }
@@ -727,8 +734,27 @@ const SCENARIO_FACTORS_WITH_LABEL: Readonly<Record<ScenarioKey, { revenue: numbe
   optimistic: { ...SCENARIO_FACTORS.optimistic, label: '乐观' },
 }
 
-/** 保留固定小数位并回到 number，避免浮点尾巴进入 JSON。 */
-const roundTo = (value: number, digits: number): number => Number(value.toFixed(digits))
+/**
+ * 保留固定小数位并回到 number，避免浮点尾巴进入 JSON。
+ *
+ * 语义 = **四舍五入**（round-half-up），不是 JS 默认的 half-away-from-zero，
+ * 也不是 Python 内置 `round()` 的银行家舍入。两条链路必须同口径：
+ * 同一个面积链在两端差一个最小单位，座位数就会被推开一格（663 vs 664）。
+ *
+ * 实现用 EPSILON 抵消二进制表示误差：2.675 实际存成 2.67499999999999982，
+ * 直接 toFixed(2) 得 2.67（技术正确但反直觉），加上 1e-9 的位移才是人们
+ * 拿报告复算时期待的 2.68。Python 侧 `r2()` 用 Decimal ROUND_HALF_UP 对齐。
+ */
+const roundTo = (value: number, digits: number): number => {
+  if (!Number.isFinite(value)) return value
+  const sign = value < 0 ? -1 : 1
+  const abs = Math.abs(value)
+  const shifted = abs * 10 ** digits
+  // 位移后若已非常接近某个整数（±1e-9 相对量级），先吸附到该整数再取整
+  const snapped = Math.round(shifted + 1e-9 * Math.max(1, shifted))
+  const out = snapped / 10 ** digits
+  return sign * Number(out.toFixed(digits))
+}
 
 const defaultsFor = (formatCode: string): FinancialParams =>
   DEFAULT_PARAMS_BY_FORMAT[formatCode] ?? GENERIC_DEFAULTS
@@ -856,12 +882,19 @@ function computeScenario(
   const netProfit = cashFlow - amortization
 
   // 保本：grossProfit − tax = fixed  →  revenue × (gm − tax_rate) = fixed
+  // 当 gm ≤ tax_rate 时贡献率为负：每卖一元反而亏 (tax_rate − gm) 元，
+  // 固定成本永远收不回 → **保本点不存在**。
+  // 此时返回 -1，含义是「这个数不存在」，**不是**「负一元」。
+  // 报告层负责把它渲染成「无法保本」，绝不能把 -1 当业务数据印出来。
+  // 也不能返回 0：0 会被读成「零营业额就保本」，把最差的生意写成最好的。
+  // （2026-12-03 审计发现，两引擎同源 bug。）
   const contributionRate = params.gross_margin - params.tax_rate
-  const breakevenRevenue = contributionRate > 0 ? fixedCost / contributionRate : 0
-  const breakevenDaily = breakevenRevenue / 30
+  const breakevenRevenue = contributionRate > 0 ? fixedCost / contributionRate : -1
+  const breakevenDaily = breakevenRevenue > 0 ? breakevenRevenue / 30 : -1
 
-  // 初始投入 ≤ 0 属于参数缺失，返回 -1（哨兵）而不是 0——
-  // 0 在报告里会被读成「当月就回本」
+  // 初始投入 ≤ 0 属于参数缺失，此时回本周期算不出来，返回 -1（含义同上：
+  // 「这个数不存在」，报告层渲染成「无法回本」），而不是返回 0——
+  // 0 在报告里会被读成「当月就回本」。
   const payback = cashFlow > 0 && params.initial_investment > 0
     ? params.initial_investment / cashFlow
     : -1
@@ -1415,7 +1448,125 @@ const SPACE_DEFAULTS_FALLBACK = {
 } as const
 
 /** 产能模型：seat_turnover 餐饮堂食（座位×翻台）｜per_sqm 非餐饮（只做坪效对账） */
-export type CapacityMode = 'seat_turnover' | 'per_sqm'
+/**
+ * 产能模型：
+ *  · seat_turnover — 餐饮堂食，座位×翻台成立
+ *  · per_sqm       — 非餐饮/纯外卖，座位不成立但坪效有对账意义（卤味、便利店）
+ *  · none          — 座位和坪效都不成立，只做财务三表对账（茶饮等流量驱动业态）
+ *
+ * none 适用于「营业额由动线人流决定、与面积几乎无关」的业态：5㎡ 档口卡在地铁口
+ * 可以日销 2 万，100㎡ 大店在死胡同可能只有 3 千。此时坪效分母是伪变量，
+ * 算出来的「每平米产出」既不能预测也不能校验，只能误导。回本/ROI/租售比/保本点
+ * 本来就不依赖面积，所以这类业态给财务结论是可靠的，不需要编造产能指标。
+ */
+/**
+ * 实用率缺省值：按建筑面积分档（2026-12-02）。
+ *
+ * 原来一律用 `SPACE_PRESETS.util_rate_default = 0.641`，那是"广州商场铺 12 样本"的中位。
+ * 但基准库里 400㎡ 粤式茶楼、500㎡ 酒楼、150㎡ 烧烤店实体多为**街铺或独立楼**，
+ * 实用率 0.80~0.90。一律套 0.641 会把座位低估约 30%，进而算出不可能的翻台率
+ * （面馆 7.6 次、粤式茶楼需要 dine_in_share > 1 才装得下）。
+ *
+ * 调用方实测值仍优先——本函数只在"没给 util_rate"时兜底。
+ */
+export function utilRateForArea(areaSqm: number | undefined): number {
+  const fallback = (SPACE_PRESETS as unknown as { util_rate_default?: number }).util_rate_default ?? 0.641
+  const tiers = (SPACE_PRESETS as unknown as {
+    _area_basis?: { util_rate_tiers?: { le_60?: number; le_150?: number; gt_150?: number } }
+  })._area_basis?.util_rate_tiers
+  if (areaSqm === undefined || !Number.isFinite(areaSqm) || areaSqm <= 0) return fallback
+  if (!tiers) return fallback
+  if (areaSqm <= 60) return tiers.le_60 ?? fallback
+  if (areaSqm <= 150) return tiers.le_150 ?? fallback
+  return tiers.gt_150 ?? fallback
+}
+
+/** 客单价校验容差：假设客单 ÷ 同城参考客单 落在 [1−T, 1+T] 内视为在参考带内。 */
+export const TICKET_TOLERANCE = 0.25
+
+/**
+ * 客单价标签校验（纯标签，不做产能推断），返回三态：(true / false / null = 未提供)。
+ *
+ * 判据优先级：同城参考值 ± TICKET_TOLERANCE > 业态 20 城区间（粗筛）。
+ * 提成独立函数是为了让 `capacity_mode = none / per_sqm` 也能给结论——
+ * 客单价是否匹配业态与「营业额是不是实测」无关，与「座位翻台成不成立」也无关。
+ * 卡在 seat_turnover 主链里算的旧写法会让茶饮报告印「未校验（缺客单价）」，
+ * 而同一屏又显示具体的假设客单价，自相矛盾。
+ */
+export function ticketCheck(
+  formatCode: string,
+  avgTicket: number | undefined,
+  city: string | undefined,
+  tmin?: number,
+  tmax?: number,
+): { ok: boolean | null; note: string; tmin: number; tmax: number } {
+  const rules = SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; aliases?: string; label?: string; tmin: number; tmax: number
+  }>
+  const hitLen = (r: (typeof rules)[number]): number => {
+    let best = 0
+    for (const src of [r.aliases, r.pattern]) {
+      if (!src) continue
+      const m = new RegExp(src).exec(formatCode ?? '')
+      if (m && m[0].length > best) best = m[0].length
+    }
+    return best
+  }
+  const rule = rules
+    .map((r) => ({ r, len: hitLen(r) }))
+    .filter((x) => x.len > 0)
+    .sort((a, b) => b.len - a.len)[0]?.r
+  const lo = tmin ?? rule?.tmin ?? SPACE_PRESETS.fallback.tmin
+  const hi = tmax ?? rule?.tmax ?? SPACE_PRESETS.fallback.tmax
+  const label = rule?.label || formatCode
+  if (avgTicket === undefined || !(avgTicket > 0)) {
+    return { ok: null, note: '未提供客单价，客单价校验未计算', tmin: lo, tmax: hi }
+  }
+  const cityRef = city !== undefined ? TICKET_REFERENCE?.cities?.[city]?.[formatCode] : undefined
+  if (cityRef !== undefined && cityRef > 0) {
+    const ok = Math.abs(avgTicket / cityRef - 1) <= TICKET_TOLERANCE
+    return {
+      ok,
+      note: ok ? '' : (
+        `客单价 ${Math.round(avgTicket)} 元 vs ${city}「${label}」参考 ${Math.round(cityRef)} 元，`
+        + `差 ${((avgTicket / cityRef - 1) * 100).toFixed(0)}%，超出 ±${Math.round(TICKET_TOLERANCE * 100)}% 容差带：`
+        + '先确认业态归类（茶楼只喝茶吃点心、正餐有菜有酒，产能基准不同），或本店确实是不同档次的店'
+      ),
+      tmin: lo,
+      tmax: hi,
+    }
+  }
+  const ok = avgTicket >= lo && avgTicket <= hi
+  return {
+    ok,
+    note: ok ? '' : (
+      `客单价 ${Math.round(avgTicket)} 元不在「${label}」的典型区间 ${lo}~${hi} 元（20 城跨度）：`
+      + '这是跨城范围的粗筛，不代表本城是否合理；补齐该城市数据后可做同城比对'
+    ),
+    tmin: lo,
+    tmax: hi,
+  }
+}
+
+/** 供 `buildSpaceModel` 内部使用的简写（按 formatCode 自动取预设区间）。 */
+function noneTicketCheck(formatCode: string, avgTicket: number | undefined, city: string | undefined) {
+  return ticketCheck(formatCode, avgTicket, city)
+}
+
+/**
+ * 同城客单价参考表（data/ticket-reference.json，由 run-site.mjs 读文件后注入）。
+ * 键是**基准库业态名**（如「面馆/粉面」），不是引擎的 formatCode。
+ * 缺表时退回「业态 20 城区间」做粗筛，note 会写明用的是哪一套。
+ */
+export interface TicketReference {
+  cities?: Record<string, Record<string, number>>
+}
+export let TICKET_REFERENCE: TicketReference | undefined
+export function setTicketReference(ref: TicketReference | undefined): void {
+  TICKET_REFERENCE = ref
+}
+
+export type CapacityMode = 'seat_turnover' | 'per_sqm' | 'none'
 
 const SPACE_FALLBACK_PATTERNS: readonly string[] =
   ((SPACE_PRESETS as unknown as { _fallback_patterns?: readonly string[] })._fallback_patterns) ?? []
@@ -1430,8 +1581,21 @@ function spaceProfile(formatCode: string): {
     pattern: string; aliases?: string; rps: number | null; capacity_mode?: CapacityMode
   }>
   // v2.10.69：别名预检先于普通 pattern（与 Python space_profile 同序）
-  const aliasHit = rules.find((r) => r.aliases && new RegExp(r.aliases).test(code))
-  const rule = aliasHit ?? rules.find((r) => new RegExp(r.pattern).test(code))
+  // 2026-12-02：改为全局取最长命中——alias 与 pattern 一起比长度，
+  // 避免「市井小火锅」被 hotpot_sichuan 的裸别名「火锅」抢走。
+  const hitLen = (r: (typeof rules)[number]): number => {
+    let best = 0
+    for (const src of [r.aliases, r.pattern]) {
+      if (!src) continue
+      const m = new RegExp(src).exec(code)
+      if (m && m[0].length > best) best = m[0].length
+    }
+    return best
+  }
+  const rule = rules
+    .map((r) => ({ r, len: hitLen(r) }))
+    .filter((x) => x.len > 0)
+    .sort((a, b) => b.len - a.len)[0]?.r
   if (rule !== undefined) {
     return { mode: rule.capacity_mode ?? 'seat_turnover', revenuePerSqmBenchmark: rule.rps ?? undefined }
   }
@@ -1440,7 +1604,6 @@ function spaceProfile(formatCode: string): {
   }
   return { mode: 'per_sqm', revenuePerSqmBenchmark: undefined }
 }
-
 /** 桌均人数缺省值：只用于把「座翻台」换算成行业口语的「桌翻台」。 */
 export const DEFAULT_TABLE_SIZE = 4
 
@@ -1571,6 +1734,7 @@ function buildSpaceModel(
   overridesRaw: Record<string, unknown> | undefined,
   catchmentCode?: string,
   revenueBasis: 'input' | 'benchmark_estimate' = 'input',
+  city?: string,
 ): SpaceModel {
   const readNum = (key: string): number | undefined => {
     const entry = spaceRaw?.[key]
@@ -1629,7 +1793,7 @@ function buildSpaceModel(
     turnover_risk_note: '',
     revenue_per_sqm_month: 0,
     revenue_per_sqm_benchmark: 0,
-    breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
+    breakeven_revenue_monthly: breakevenDaily > 0 ? roundTo(breakevenDaily * 30, 2) : -1,
     breakeven_revenue_per_sqm_month: -1,
     target_revenue_per_sqm_month: -1,
     breakeven_customers_daily: -1,
@@ -1638,14 +1802,16 @@ function buildSpaceModel(
     defaults_used: [],
   }
 
-  // 实用率：调用方显式给 > overrides > 参数源默认（0.641，广州商场铺实测）
-  const utilRatePerSqm = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
-    ?? SPACE_PRESETS.util_rate_default
-
   // 非餐饮：座位×翻台不成立 → 只做坪效与投入对账，不产出座位/翻台/产能字段。
   const profile = spaceProfile(formatCode)
 
+  // area 必须先定义：下面 utilRatePerSqm 的缺省分档依赖它（2026-12-02 修 TDZ 回归）
   const area = areaSqm ?? readNum('area_sqm')
+
+  // 实用率：调用方显式给 > overrides > 按面积分档的缺省（小店 0.70 / 中型 0.78 / 大店 0.85）
+  const utilRatePerSqm = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
+    ?? utilRateForArea(area)
+
   if (area === undefined || area <= 0) {
     // 缺面积时也要说清「本来该走哪条模型」，与 Python 引擎同一句文案。
     return {
@@ -1671,7 +1837,70 @@ function buildSpaceModel(
     ? (investSliceForTarget + monthlyFixedForTarget + amortForTarget) / contribForTarget / 30
     : 0
 
+  if (profile.mode === 'none') {
+    // 流量驱动业态（茶饮等）：营业额由「动线截流力 × 出杯能力」决定，不由面积决定。
+    // 面积仍然读进来（要报租金单价、单方造价），但不拿它做任何产能推断。
+    // 座位数、翻台率、坪效这些与面积挂钩的指标，这个业态根本算不出来，
+    // 一律填 -1（含义是「这个指标不适用、算不出来」，**不是**「负一个座位」）。
+    // 报告读到 -1 就整行不渲染，避免拿不存在的数编出假指标。
+    //
+    // 客单价校验与产能模型无关（纯标签校验），none 模式同样要给结论——
+    // 此前直接留空，报告只能印「未校验（缺客单价）」，与 Python 侧同款假陈述。
+    const noneTier = noneTicketCheck(formatCode, readNum('avg_ticket'), city)
+    return {
+      ...empty,
+      available: false,
+      capacity_mode: 'none',
+      note: '该业态的营业额由点位截流力（L1~L5）与出杯能力决定，不由面积决定；'
+        + '座位与坪效都不做产能推断，只做财务门槛对账',
+      area_sqm: roundTo(area, 2),
+      util_rate: 1,
+      indoor_area_sqm: roundTo(area, 2),
+      operating_area_sqm: roundTo(area, 2),
+      seat_source: 'not_applicable',
+      avg_ticket: readNum('avg_ticket') !== undefined ? roundTo(readNum('avg_ticket')!, 2) : -1,
+      typical_ticket_min: noneTier.tmin,
+      typical_ticket_max: noneTier.tmax,
+      ticket_matches_format: noneTier.ok,
+      ticket_note: noneTier.note,
+      // 与 Python 侧对齐：none/per_sqm 模式这些字段一律填「不适用」——
+      // TS 用 -1 / 空串表示「这个指标不适用、算不出来」，Python 用 null。
+      // 此前留 empty 里的 0 / 'unknown' / 4（table_size），
+      // 导致两侧在同一份报告上印出「厨房占比 0%」「桌均 4 人」这种编出来的数。
+      kitchen_ratio: -1,
+      kitchen_area_sqm: -1,
+      table_size: -1,
+      tables: -1,
+      turnover_cap_per_day: -1,
+      normal_turnover_per_day: -1,
+      capacity_customers_per_day: -1,
+      catchment_multiplier: -1,
+      turnover_risk: 'not_evaluated' as SpaceModel['turnover_risk'],
+      turnover_risk_note: '该业态不做座位产能推断，翻台风险不参与评价',
+      target_within_capacity: null as unknown as boolean,
+      dine_in_share: -1,
+      dine_in_revenue_daily: -1,
+      takeaway_revenue_daily: -1,
+      dine_in_customers: -1,
+      input_consistency: 'not_applicable',
+      revenue_per_sqm_month: -1,
+      revenue_per_sqm_benchmark: -1,
+      breakeven_revenue_monthly: breakevenDaily > 0 ? roundTo(breakevenDaily * 30, 2) : -1,
+      breakeven_revenue_per_sqm_month: -1,
+      target_daily_revenue: roundTo(targetDailyRevenueForSpace, 2),
+      target_revenue_per_sqm_month: -1,
+      investment_per_sqm: roundTo(values.initial_investment / area, 2),
+      warnings: [
+        '该业态不做座位与坪效产能推断：茶饮类门店 5㎡ 卡在主动线出入口可日销上万，'
+        + '100㎡ 开在次动线可能只有几千，营业额与面积几乎无关',
+        '营业额请用「常规日单量 × 截流乘数」推：常规单量由业态基准给定，'
+        + '截流力 L1×1.30 / L2×1.10 / L3×1.00 / L4×0.65 / L5×0.15 按现场动线判定',
+      ],
+    }
+  }
+
   if (profile.mode === 'per_sqm') {
+    const psTier = noneTicketCheck(formatCode, readNum('avg_ticket'), city)
     return {
       ...empty,
       available: false,
@@ -1683,6 +1912,11 @@ function buildSpaceModel(
       indoor_area_sqm: roundTo(area, 2),
       operating_area_sqm: roundTo(area, 2),
       seat_source: 'not_applicable',
+      avg_ticket: readNum('avg_ticket') !== undefined ? roundTo(readNum('avg_ticket')!, 2) : -1,
+      typical_ticket_min: psTier.tmin,
+      typical_ticket_max: psTier.tmax,
+      ticket_matches_format: psTier.ok,
+      ticket_note: psTier.note,
       // 纯外带/非餐饮：座位链不激活，占比按 0 标记（语义说明，不参与计算）
       dine_in_share: 0,
       dine_in_revenue_daily: 0,
@@ -1691,8 +1925,8 @@ function buildSpaceModel(
       input_consistency: 'not_applicable',
       revenue_per_sqm_month: roundTo((values.daily_revenue * 30) / area, 2),
       revenue_per_sqm_benchmark: profile.revenuePerSqmBenchmark ?? 0,
-      breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
-      breakeven_revenue_per_sqm_month: roundTo((breakevenDaily * 30) / area, 2),
+      breakeven_revenue_monthly: breakevenDaily > 0 ? roundTo(breakevenDaily * 30, 2) : -1,
+      breakeven_revenue_per_sqm_month: breakevenDaily > 0 ? roundTo((breakevenDaily * 30) / area, 2) : -1,
       target_daily_revenue: roundTo(targetDailyRevenueForSpace, 2),
       target_revenue_per_sqm_month: roundTo((targetDailyRevenueForSpace * 30) / area, 2),
       investment_per_sqm: roundTo(values.initial_investment / area, 2),
@@ -1707,8 +1941,24 @@ function buildSpaceModel(
     cap: number | null; rps: number | null; tmin: number; tmax: number
     dine_in_share?: number; aliases?: string
   }>
-  const _aliasRule = rulesTS.find((r) => r.aliases && new RegExp(r.aliases).test(formatCode))
-  const sharedRule = _aliasRule ?? rulesTS.find((r) => new RegExp(r.pattern).test(formatCode))
+  // 规则解析：**全局取最长命中**，而不是「先比 alias 再比 pattern」。
+  // 原写法下 aliases 优先于 pattern，导致「市井小火锅」被 hotpot_sichuan 的裸别名「火锅」抢走、
+  // 「海底捞式大火锅」同理。现在把 alias 与 pattern 的命中文本放在一起比长度：
+  // 「市井小火锅」5 字 > 「火锅」2 字 → 命中 hotpot_small，符合直觉且不依赖数组顺序。
+  const _hitLen = (r: (typeof rulesTS)[number]): number => {
+    let best = 0
+    for (const src of [r.aliases, r.pattern]) {
+      if (!src) continue
+      const m = new RegExp(src).exec(formatCode)
+      if (m && m[0].length > best) best = m[0].length
+    }
+    return best
+  }
+  const _hitRule = rulesTS
+    .map((r) => ({ r, len: _hitLen(r) }))
+    .filter((x) => x.len > 0)
+    .sort((a, b) => b.len - a.len)[0]?.r
+  const sharedRule = _hitRule
   const presetBase = sharedRule
     ? { kitchenRatio: sharedRule.kitchen ?? 0, seatAreaSqm: sharedRule.seat ?? 0,
         normalTurnover: sharedRule.turn ?? 0, turnoverCap: sharedRule.cap ?? 0,
@@ -1750,10 +2000,12 @@ function buildSpaceModel(
   //   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
   // 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
   const utilRate = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
-    ?? SPACE_PRESETS.util_rate_default
-  const indoorArea = area * utilRate
-  const kitchenArea = indoorArea * kitchenRatio
-  const operatingArea = indoorArea - kitchenArea
+    ?? utilRateForArea(area)
+  // 先按 2 位小数落定（= 报告/JSON 里印出来的数），再往下一律用落定值推算，
+  // 否则「客户拿报告里的 663 ÷ 2.6」算出 255，引擎内部用 663.0000000000001 算出 254。
+  const indoorArea = roundTo(area * utilRate, 2)
+  const kitchenArea = roundTo(indoorArea * kitchenRatio, 2)
+  const operatingArea = roundTo(indoorArea - kitchenArea, 2)
 
   // 座位数：优先用调用方给的，其次按每座面积推算；每座面积也要披露
   const seatsInput = readNum('seats')
@@ -1837,7 +2089,7 @@ function buildSpaceModel(
   const targetDailyRevenueCash = requiredMonthlyRevenueCash / 30
   const ticketUsable = avgTicket !== undefined && avgTicket > 0
   const breakevenTurnover =
-    seatsKnown && ticketUsable ? breakevenDaily * dineInShare / avgTicket! / seatsValue : undefined
+    seatsKnown && ticketUsable && breakevenDaily > 0 ? breakevenDaily * dineInShare / avgTicket! / seatsValue : undefined
   const targetTurnover =
     seatsKnown && ticketUsable && targetDailyRevenue > 0
       ? targetDailyRevenue * dineInShare / avgTicket! / seatsValue
@@ -1876,14 +2128,27 @@ function buildSpaceModel(
   // v2.10.72：客单价是纯标签校验（ticket vs 业态区间），与「营业额是否实测」无关，
   // 必须算在 certified 判断之外。此前写在 !certified 分支里，会把「给了客单价」
   // 报成「未提供」或「与标签不符」，而报告同一行又显示具体金额——自相矛盾。
+  //
+  // 2026-12-02：判据改「同城参考值 ± TICKET_TOLERANCE」优先。
+  // 原来用「20 城跨度的 min~max」，拿西安的 375 或上海的 600 去校验广州 Omakase 都说匹配，
+  // 等于没校验。同城参考值来自 data/ticket-reference.json（每城每业态一个值）。
+  // 无同城数据时退回业态区间（粗筛），并在 note 里写明用的是哪一套。
+  // 参考表的键就是引擎 formatCode（构建时已转换），直接查，不需要映射
+  const cityRef = city !== undefined ? TICKET_REFERENCE?.cities?.[city]?.[formatCode] : undefined
   const ticketMatches: boolean | null = avgTicket === undefined
     ? null
-    : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max
+    : (cityRef !== undefined && cityRef > 0
+      ? Math.abs(avgTicket / cityRef - 1) <= TICKET_TOLERANCE
+      : avgTicket >= ticketRange.min && avgTicket <= ticketRange.max)
   const ticketNote = avgTicket === undefined
     ? '未提供客单价，客单价校验未计算'
     : (ticketMatches ? ''
-      : `客单价 ${Math.round(avgTicket)} 元不在「${preset.label}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元：`
-        + '茶楼只喝茶吃点心（客单低、翻台高），正餐有菜有酒（客单高、翻台低），两者产能基准不同，先确认业态归类再算')
+      : (cityRef !== undefined && cityRef > 0
+        ? `客单价 ${Math.round(avgTicket)} 元 vs ${city}「${preset.label}」参考 ${Math.round(cityRef)} 元，`
+          + `差 ${((avgTicket / cityRef - 1) * 100).toFixed(0)}%，超出 ±${Math.round(TICKET_TOLERANCE * 100)}% 容差带：`
+          + '先确认业态归类（茶楼只喝茶吃点心、正餐有菜有酒，产能基准不同），或本店确实是不同档次的店'
+        : `客单价 ${Math.round(avgTicket)} 元不在「${preset.label}」的典型区间 ${preset.ticketMin}~${preset.ticketMax} 元（20 城跨度）：`
+          + '这是跨城范围的粗筛，不代表本城是否合理；补齐该城市数据后可做同城比对'))
 
   if (!certified) {
     notEvaluatedItems = [
@@ -2007,12 +2272,12 @@ function buildSpaceModel(
     }),
     revenue_per_sqm_month: roundTo(revenuePerSqm, 2),
     revenue_per_sqm_benchmark: preset.revenuePerSqmBenchmark,
-    breakeven_revenue_monthly: roundTo(breakevenDaily * 30, 2),
-    breakeven_revenue_per_sqm_month: roundTo((breakevenDaily * 30) / area, 2),
+    breakeven_revenue_monthly: breakevenDaily > 0 ? roundTo(breakevenDaily * 30, 2) : -1,
+    breakeven_revenue_per_sqm_month: breakevenDaily > 0 ? roundTo((breakevenDaily * 30) / area, 2) : -1,
     target_revenue_per_sqm_month: roundTo((targetDailyRevenue * 30) / area, 2),
     // 保本客单量按堂食口径：座位只服务堂食，外带不占座位（v2.10.68）
     breakeven_customers_daily: avgTicket !== undefined && avgTicket > 0
-      ? roundTo(breakevenDaily * dineInShare / avgTicket, 1) : -1,
+      ? (breakevenDaily > 0 ? roundTo(breakevenDaily * dineInShare / avgTicket, 1) : -1) : -1,
     investment_per_sqm: roundTo(investmentPerSqm, 2),
     warnings,
     defaults_used: defaultsUsed,
@@ -2271,28 +2536,65 @@ function runFinancials(
   spaceRaw: Record<string, unknown> | undefined,
   overridesRaw: Record<string, unknown> | undefined,
   catchmentLevel?: string,
+  city?: string,
+  propertyType?: string,
 ): FinancialCalcResult {
-  const { values, defaulted, lowConfidence } = resolveParams(formatCode, rawParams)
+  const marketContext = city ? marketContextFor(city, formatCode, propertyType) : null
+  const marketParams = marketContext?.defaults.params ?? {}
+  const marketSpace = marketContext?.defaults.space ?? {}
+  const marketOverrides = marketContext?.defaults.overrides ?? {}
+  const effectiveRawParams = {
+    ...(rawParams ?? {}),
+    ...(rawParams?.gross_margin === undefined && marketParams.gross_margin !== undefined
+      ? { gross_margin: marketParams.gross_margin }
+      : {}),
+  }
+  spaceRaw = { ...marketSpace, ...(spaceRaw ?? {}) }
+  overridesRaw = { ...marketOverrides, ...(overridesRaw ?? {}) }
+  if (
+    (targetPaybackMonths === undefined || !Number.isFinite(targetPaybackMonths))
+    && Number.isFinite(marketContext?.defaults.targetPaybackMonths)
+  ) {
+    targetPaybackMonths = marketContext!.defaults.targetPaybackMonths
+  }
+  const { values, defaulted, lowConfidence } = resolveParams(formatCode, effectiveRawParams)
 
   // v2.10.69：营业额来源（input=实测 / benchmark_estimate=按坪效估算）。
   // 估算值绝不参与翻台自洽判定，否则引擎拿自己的估算值判自己红。
   let revenueBasis: 'input' | 'benchmark_estimate' = 'input'
 
 
-  // 缺营业额：按该业态坪效基准估（与 Python 引擎同口径），不再静默用样例 mock 8000 元/日。
+  // 缺营业额：按该业态基准估（与 Python 引擎同口径），不再静默用样例 mock 8000 元/日。
+  //  · none 模式（茶饮等流量驱动业态）：常规日单量 × 客单价 —— 不经过面积
+  //  · 其余业态：坪效基准 × 面积
   // 非餐饮且无基准 → 明确报错，绝不套餐饮兜底值。
   if (defaulted.includes('daily_revenue') && areaSqm !== undefined && areaSqm > 0) {
     const profile = spaceProfile(formatCode)
-    const bench = profile.revenuePerSqmBenchmark
-      ?? (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
-    if (bench === undefined) {
-      throw new Error(
-        'missing_benchmark: 该业态没有内置坪效基准，无法估算营业额（不会套用餐饮兜底值）。'
-        + '请提供 daily_revenue 实测值，或用 space.revenue_per_sqm_benchmark 给出该业态每㎡月营收。',
-      )
+    const cupsBase = (SPACE_PRESETS.rules as ReadonlyArray<{ key?: string; baseline_cups_per_day?: number }>)
+      .find((r) => r.key === formatCode)?.baseline_cups_per_day
+    if (profile.mode === 'none' && cupsBase !== undefined) {
+      // 单价用业态客单区间中位（不给客单时用 tmin/tmax 中点）
+      const rulesT = SPACE_PRESETS.rules as ReadonlyArray<{ key?: string; tmin: number; tmax: number }>
+      const r0 = rulesT.find((r) => r.key === formatCode)
+      const unitPrice = values.avg_ticket && values.avg_ticket > 0
+        ? values.avg_ticket
+        : (r0 ? (r0.tmin + r0.tmax) / 2 : 0)
+      if (unitPrice > 0) {
+        values.daily_revenue = roundTo(cupsBase * unitPrice, 2)
+        revenueBasis = 'benchmark_estimate'
+      }
+    } else {
+      const bench = profile.revenuePerSqmBenchmark
+        ?? (SPACE_PRESETS.rps_by_format as Record<string, number>)[formatCode]
+      if (bench === undefined) {
+        throw new Error(
+          'missing_benchmark: 该业态没有内置坪效基准，无法估算营业额（不会套用餐饮兜底值）。'
+          + '请提供 daily_revenue 实测值，或用 space.revenue_per_sqm_benchmark 给出该业态每㎡月营收。',
+        )
+      }
+      values.daily_revenue = roundTo((bench * areaSqm) / 30, 2)
+      revenueBasis = 'benchmark_estimate'
     }
-    values.daily_revenue = roundTo((bench * areaSqm) / 30, 2)
-    revenueBasis = 'benchmark_estimate'
   }
 
   // 点位截流力：把「行业常规客流」调成「这个点位实际能拿到的客流」。
@@ -2421,6 +2723,7 @@ function runFinancials(
     overridesRaw,
     catchmentLevel,
     revenueBasis,
+    city,
   )
 
   const appliedOverrides = overridesRaw === undefined
@@ -2428,7 +2731,7 @@ function runFinancials(
     : Object.keys(overridesRaw).filter((key) => OVERRIDABLE_KEYS.includes(key))
 
   // ---- 假设台账：把所有「不是调用方亲口给的数」摊在桌面上 ----
-  const providedParams = normalizeParams(rawParams)
+  const providedParams = normalizeParams(effectiveRawParams)
   const ledger: LedgerRow[] = []
   for (const key of PARAM_KEYS) {
     const entry = providedParams.get(key)
@@ -2532,7 +2835,10 @@ function runFinancials(
     const baseSeats = spaceModel.seats
     const opsArea = spaceModel.operating_area_sqm
     const seatArea = spaceModel.seat_area_sqm
-    const grossArea = spaceModel.area_sqm
+    // 座位链的起点是**套内面积**（建筑面积 × 实用率），不是建筑面积。
+    // 2026-12-03 审计发现厨房占比那行漏乘实用率，座位数被放大约 1/utilRate 倍
+    // （250㎡×0.85 时算出 71 座，实际只有 60 座）。
+    const indoorArea = spaceModel.indoor_area_sqm
     const kitchenRatio = spaceModel.kitchen_ratio
     const ratioOf = (seats: number, turnover: number): number =>
       seats > 0 && turnover > 0 && ticket > 0 ? dailyRev / (seats * turnover * ticket) : -1
@@ -2578,8 +2884,8 @@ function runFinancials(
       // 厨房占比 −20% → 厨房更小、营业面积更大、座位更多
       pushRow(
         '厨房占比',
-        Math.floor((grossArea * (1 - kitchenRatio * 0.8)) / seatArea),
-        Math.floor((grossArea * (1 - kitchenRatio * 1.2)) / seatArea),
+        Math.floor(Math.max(0, indoorArea * (1 - kitchenRatio * 0.8)) / seatArea),
+        Math.floor(Math.max(0, indoorArea * (1 - kitchenRatio * 1.2)) / seatArea),
         norm,
         norm,
         '参数 −20% → 厨房更小、营业面积更大、座位更多；+20% → 反之',
@@ -2613,13 +2919,25 @@ function runFinancials(
     { group: '财务', metric: '月固定成本', formula: '租金 + 人力 + 其他固定', substituted: `${n2(values.monthly_rent)} + ${n2(values.monthly_labor)} + ${n2(values.monthly_other_fixed)}`, result: n2(fixedCostV) },
     { group: '财务', metric: '月现金净流', formula: '月毛利 − 月税费 − 月固定成本（不含摊销）', substituted: `${n2(grossProfitV)} − ${n2(taxV)} − ${n2(fixedCostV)}`, result: n2(baseScene.monthly_cash_flow) },
     { group: '财务', metric: '月净利（会计）', formula: '月现金净流 − 月摊销', substituted: `${n2(baseScene.monthly_cash_flow)} − ${n2(amortV)}`, result: n2(baseScene.net_profit) },
-    { group: '财务', metric: '保本日营业额', formula: '月固定成本 ÷ (毛利率 − 税费率) ÷ 30', substituted: `${n2(fixedCostV)} ÷ (${values.gross_margin} − ${values.tax_rate}) ÷ 30`, result: n2(baseScene.breakeven_revenue_daily) },
-    { group: '财务', metric: '回本（现金口径·月）', formula: '初始投入 ÷ 月现金净流（现金净流≤0 记 -1）', substituted: `${n2(values.initial_investment)} ÷ ${n2(baseScene.monthly_cash_flow)}`, result: baseScene.payback_static_months > 0 ? n2(baseScene.payback_static_months) : '无法回本' },
+    // 保本日营业额：毛利率 − 税费率 ≤ 0 时分母为负或为零，这个算式没有正解，
+    // 保本点不存在。此时**不能**把结果印成 -1——那是引擎内部约定值，用户看不懂；
+    // 也不能照算式硬算出个大负数，等于说「保本要负一千万元营业额」。
+    // 算式照印（分母为负本身就是「为什么不成立」的证据），结果换成「不存在」。
+    {
+      group: '财务',
+      metric: '保本日营业额',
+      formula: '月固定成本 ÷ (毛利率 − 税费率) ÷ 30（毛利率不高于税费率时无正解）',
+      substituted: `${n2(fixedCostV)} ÷ (${values.gross_margin} − ${values.tax_rate}) ÷ 30`,
+      result: baseScene.breakeven_revenue_daily > 0
+        ? n2(baseScene.breakeven_revenue_daily)
+        : '不存在',
+    },
+    { group: '财务', metric: '回本（现金口径·月）', formula: '初始投入 ÷ 月现金净流（现金净流≤0 时无法回本）', substituted: `${n2(values.initial_investment)} ÷ ${n2(baseScene.monthly_cash_flow)}`, result: baseScene.payback_static_months > 0 ? n2(baseScene.payback_static_months) : '无法回本' },
     { group: '财务', metric: '回本（会计口径·月）', formula: '初始投入 ÷ 月净利（含摊销；与行业基准表可比）', substituted: `${n2(values.initial_investment)} ÷ ${n2(baseScene.net_profit)}`, result: baseScene.accounting_payback_months > 0 ? n2(baseScene.accounting_payback_months) : '无法回本' },
     { group: '财务', metric: '年化 ROI', formula: '月净利 × 12 ÷ 初始投入', substituted: `${n2(baseScene.net_profit)} × 12 ÷ ${n2(values.initial_investment)}`, result: pc(baseScene.roi) },
     { group: '租金', metric: '极限租金·保本', formula: '(月毛利 − 税费) ÷ 成本因子 − 人力 − 其他固定', substituted: `(${n2(grossProfitV)} − ${n2(taxV)}) ÷ ${costF} − ${n2(values.monthly_labor)} − ${n2(values.monthly_other_fixed)}`, result: n2(baseScene.max_rent_breakeven) },
     { group: '租金', metric: '极限租金·目标回本', formula: '(月毛利 − 税费 − 初始投入 ÷ 目标月数) ÷ 成本因子 − 人力 − 其他', substituted: `(${n2(grossProfitV)} − ${n2(taxV)} − ${n2(values.initial_investment)} ÷ ${target}) ÷ ${costF} − ${n2(values.monthly_labor)} − ${n2(values.monthly_other_fixed)}`, result: n2(baseScene.max_rent_target) },
-      { group: '租金', metric: '建议锚点', formula: '基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）', substituted: perScenario.base !== undefined ? `base 档 = ${n2(perScenario.base.max_rent_target)}`  + (perScenario.pessimistic !== undefined     ? `；保守档 ${n2(perScenario.pessimistic.max_rent_target)} 仅作压力下限，不参与取值` : '') : '—', result: n2(recommendation.target_rent) },
+      { group: '租金', metric: '建议锚点', formula: '基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）', substituted: perScenario.base !== undefined ? `基准档 ${n2(perScenario.base.max_rent_target)}`  + (perScenario.pessimistic !== undefined     ? `；保守档 ${n2(perScenario.pessimistic.max_rent_target)} 仅作压力下限，不参与取值` : '') : '—', result: n2(recommendation.target_rent) },
     { group: '租金', metric: '租售比', formula: '月租金 ÷ 月营业额', substituted: `${n2(values.monthly_rent)} ÷ ${n2(monthlyRevenueV)}`, result: pc(recommendation.current_rent_ratio) },
     { group: '租金', metric: '租期回本（月）', formula: '租金按年递增后，累计现金首次 ≥ 0 的月份', substituted: `租期 ${leaseModel.term_years} 年，年递增 ${pc(leaseModel.rent_escalation_pct)}，首次投入 −${n2(values.initial_investment)}`, result: leaseModel.payback_month > 0 ? `${leaseModel.payback_month}` : '租期内未回本' },
     { group: '比率', metric: '人力占营收', formula: '月人力 ÷ 月营业额', substituted: `${n2(values.monthly_labor)} ÷ ${n2(monthlyRevenueV)}`, result: pc(values.monthly_labor / (monthlyRevenueV || 1)) },
@@ -2637,18 +2955,52 @@ function runFinancials(
         formula: spaceModel.seat_area_sqm > 0 ? '营业面积 ÷ 每座面积（向下取整）' : '由调研表直接输入',
         substituted: spaceModel.seat_area_sqm > 0 ? `${n2(spaceModel.operating_area_sqm)} ÷ ${spaceModel.seat_area_sqm}` : '调研表 seats 字段',
         result: `${spaceModel.seats}` },
-      { group: '空间', metric: '日均客流', formula: '日营业额 ÷ 客单价', substituted: `${n2(values.daily_revenue)} ÷ ${ticket}`, result: `${spaceModel.daily_customers}` },
+      {
+        group: '空间',
+        metric: '日均客流',
+        formula: ticket > 0 ? '日营业额 ÷ 客单价' : '缺少客单价，未计算',
+        substituted: ticket > 0 ? `${n2(values.daily_revenue)} ÷ ${ticket}` : '—',
+        result: ticket > 0 ? `${spaceModel.daily_customers}` : '未计算',
+      },
       // v2.10.73：营业额为估算时 turnover_per_day 是 −1（未计算哨兵）。
       // 此前照旧印出「71.8 ÷ 27 = -1」，客户一算就发现 2.66 ≠ -1。判定关掉了，展示也要关。
+      // 翻台率是堂食口径：日均客流必须先乘堂食占比，否则客户复算会差一个 dineInShare
       { group: '空间', metric: '翻台率（次/日）',
-        formula: spaceModel.turnover_per_day > 0 ? '日均客流 ÷ 座位数' : '营业额为估算，不做翻台推算',
+        formula: spaceModel.turnover_per_day > 0 ? '日均客流 × 堂食占比 ÷ 座位数' : '营业额为估算，不做翻台推算',
         substituted: spaceModel.turnover_per_day > 0
-          ? `${n2(spaceModel.daily_customers)} ÷ ${spaceModel.seats}`
+          ? `${n2(spaceModel.daily_customers)} × ${spaceModel.dine_in_share} ÷ ${spaceModel.seats}`
           : '—',
         result: spaceModel.turnover_per_day > 0 ? `${spaceModel.turnover_per_day}` : '未计算' },
-      { group: '空间', metric: '应有日营收', formula: '座位数 × 业态常规翻台 × 客单价', substituted: `${spaceModel.seats} × ${spaceModel.normal_turnover_per_day} × ${ticket}`, result: n2(spaceModel.implied_daily_revenue_normal) },
-      { group: '空间', metric: '营收占比', formula: '日营业额 ÷ 应有日营收', substituted: `${n2(values.daily_revenue)} ÷ ${n2(spaceModel.implied_daily_revenue_normal)}`, result: pc(spaceModel.revenue_vs_normal_ratio) },
-      { group: '空间', metric: '保本翻台率', formula: '保本日营业额 ÷ 客单价 ÷ 座位数', substituted: `${n2(baseScene.breakeven_revenue_daily)} ÷ ${ticket} ÷ ${spaceModel.seats}`, result: `${spaceModel.breakeven_turnover_per_day}` },
+      {
+        group: '空间',
+        metric: '应有日营收',
+        formula: ticket > 0 ? '座位数 × 业态常规翻台 × 客单价' : '缺少客单价，未计算',
+        substituted: ticket > 0 ? `${spaceModel.seats} × ${spaceModel.normal_turnover_per_day} × ${ticket}` : '—',
+        result: ticket > 0 ? n2(spaceModel.implied_daily_revenue_normal) : '未计算',
+      },
+      {
+        group: '空间',
+        metric: '营收占比',
+        formula: ticket > 0 && spaceModel.implied_daily_revenue_normal > 0 ? '日营业额 ÷ 应有日营收' : '缺少客单价，未计算',
+        substituted: ticket > 0 && spaceModel.implied_daily_revenue_normal > 0
+          ? `${n2(values.daily_revenue)} ÷ ${n2(spaceModel.implied_daily_revenue_normal)}`
+          : '—',
+        result: ticket > 0 && spaceModel.implied_daily_revenue_normal > 0 ? pc(spaceModel.revenue_vs_normal_ratio) : '未计算',
+      },
+      {
+        group: '空间',
+        metric: '保本翻台率',
+        formula: ticket > 0 ? '保本日营业额 × 堂食占比 ÷ 客单价 ÷ 座位数' : '缺少客单价，未计算',
+        // 保本点不存在时（毛利率 ≤ 税率），保本日营业额是 -1 这个约定值，
+        // 不能拿 -1 去印算式 —— 那等于把内部约定值当业务数据展示，用户看不懂。
+        // 此时算式与结果都换成「不存在」，与报告正文的「无法保本」口径一致。
+        substituted: ticket > 0 && baseScene.breakeven_revenue_daily > 0
+          ? `${n2(baseScene.breakeven_revenue_daily)} × ${spaceModel.dine_in_share} ÷ ${ticket} ÷ ${spaceModel.seats}`
+          : '—',
+        result: ticket > 0 && spaceModel.breakeven_turnover_per_day > 0
+          ? `${spaceModel.breakeven_turnover_per_day}`
+          : '不存在',
+      },
       { group: '空间', metric: '坪效（元/㎡/月）', formula: '月营业额 ÷ 建筑面积', substituted: `${n2(monthlyRevenueV)} ÷ ${n2(spaceModel.area_sqm)}`, result: n2(spaceModel.revenue_per_sqm_month) },
       { group: '空间', metric: '单方造价（元/㎡）', formula: '初始投入 ÷ 建筑面积', substituted: `${n2(values.initial_investment)} ÷ ${n2(spaceModel.area_sqm)}`, result: n2(spaceModel.investment_per_sqm) },
     )
@@ -2687,6 +3039,7 @@ function runFinancials(
     catchment_code: catchment?.code ?? '',
     catchment_label: catchment?.label ?? '',
     catchment_multiplier: catchment?.multiplier ?? 1,
+    market_context: marketContext ?? {},
   }
 }
 
@@ -2756,9 +3109,9 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
   }
   lines.push(
     rec.anchor_unreachable
-      ? `建议租金：**锚点不可达**——即便租金为零，${rec.based_on_scenario} 档也达不到 ${ceiling.target_payback_months} 个月回本。`
+      ? `建议租金：**锚点不可达**——即便租金为零，${SCENARIO_LABEL[rec.based_on_scenario] ?? '基准'}档也达不到 ${ceiling.target_payback_months} 个月回本。`
         + `问题不在租金，在营收或初始投入，必须先重核参数或改变交易结构。`
-      : `建议租金：谈判锚点 ${fmt(rec.target_rent)} 元/月（取自 ${rec.based_on_scenario} 档；保守档另列作压力下限）`
+      : `建议租金：谈判锚点 ${fmt(rec.target_rent)} 元/月（取自${SCENARIO_LABEL[rec.based_on_scenario] ?? '基准'}档；保守档另列作压力下限）`
         + `｜保本红线 ${fmt(rec.ceiling_rent)} 元/月`,
   )
   lines.push(
@@ -3041,6 +3394,15 @@ export const financialCalcTool = defineTool({
     area_sqm: {
       type: 'number',
       description: '门店面积（㎡），用于给出租期建议：≥1000㎡ 建议 ≥7 年，300~1000㎡ ≥5 年，小店 2~3 年',
+    },
+    city: {
+      type: 'string',
+      description: '城市名；传入后优先使用 local A 级市场数据补业务默认值',
+    },
+    property_type: {
+      type: 'string',
+      enum: ['mall', 'street'],
+      description: '物业类型；只有商场铺才允许使用广州商场实用率样本',
     },
     catchment_level: {
       type: 'string',
@@ -3580,6 +3942,12 @@ export const financialCalcTool = defineTool({
         },
         catchment_label: { type: 'string', required: true, description: '等级名称；未提供时为空串' },
         catchment_multiplier: { type: 'number', required: true, description: '客流乘数，1 表示未调整' },
+        market_context: {
+          type: 'object',
+          additionalProperties: true,
+          required: true,
+          description: 'A 级市场数据命中、来源、样本量和回落项',
+        },
         param_version: { type: 'string', required: true, description: '参数库版本' },
         formula_version: { type: 'string', required: true, description: '公式版本' },
       },
@@ -3597,6 +3965,8 @@ export const financialCalcTool = defineTool({
       args.space as Record<string, unknown> | undefined,
       args.overrides as Record<string, unknown> | undefined,
       args.catchment_level,
+      args.city,
+      args.property_type,
     )
   },
 })
@@ -5049,6 +5419,20 @@ export interface BenchmarkResult {
   }
   /** 候选业态（匹配不唯一时给出前三个，便于人工纠正） */
   candidates: string[]
+  /** 本次对标实际使用的最高证据等级：A=本地可审计事实，B=行业估算。 */
+  source_grade: 'A' | 'B'
+  /** 数据来源摘要。 */
+  source_label: string
+  /** 命中的最高范围：store / mall / business_area / district / citywide。 */
+  scope: string
+  /** 本次 A 级记录的最大样本量；无 A 级命中时为 0。 */
+  sample_n: number
+  /** A 级数据的发布期；无 A 级命中时为空串。 */
+  as_of: string
+  /** 哪些字段仍回落到 B 级估算。 */
+  fallback_reason: string
+  /** 市场数据版本。 */
+  market_data_version: string
   note: string
 }
 
@@ -5097,10 +5481,136 @@ function judgeDeviation(ours: number, bench: number, unit: string): BenchmarkCom
   }
 }
 
+interface MarketFact {
+  id: string
+  city: string
+  format_code: string
+  metric: string
+  scope: string
+  scope_name?: string
+  property_type?: string
+  value: number
+  sample_n: number
+  source: string
+  source_kind: string
+  note?: string
+  published_at: string
+  collected_at: string
+  confidence: number
+  eligible_as_default: boolean
+  primary: boolean
+  expires_at?: string
+}
+
+const MARKET_SCOPE_PRIORITY: Readonly<Record<string, number>> = {
+  store: 5, mall: 4, business_area: 3, district: 2, citywide: 1,
+}
+
+/** 从编译后的 A 级市场事实中解析一条可默认值。 */
+function marketFactFor(city: string, formatCode: string, metric: string): MarketFact | undefined {
+  const today = new Date().toISOString().slice(0, 10)
+  const pool = (MARKET_FACTS as readonly MarketFact[]).filter((r) => (
+    r.city === city
+    && r.metric === metric
+    && (r.format_code === formatCode || r.format_code === 'ALL')
+    && r.eligible_as_default === true
+    && (!r.expires_at || r.expires_at >= today)
+  ))
+  if (pool.length === 0) return undefined
+  return [...pool].sort((a, b) => {
+    const scope = (MARKET_SCOPE_PRIORITY[b.scope] ?? 0) - (MARKET_SCOPE_PRIORITY[a.scope] ?? 0)
+    if (scope !== 0) return scope
+    const format = Number(b.format_code === formatCode) - Number(a.format_code === formatCode)
+    if (format !== 0) return format
+    const primary = Number(b.primary) - Number(a.primary)
+    if (primary !== 0) return primary
+    const confidence = (b.confidence ?? 0) - (a.confidence ?? 0)
+    if (confidence !== 0) return confidence
+    return String(b.collected_at ?? '').localeCompare(String(a.collected_at ?? ''))
+  })[0]
+}
+
+interface MarketContextResult {
+  schema_version: 2
+  city: string
+  format_code: string
+  property_type: string
+  items: Array<Record<string, unknown>>
+  unresolved: Array<Record<string, unknown>>
+  defaults: {
+    params: Record<string, { value: number; source: string; confidence: number }>
+    space: Record<string, number>
+    overrides: Record<string, number>
+    targetPaybackMonths: number | undefined
+  }
+}
+
+const MARKET_DEFAULT_METRICS = [
+  'avg_ticket', 'payback_months', 'gross_margin', 'labor_ratio',
+  'kitchen_ratio', 'seat_area_sqm', 'normal_turnover', 'turnover_cap',
+  'revenue_per_sqm', 'usable_ratio', 'lease_term_years', 'rent_escalation_pct',
+] as const
+
+const MARKET_OVERRIDE_KEYS: Readonly<Record<string, string>> = {
+  payback_months: 'payback_months',
+  gross_margin: 'gross_margin',
+  kitchen_ratio: 'kitchen_ratio',
+  seat_area_sqm: 'seat_area_sqm',
+  normal_turnover: 'normal_turnover',
+  turnover_cap: 'turnover_cap',
+  revenue_per_sqm: 'revenue_per_sqm_benchmark',
+  lease_term_years: 'term_years',
+  rent_escalation_pct: 'rent_escalation_pct',
+}
+
+function marketContextFor(city: string, formatCode: string, propertyType?: string): MarketContextResult {
+  const items: Array<Record<string, unknown>> = []
+  const unresolved: Array<Record<string, unknown>> = []
+  const params: MarketContextResult['defaults']['params'] = {}
+  const space: Record<string, number> = {}
+  const overrides: Record<string, number> = {}
+  let targetPaybackMonths: number | undefined
+
+  for (const metric of MARKET_DEFAULT_METRICS) {
+    const r = marketFactFor(city, formatCode, metric)
+    if (r === undefined) {
+      unresolved.push({
+        metric, grade: 'B/C',
+        fallback_reason: '无可用、未过期且已审核的 A 级记录，沿用行业估算或模型默认值',
+      })
+      continue
+    }
+    items.push({
+      metric, value: r.value, grade: 'A', scope: r.scope, scope_name: r.scope_name ?? '',
+      sample_n: r.sample_n, source: r.source, source_kind: r.source_kind,
+      published_at: r.published_at, collected_at: r.collected_at,
+      confidence: r.confidence, eligible_as_default: true, note: r.note,
+    })
+    if (metric === 'avg_ticket') space.avg_ticket = r.value
+    if (metric === 'usable_ratio' && propertyType === 'mall') space.util_rate = r.value
+    if (metric === 'gross_margin') {
+      params.gross_margin = {
+        value: r.value,
+        source: `广州 A 级市场数据 · ${r.source}`,
+        confidence: r.confidence,
+      }
+    }
+    const overrideKey = MARKET_OVERRIDE_KEYS[metric]
+    if (overrideKey) overrides[overrideKey] = r.value
+    if (metric === 'payback_months') targetPaybackMonths = r.value
+  }
+  return {
+    schema_version: 2, city, format_code: formatCode, property_type: propertyType ?? '',
+    items, unresolved, defaults: { params, space, overrides, targetPaybackMonths },
+  }
+}
+
 /** 行业基准对标：把我们算出来的数，放到 20 城 × 51 业态的基准里看偏离。 */
 export function checkBenchmark(input: {
   city: string
   format: string
+  /** 采集档案里的 archetype；用于匹配 local A 级事实。 */
+  market_format_code?: string
   area_sqm?: number
   initial_investment_wan?: number
   monthly_rent_wan?: number
@@ -5130,6 +5640,13 @@ export function checkBenchmark(input: {
       mall_gf_rent_per_sqm: 0, street_shop_rent_per_sqm_day: 0, avg_ticket: 0,
     },
     candidates: [],
+    source_grade: 'B',
+    source_label: '行业基准估算库',
+    scope: 'citywide',
+    sample_n: 0,
+    as_of: '',
+    fallback_reason: note,
+    market_data_version: MARKET_DATA_VERSION,
     note,
   })
 
@@ -5156,6 +5673,36 @@ export function checkBenchmark(input: {
   if (sameCity === undefined) return empty('基准库中该业态没有可用行')
 
   const cityHit = cities.find((c) => c.city === input.city)
+  const marketCode = input.market_format_code ?? input.format
+  const usedFacts: Array<{ field: string; fact: MarketFact }> = []
+  const marketNumber = (metric: string, field: string, fallback: number | null): number | null => {
+    const fact = marketFactFor(input.city, marketCode, metric)
+    if (fact === undefined) return fallback
+    usedFacts.push({ field, fact })
+    return fact.value
+  }
+  const effective = {
+    ...sameCity,
+    area_sqm: marketNumber('area_sqm', '建筑面积', sameCity.area_sqm),
+    investment_wan: marketNumber('investment_wan', '初始投资', sameCity.investment_wan),
+    rent_wan: marketNumber('rent_wan', '月租金', sameCity.rent_wan),
+    avg_ticket: marketNumber('avg_ticket', '客单价', sameCity.avg_ticket),
+    daily_customers: marketNumber('daily_customers', '日均客流', sameCity.daily_customers),
+    revenue_wan: marketNumber('revenue_wan', '月营业额', sameCity.revenue_wan),
+    net_margin: marketNumber('net_margin', '净利率', sameCity.net_margin),
+    payback_months: marketNumber('payback_months', '回本周期', sameCity.payback_months),
+  }
+  const usedFieldNames = [...new Set(usedFacts.map((x) => x.field))]
+  const usedSources = [...new Set(usedFacts.map((x) => x.fact.source))]
+  const bestScope = [...usedFacts]
+    .sort((a, b) => (MARKET_SCOPE_PRIORITY[b.fact.scope] ?? 0) - (MARKET_SCOPE_PRIORITY[a.fact.scope] ?? 0))[0]
+    ?.fact.scope ?? 'citywide'
+  const maxSampleN = usedFacts.reduce((n, x) => Math.max(n, x.fact.sample_n ?? 0), 0)
+  const asOf = usedFacts.map((x) => x.fact.published_at).filter(Boolean).sort().at(-1) ?? ''
+  const sourceGrade: 'A' | 'B' = usedFacts.length > 0 ? 'A' : 'B'
+  const fallbackReason = usedFacts.length > 0
+    ? `A 级覆盖：${usedFieldNames.join('、')}；其余字段继续使用 B 级行业估算`
+    : '该城市该业态没有可默认的 A 级记录，全部使用 B 级行业估算'
 
   const compares: BenchmarkCompare[] = []
   const add = (item: string, ours: number | undefined, bench: number | null, unit: string) => {
@@ -5166,9 +5713,11 @@ export function checkBenchmark(input: {
   }
 
   // 面积单独处理：偏离方向的含义和其他指标不同（面积大了 = 单位产出被摊薄）
-  if (input.area_sqm !== undefined && input.area_sqm > 0 && (sameCity.area_sqm ?? 0) > 0) {
-    const benchArea = sameCity.area_sqm as number
-    const dev = roundTo(((input.area_sqm - benchArea) / benchArea) * 100, 1)
+  if (input.area_sqm !== undefined && input.area_sqm > 0 && (effective.area_sqm ?? 0) > 0) {
+    const benchArea = effective.area_sqm as number
+    // 分母取绝对值，与 judgeDeviation 保持一致：面积恒正，但写法不一致
+    // 就是潜在分叉点（将来若允许负面积或复用此模式到其他字段会出错）。
+    const dev = roundTo(((input.area_sqm - benchArea) / Math.abs(benchArea)) * 100, 1)
     const verdict: 'ok' | 'high' | 'low' = Math.abs(dev) <= deviation_pct ? 'ok' : dev > 0 ? 'high' : 'low'
     compares.push({
       item: '建筑面积',
@@ -5185,16 +5734,16 @@ export function checkBenchmark(input: {
     })
   }
 
-  add('初始投资', input.initial_investment_wan, sameCity.investment_wan, '万元')
-  add('月租金', input.monthly_rent_wan, sameCity.rent_wan, '万元')
-  add('客单价', input.avg_ticket, sameCity.avg_ticket, '元')
-  add('月营业额', input.daily_revenue_wan, sameCity.revenue_wan, '万元')
-  add('会计口径回本', input.accounting_payback_months, sameCity.payback_months, '月')
-  add('净利率', input.net_margin !== undefined ? roundTo(input.net_margin * 100, 1) : undefined, sameCity.net_margin !== null && sameCity.net_margin > 0 ? roundTo(sameCity.net_margin * 100, 1) : null, '%')
+  add('初始投资', input.initial_investment_wan, effective.investment_wan, '万元')
+  add('月租金', input.monthly_rent_wan, effective.rent_wan, '万元')
+  add('客单价', input.avg_ticket, effective.avg_ticket, '元')
+  add('月营业额', input.daily_revenue_wan, effective.revenue_wan, '万元')
+  add('会计口径回本', input.accounting_payback_months, effective.payback_months, '月')
+  add('净利率', input.net_margin !== undefined ? roundTo(input.net_margin * 100, 1) : undefined, effective.net_margin !== null && effective.net_margin > 0 ? roundTo(effective.net_margin * 100, 1) : null, '%')
 
   const flagged = compares.filter((c) => c.verdict !== 'ok')
   const note = flagged.length === 0
-    ? `各项均在「${sameCity.city}·${hit.format}」基准 ±${deviation_pct}% 内`
+    ? `各项均在「${effective.city}·${hit.format}」${sourceGrade} 级基准 ±${deviation_pct}% 内`
     : `有 ${flagged.length} 项偏离基准超过 ${deviation_pct}%：${flagged.map((c) => `${c.item} ${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`).join('、')}`
 
   return {
@@ -5202,7 +5751,7 @@ export function checkBenchmark(input: {
     city: input.city,
     query_format: input.format,
     matched_format: hit.format,
-    category: sameCity.category ?? '',
+    category: effective.category ?? '',
     sample_size: all.length,
     payback_median: roundTo(median(paybacks), 1),
     // 空数组时 Math.min(...[]) = Infinity、Math.max(...[]) = -Infinity，
@@ -5210,14 +5759,14 @@ export function checkBenchmark(input: {
     payback_min: paybacks.length > 0 ? roundTo(Math.min(...paybacks), 1) : -1,
     payback_max: paybacks.length > 0 ? roundTo(Math.max(...paybacks), 1) : -1,
     benchmark: {
-      area_sqm: Math.max(0, sameCity.area_sqm ?? 0),
-      investment_wan: Math.max(0, sameCity.investment_wan ?? 0),
-      rent_wan: Math.max(0, sameCity.rent_wan ?? 0),
-      avg_ticket: Math.max(0, sameCity.avg_ticket ?? 0),
-      daily_customers: Math.max(0, sameCity.daily_customers ?? 0),
-      revenue_wan: Math.max(0, sameCity.revenue_wan ?? 0),
-      net_margin: Math.max(0, sameCity.net_margin ?? 0),
-      payback_months: Math.max(0, sameCity.payback_months ?? 0),
+      area_sqm: Math.max(0, effective.area_sqm ?? 0),
+      investment_wan: Math.max(0, effective.investment_wan ?? 0),
+      rent_wan: Math.max(0, effective.rent_wan ?? 0),
+      avg_ticket: Math.max(0, effective.avg_ticket ?? 0),
+      daily_customers: Math.max(0, effective.daily_customers ?? 0),
+      revenue_wan: Math.max(0, effective.revenue_wan ?? 0),
+      net_margin: Math.max(0, effective.net_margin ?? 0),
+      payback_months: Math.max(0, effective.payback_months ?? 0),
     },
     compares,
     city_baseline: {
@@ -5229,6 +5778,13 @@ export function checkBenchmark(input: {
       avg_ticket: cityHit?.avg_ticket ?? 0,
     },
     candidates,
+    source_grade: sourceGrade,
+    source_label: usedSources.length > 0 ? usedSources.join('；') : '行业基准估算库',
+    scope: bestScope,
+    sample_n: maxSampleN,
+    as_of: asOf,
+    fallback_reason: fallbackReason,
+    market_data_version: MARKET_DATA_VERSION,
     note,
   }
 }
@@ -5241,6 +5797,8 @@ function formatBenchmarkReport(r: BenchmarkResult): string {
     return lines.join('\n')
   }
   lines.push(`行业基准对标：${r.city} · ${r.matched_format}（${r.category}）｜样本 ${r.sample_size} 城`)
+  lines.push(`来源等级：${r.source_grade}｜${r.source_label}${r.sample_n > 0 ? `｜最大样本 n=${r.sample_n}` : ''}`)
+  lines.push(`回落说明：${r.fallback_reason}`)
   lines.push(`该业态回本月数：中位 ${r.payback_median}｜区间 ${r.payback_min}~${r.payback_max}`)
   lines.push(
     `本城市基准行：面积 ${r.benchmark.area_sqm}㎡｜投资 ${r.benchmark.investment_wan} 万`
@@ -5278,6 +5836,7 @@ export const benchmarkCheckTool = defineTool({
   parameters: {
     city: { type: 'string', required: true, description: '城市名，如「广州」' },
     format: { type: 'string', required: true, description: '业态名，如「粤式茶楼早茶」「平价茶饮」；支持关键词模糊匹配' },
+    market_format_code: { type: 'string', description: '采集档案 archetype，如 hotpot_small；用于匹配 A 级市场事实' },
     area_sqm: { type: 'number', description: '本项目建筑面积（㎡）' },
     initial_investment_wan: { type: 'number', description: '本项目初始投入（万元）' },
     monthly_rent_wan: { type: 'number', description: '本项目月租金（万元）' },
@@ -5347,6 +5906,13 @@ export const benchmarkCheckTool = defineTool({
           },
         },
         candidates: { type: 'array', required: true, items: { type: 'string' } },
+        source_grade: { type: 'string', required: true, enum: ['A', 'B'] },
+        source_label: { type: 'string', required: true },
+        scope: { type: 'string', required: true },
+        sample_n: { type: 'number', required: true },
+        as_of: { type: 'string', required: true },
+        fallback_reason: { type: 'string', required: true },
+        market_data_version: { type: 'string', required: true },
         note: { type: 'string', required: true },
       },
     },

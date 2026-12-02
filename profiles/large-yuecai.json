@@ -54,5 +54,12 @@
     "metro_threshold_m": 800,
     "parking_threshold_m": 300
   },
+  "hardware": {
+    "area_sqm": 1200,
+    "needs_exhaust": true,
+    "needs_gas": true,
+    "needs_water": true,
+    "power_kw": 200
+  },
   "archetype": "large_yuecai"
 }

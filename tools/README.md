@@ -57,6 +57,11 @@ node tools/report.mjs --in=probe.json
 | `render-map.mjs` | 生成可缩放拖动的交互版 map.html（可选） |
 | `tile-cache.mjs` | 高德瓦片下载与缓存（并发、断点续传） |
 | `import-survey.mjs` | 调研表 CSV → JSON（财务参数、现场字段） |
+| `local-data.mjs` | A 级市场事实读取、范围优先级、来源标签与结构校验 |
+| `import-market-data.mjs` | CSV/XLSX → `local/<城市>.json`（脱敏统计与来源入库） |
+| `build-market-data.mjs` | `local/*.json` → `dsh/market-data.ts` 编译副本 |
+| `market-config.mjs` | run-site 与 Web 共用的业态基准映射 |
+| `market-defaults.mjs` | 将 A 级事实转为测算默认值，禁止补齐点位输入 |
 | `profile-build.mjs` | 业态档案建档 / 校验 / 脚手架 |
 | `run-site.mjs` | 全流程编排：采集 → 分析 → 财务 → 报告 |
 | `isochrone.mjs` | 路网等时圈（Valhalla / OSRM，无引擎时降级为直线） |

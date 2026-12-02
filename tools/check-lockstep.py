@@ -29,12 +29,18 @@ import re
 import sys
 import zipfile
 
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_UPLOAD = os.path.abspath(os.path.join(HERE, '..', '..', 'upload'))
 
 PACKS = [
-    ('01', '01-skill-导入技能.zip', 'site-report', 'site-selection-workbuddy-v2.10.77.zip'),
-    ('03', '03-github-仓库源码.zip', '', 'site-selection-dsh-v2.10.77.zip'),
+    ('01', '01-skill-导入技能.zip', 'site-report', 'site-selection-workbuddy-v2.10.78.zip'),
+    ('03', '03-github-仓库源码.zip', '', 'site-selection-dsh-v2.10.78.zip'),
 ]
 
 
@@ -211,7 +217,7 @@ def main():
     # 但前四项都不覆盖它。曾落后到 19 城旧基准、缺 label 字段的旧引擎而无人发现。
     SCRATCH = os.path.join(ROOT, 'scratch-plugin', 'src')
     WSH_DSH = os.path.join(ROOT, 'dist', 'site-selection', 'dsh')
-    ENGINE_FILES = ['site-tools.ts', 'space-presets.ts', 'benchmark-data.ts']
+    ENGINE_FILES = ['site-tools.ts', 'space-presets.ts', 'benchmark-data.ts', 'market-data.ts']
     if not os.path.isdir(SCRATCH):
         print('  ⚠️ 未找到 scratch 开发工作区，跳过（纯发布环境可能没有）')
     else:

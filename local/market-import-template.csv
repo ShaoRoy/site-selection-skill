@@ -1,0 +1,2 @@
+city,format_code,metric,scope,scope_name,property_type,value,unit,source,source_kind,source_url,published_at,collected_at,confidence,sample_n,median,p25,p75,min,max,eligible_as_default,primary,area_basis,rent_basis,includes_management_fee,note
+广州,hotpot_small,avg_ticket,citywide,,,,100,元/人,来源名称,field_survey,,2026-11,2026-12-02,0.6,10,100,80,120,60,150,false,true,,,,示例：确认后填写真实值

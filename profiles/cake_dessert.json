@@ -2,14 +2,14 @@
   "name": "蛋糕/甜品专门店",
   "archetype": "cake_dessert",
   "params": "cake_dessert",
-  "category_pattern": "蛋糕/甜品专门店|蛋糕|甜品|烘焙",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "蛋糕/甜品专门店",
     "蛋糕",
     "甜品",
-    "烘焙"
+    "烘焙",
+    "西点"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -34,7 +34,7 @@
   "segments": [
     {
       "key": "cake_dessert",
-      "match": "蛋糕/甜品专门店",
+      "match": "蛋糕|甜品|烘焙|西点",
       "label": "蛋糕/甜品专门店"
     },
     {

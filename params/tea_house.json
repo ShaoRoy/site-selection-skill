@@ -4,12 +4,9 @@
   "payback_months": 27,
   "rent_ratio_healthy_max": 0.1,
   "rent_ratio_warning_max": 0.15,
-  "kitchen_ratio": 0.32,
-  "seat_area_sqm": 3.2,
-  "normal_turnover": 2.5,
-  "turnover_cap": 3.5,
   "table_size": 4,
   "revenue_per_sqm_benchmark": 800,
   "typical_ticket_min": 60,
-  "typical_ticket_max": 130
+  "typical_ticket_max": 130,
+  "_physical_anchor": "物理锚已移出 params，由 data/space-presets.json 的同名预设提供（唯一真相源）"
 }

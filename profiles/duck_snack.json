@@ -2,16 +2,14 @@
   "name": "鸭脖卤味(绝味/周黑鸭档口)",
   "archetype": "duck_snack",
   "params": "duck_snack",
-  "category_pattern": "鸭脖卤味|卤味|卤菜|熟食|鸭脖|卤味",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "鸭脖卤味",
+    "鸭脖",
     "卤味",
     "卤菜",
-    "熟食",
-    "鸭脖",
-    "卤味"
+    "熟食"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -36,7 +34,7 @@
   "segments": [
     {
       "key": "duck_snack",
-      "match": "鸭脖卤味",
+      "match": "鸭脖|卤味|卤菜|熟食",
       "label": "鸭脖卤味"
     },
     {

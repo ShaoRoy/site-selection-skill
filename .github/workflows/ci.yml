@@ -78,7 +78,8 @@ jobs:
           python - <<'PY'
           import json, glob, sys
           files = ['manifest.json'] + \
-                  glob.glob('data/*.json') + glob.glob('params/*.json')
+                  glob.glob('data/*.json') + glob.glob('data/calibration/*.json') + \
+                  glob.glob('params/*.json') + glob.glob('local/*.json')
           bad = []
           for f in files:
               try:
@@ -178,6 +179,12 @@ jobs:
       - name: 本地数据位结构校验（不联网）
         run: node tools/local-data.mjs --check
 
+      - name: TS 市场数据生成文件新鲜度
+        run: node tools/build-market-data.mjs --check
+
+      - name: 本地市场事实与 Web 补参（30 项，不联网）
+        run: node tools/test-market.mjs
+
   cross-chain-parity:
     name: 跨链路契约测试（TS ↔ Python）
     runs-on: ubuntu-latest
@@ -207,3 +214,6 @@ jobs:
 
       - name: 契约测试（375 项字段比对）
         run: node tools/test-parity.mjs
+
+      - name: JS / Python / TS 市场事实契约（不联网）
+        run: node tools/test-market-parity.mjs

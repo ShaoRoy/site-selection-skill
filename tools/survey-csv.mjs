@@ -21,6 +21,13 @@
 
 export const REQUIRED_PARAMS = ['daily_revenue', 'gross_margin', 'monthly_rent', 'initial_investment']
 
+/**
+ * 营业额由「常规日单量 × 截流乘数」推导、不用面积反推的业态（capacity_mode='none'）。
+ * 这些业态 daily_revenue 可以不填——引擎会按 space-presets 的 baseline_cups_per_day 生成。
+ * 新增此类业态时，两处一起加：space-presets 的 capacity_mode='none' 与这里。
+ */
+export const FLOW_DRIVEN_FORMATS = new Set(['tea_drink'])
+
 export const HEADER_ALIAS = {
   类型: 'type', type: 'type',
   键: 'key', key: 'key', 字段: 'key', 参数: 'key',
@@ -141,10 +148,17 @@ export function parseSurveyText(text) {
     }
   }
 
-  // 缺必需财务参数时不能静默回落业态默认值——那会让「报告能生成但分母错」
-  const missing = REQUIRED_PARAMS.filter((k) => !(k in params))
+  // 缺必需财务参数时不能静默回落业态默认值——那会让「报告能生成但分母错」。
+  // 例外：茶饮等流量驱动业态（capacity_mode='none'）的营业额由「常规日单量 × 截流乘数」
+  // 推导，daily_revenue 不填是正常用法，不是缺项。业态码在 meta 里，读得到就跳过。
+  const flowDriven = FLOW_DRIVEN_FORMATS.has(String(meta.format_code ?? '').trim())
+  const required = flowDriven ? REQUIRED_PARAMS.filter((k) => k !== 'daily_revenue') : REQUIRED_PARAMS
+  const missing = required.filter((k) => !(k in params))
   if (missing.length > 0) {
     warnings.push(`缺必需财务参数：${missing.join(', ')}（会回落到业态默认值）`)
+  }
+  if (flowDriven && !('daily_revenue' in params)) {
+    warnings.push('营业额未填 → 按「常规日单量 × 点位截流乘数」推导（该业态不使用面积反推）')
   }
 
   return { fields, params, meta, warnings }

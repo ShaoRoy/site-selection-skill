@@ -24,6 +24,23 @@ import re
 import sys
 from datetime import datetime
 
+try:
+    from market_data import (
+        build_market_context as _build_market_context,
+        defaults_from_context as _market_defaults_from_context,
+        load_local_data as _load_local_market_data,
+        resolve_market_value as _resolve_market_value,
+        MARKET_DEFAULT_METRICS as _MARKET_DEFAULT_METRICS,
+    )
+except ImportError:
+    from scripts.market_data import (  # type: ignore
+        build_market_context as _build_market_context,
+        defaults_from_context as _market_defaults_from_context,
+        load_local_data as _load_local_market_data,
+        resolve_market_value as _resolve_market_value,
+        MARKET_DEFAULT_METRICS as _MARKET_DEFAULT_METRICS,
+    )
+
 for _s in (sys.stdout, sys.stderr):
     try:
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -36,7 +53,24 @@ PARAM_VERSION = "params-2026.10.24"
 
 # ───────────────────────── 通用 ─────────────────────────
 def r2(v, n=2):
-    return round(float(v), n)
+    """四舍五入到 n 位小数（round-half-up，与 TS 侧 Number(v.toFixed(n)) 同口径）。
+
+    Python 内置 round() 是「银行家舍入」（round-half-even）：0.125 → 0.12，
+    而 JS 的 toFixed 是「四舍五入」：0.125 → 0.13。两侧必须同口径，
+    否则同一个面积链在两端会差一个最小单位，进而把座位数/营收推开一格。
+
+    实现用 Decimal 的 ROUND_HALF_UP，而不是 round(x + 1e-9)——
+    后者在 0.49999999995 这类值上会误进位。
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+    if v is None:
+        return None
+    try:
+        d = Decimal(repr(float(v)))
+    except (TypeError, ValueError):
+        return v
+    q = Decimal(1).scaleb(-n)
+    return float(d.quantize(q, rounding=ROUND_HALF_UP))
 
 SCENARIOS = {"base": (1.0, 1.0), "pessimistic": (0.85, 1.05), "optimistic": (1.15, 0.97)}
 PARAM_KEYS = ["daily_revenue", "gross_margin", "monthly_rent", "monthly_labor",
@@ -94,7 +128,8 @@ def load_space_presets(path=None):
             continue
         cfg = {k: r[k] for k in ("kitchen", "seat", "turn", "cap", "rps", "tmin", "tmax",
                                  "capacity_mode", "label", "key", "dine_in_share", "aliases",
-                                 "rent_ratio_healthy", "rent_ratio_warning") if k in r}
+                                 "rent_ratio_healthy", "rent_ratio_warning",
+                                 "baseline_cups_per_day") if k in r}
         cfg["key"] = r.get("key")
         cfg["label"] = r.get("label")
         cfg["payback_months"] = r.get("payback_months")
@@ -224,23 +259,29 @@ def _match(table, code, default):
 
 
 def _alias_match(code):
-    """别名预检：命中**最长**别名的规则优先。
+    """规则解析：**全局取最长命中**（alias 与 pattern 一起比长度）。
 
     v2.10.72：此前按 SPACE_BY_FORMAT 顺序先到先得，宽泛别名会抢走专属别名——
     「市井小火锅」先被川渝火锅的裸别名「火锅」捕获，回本取 22 而非它自己的 19。
-    改成按命中文本长度取最大，让「市井小火锅」压过「火锅」，且不依赖规则顺序。
+    改成按命中文本长度取最大。
+
+    2026-12-02：原来 alias 整体优先于 pattern，仍有漏网——
+    「市井小火锅(粤陈记型)」能被 hotpot_small 的别名「市井小火锅」（5 字）命中，
+    但 hotpot_sichuan 的别名「火锅」（2 字）在数组里更靠前，先到先得又回去了。
+    现在把 alias 与 pattern 的命中文本放在**同一个池子**里比长度，
+    「市井小火锅」5 字 > 「火锅」2 字 → 命中 hotpot_small。
     """
     import re
     best, best_len = None, 0
     c = code or ""
     for _pat, cfg in SPACE_BY_FORMAT:
-        al = cfg.get("aliases")
-        if not al:
-            continue
-        for m in re.finditer(al, c):
-            n = len(m.group(0))
-            if n > best_len:
-                best, best_len = cfg, n
+        for src in (cfg.get("aliases"), _pat):
+            if not src:
+                continue
+            for m in re.finditer(src, c):
+                n = len(m.group(0))
+                if n > best_len:
+                    best, best_len = cfg, n
     return best
 
 
@@ -338,9 +379,12 @@ def space_preset(code):
 
 
 def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
-    """按业态坪效基准估日营业额（选址阶段本来没有营业额，用它当基数并标为估算）。
+    """按业态基准估日营业额（选址阶段本来没有营业额，用它当基数并标为估算）。
 
-    口径：建筑面积 × 该业态每㎡月营收基准 ÷ 30。
+    两种口径，由 capacity_mode 决定：
+      · none（茶饮/档口等流量驱动）：常规日单量 × 客单价 —— **不经过面积**，
+        因为营业额由动线人流决定，5㎡ 与 100㎡ 的差异远小于位置差异。
+      · 其余：建筑面积 × 该业态每㎡月营收基准 ÷ 30。
     取坪效而不是「座位 × 翻台 × 客单价」，是因为坪效基准本身就是行业平均水位，
     且不依赖客单价与翻台两个额外假设，结果偏保守——不会把铺子估成能赚。
     """
@@ -350,9 +394,31 @@ def estimate_daily_revenue(code, area, space=None, overrides=None, fmt=None):
         a = float(area or 0)
     except (TypeError, ValueError):
         a = 0.0
+    cfg, mode, has_rps = space_profile(code or "")
+
+    # 流量驱动业态：营收锚是常规日单量，与面积无关
+    if mode == "none":
+        cups = (cfg or {}).get("baseline_cups_per_day")
+        if cups is None:
+            return None
+        tmin = (cfg or {}).get("tmin")
+        tmax = (cfg or {}).get("tmax")
+        unit = None
+        for src in (space.get("avg_ticket"), overrides.get("avg_ticket")):
+            try:
+                if src is not None and float(src) > 0:
+                    unit = float(src)
+                    break
+            except (TypeError, ValueError):
+                pass
+        if unit is None and tmin and tmax:
+            unit = (float(tmin) + float(tmax)) / 2
+        if not unit or unit <= 0:
+            return None
+        return round(float(cups) * unit, 2)
+
     if a <= 0:
         return 0.0
-    cfg, _mode, has_rps = space_profile(code or "")
     # 优先级：用户 overrides > space > 基准库精确匹配 > 业态规则。
     # 非餐饮且三处都没有 → 返回 None（调用方必须显式要营业额），绝不套餐饮兜底。
     rps_exact = _RPS_BY_FORMAT.get(fmt) if '_RPS_BY_FORMAT' in globals() else None
@@ -391,7 +457,14 @@ def compute_scenario(p, key, target):
     cash = gross - tax - fixed
     net = cash - amort
     contrib = p["gross_margin"] - p["tax_rate"]
-    be_rev = fixed / contrib if contrib > 0 else 0
+    # 毛利率 ≤ 税率时贡献率为负：每卖一元反而亏 (tax − gm)，固定成本永远收不回，
+    # 保本点不存在。返回 -1，含义是「这个数不存在」，**不是**「负一元」——
+    # 报告层负责渲染成「无法保本」，不能把 -1 当业务数据印出来。
+    # 也不能返回 0（0 会被读成「零营业额就保本」，把最差的生意写成最好的）。
+    # 2026-12-03 审计发现，与 TS 侧同源。
+    be_rev = fixed / contrib if contrib > 0 else -1
+    # 同上：现金净流 ≤ 0 或初始投入缺失时，回本周期算不出来，返回 -1
+    # （报告层渲染成「无法回本」），不能返回 0（会被读成「当月就回本」）。
     payback = p["initial_investment"] / cash if cash > 0 else -1
     acc_payback = p["initial_investment"] / net if net > 0 else -1
     roi = (net * 12) / p["initial_investment"] if p["initial_investment"] > 0 else 0
@@ -399,7 +472,7 @@ def compute_scenario(p, key, target):
     var = p["monthly_labor"] + p["monthly_other_fixed"]
     return {
         "revenue": r2(revenue), "net_profit": r2(net), "monthly_cash_flow": r2(cash),
-        "roi": r2(roi, 4), "breakeven_revenue_daily": r2(be_rev / 30),
+        "roi": r2(roi, 4), "breakeven_revenue_daily": (r2(be_rev / 30) if be_rev > 0 else -1),
         "payback_static_months": r2(payback, 1), "accounting_payback_months": r2(acc_payback, 1),
         "max_rent_breakeven": r2((gross - tax) / cf - var),
         "max_rent_target": r2((gross - tax - p["initial_investment"] / target) / cf - var),
@@ -500,18 +573,100 @@ def simulate_lease(p, area, lease, target, code, target_explicit):
     }
 
 
-def _util_rate_for(space, overrides):
-    """实用率：调用方显式给 > overrides > 参数源默认（0.641，广州商场铺实测）。"""
+TICKET_TOLERANCE = 0.25          # 客单价 vs 同城参考值的容差
+_TICKET_REF = None
+
+
+def ticket_reference():
+    """读 data/ticket-reference.json（各城市各业态参考客单价，键为 formatCode）。
+
+    缺文件返回 {}，调用方退回「业态 20 城区间」粗筛。
+    """
+    global _TICKET_REF
+    if _TICKET_REF is not None:
+        return _TICKET_REF
+    p = os.path.join(os.path.dirname(SPACE_PRESETS_FILE), "ticket-reference.json")
+    try:
+        with open(p, encoding="utf-8-sig") as fh:
+            _TICKET_REF = (json.load(fh).get("cities") or {})
+    except (OSError, ValueError):
+        _TICKET_REF = {}
+    return _TICKET_REF
+
+
+def ticket_check(code, ticket, city, tmin=None, tmax=None):
+    """客单价标签校验，返回 (ok, note)。三态：True / False / None（未提供）。
+
+    判据优先级：同城参考值 ± TICKET_TOLERANCE > 业态 20 城区间（粗筛）。
+    **不做产能推断**，所以 none / per_sqm / seat_turnover 三种产能模型都能用。
+    """
+    label = (space_profile(code)[0] or {}).get("label") or (code or "")
+    if ticket is None or ticket <= 0:
+        return None, "未提供客单价，客单价校验未计算"
+    city_ref = (ticket_reference().get(city or "") or {}).get(code or "") if city else None
+    if city_ref and city_ref > 0:
+        ok = abs(ticket / city_ref - 1) <= TICKET_TOLERANCE
+        note = "" if ok else (
+            f"客单价 {ticket:.0f} 元 vs {city}「{label}」参考 {city_ref:.0f} 元，"
+            f"差 {(ticket / city_ref - 1) * 100:.0f}%，超出 ±{TICKET_TOLERANCE * 100:.0f}% 容差带："
+            f"先确认业态归类，或本店确实是不同档次的店")
+        return ok, note
+    if tmin is None or tmax is None:
+        return None, "该业态未登记典型客单区间，客单价校验未计算"
+    ok = (float(tmin) <= ticket <= float(tmax))
+    note = "" if ok else (
+        f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元（20 城跨度）："
+        f"这是跨城范围的粗筛，不代表本城是否合理")
+    return ok, note
+
+
+def _util_rate_tiers():
+    """读参数源里按面积分档的实用率（2026-12-02）。缺省回落到 0.641。"""
+    try:
+        with open(SPACE_PRESETS_FILE, encoding="utf-8-sig") as fh:
+            d = json.load(fh)
+        t = (d.get("_area_basis") or {}).get("util_rate_tiers") or {}
+        return (
+            float(t.get("le_60") or _UTIL_RATE_DEFAULT),
+            float(t.get("le_150") or _UTIL_RATE_DEFAULT),
+            float(t.get("gt_150") or _UTIL_RATE_DEFAULT),
+        )
+    except (OSError, ValueError, TypeError):
+        return (_UTIL_RATE_DEFAULT, _UTIL_RATE_DEFAULT, _UTIL_RATE_DEFAULT)
+
+
+def util_rate_for_area(area_sqm):
+    """按建筑面积给实用率缺省：小店 0.70 / 中型 0.78 / 大店 0.85。
+
+    原来一律 0.641（广州商场铺样本），但 400㎡ 茶楼、500㎡ 酒楼多是街铺/独立楼，
+    实用率 0.80~0.90；一律套 0.641 会把座位低估约 30%，进而算出不可能的翻台率。
+    """
+    try:
+        a = float(area_sqm or 0)
+    except (TypeError, ValueError):
+        return _UTIL_RATE_DEFAULT
+    if a <= 0:
+        return _UTIL_RATE_DEFAULT
+    le60, le150, gt150 = _util_rate_tiers()
+    if a <= 60:
+        return le60
+    if a <= 150:
+        return le150
+    return gt150
+
+
+def _util_rate_for(space, overrides, area_sqm=None):
+    """实用率：调用方显式给 > overrides > 按面积分档的缺省。"""
     u = (space or {}).get("util_rate")
     if u is None:
         u = (overrides or {}).get("util_rate")
     if u is None:
-        u = _UTIL_RATE_DEFAULT
+        u = util_rate_for_area(area_sqm)
     try:
         u = float(u)
     except (TypeError, ValueError):
-        u = _UTIL_RATE_DEFAULT
-    return u if 0 < u <= 1 else _UTIL_RATE_DEFAULT
+        u = util_rate_for_area(area_sqm)
+    return u if 0 < u <= 1 else util_rate_for_area(area_sqm)
 
 
 # ── 翻台风险分级（v2.10.67）────────────────────────────────────────────
@@ -589,7 +744,7 @@ def grade_turnover_risk(turnover, normal_turnover, turnover_cap, label):
 
 
 def build_space(p, code, area, space, be_daily, target, overrides, catchment=None,
-                 revenue_basis="input"):
+                 revenue_basis="input", city=None):
     _profile, capacity_mode, _has_rps = space_profile(code)
     # 兜底/未建模披露：报告据此提示「用了通用参数，不是专属业态」
     _aliases_hit = bool(_profile and any(
@@ -634,17 +789,71 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         ticket = -1.0
     note = ""
     if ticket <= 0:
-        ticket = -1.0  # 与 TS 哨兵统一：-1 = 缺失（不是 0，0 会被报告写成「0 元｜匹配」）
+        # 与 TS 对齐：-1 表示「客单价缺失、校验不了」，不是「零元客单」。
+        # 不能填 0——0 会被报告写成「0 元｜匹配」，等于说客单价为零还能算匹配。
+        ticket = -1.0
     if not area or area <= 0:
         # 缺面积时也要说清「本来该走哪条模型」：非餐饮不该被写成「空间容量未计算」，
         # 它本来就不做座位评估，缺面积影响的是坪效与单方造价。
         return {"available": False, "capacity_mode": capacity_mode,
                 "note": ("未提供建筑面积，无法计算坪效与单方造价" if capacity_mode == "per_sqm"
                          else "未提供建筑面积，空间容量未计算"),
-                "util_rate": r2(_util_rate_for(space, overrides)),
+                "util_rate": r2(_util_rate_for(space, overrides, area)),
                 "dine_in_share": (0.0 if capacity_mode == "per_sqm" else 1.0),
                 "dine_in_revenue_daily": 0.0, "takeaway_revenue_daily": 0.0, "dine_in_customers": -1,
-                "breakeven_revenue_monthly": r2(be_daily * 30), "turnover_per_day": -1}
+                "breakeven_revenue_monthly": (r2(be_daily * 30) if be_daily > 0 else -1), "turnover_per_day": -1}
+
+    # 客单价是纯标签校验（ticket vs 业态 tmin/tmax + 同城参考），与是否给了实测营业额无关，
+    # 所以提到 none/per_sqm 两个分支之前算（v2.10.72 的同类修正在这里补齐：原来 none 分支
+    # 直接把 ticket_matches_format 写成 None，报告只能印「未校验」）。
+    ticket_matches, ticket_note = ticket_check(code, ticket, city,
+                                              cfg.get("tmin"), cfg.get("tmax"))
+
+    # 流量驱动业态（茶饮/档口等）：座位与坪效都不成立，营业额由动线截流 × 出杯/出单能力决定。
+    # 面积只用于租金单价与单方造价，不参与任何产能推断（2026-12-02 用户指出：
+    # 奶茶多以外带/外卖为主，5㎡ 卡在主动线出入口可日销上万，坪效同样算不准）。
+    if capacity_mode == "none":
+        tgt_rev_v = target_revenue_daily(p, target)
+        inps_v = p["initial_investment"] / area if area > 0 else 0
+        return {
+            "available": False,
+            "capacity_mode": "none",
+            "note": "该业态的营业额由点位截流力（L1~L5）与出杯能力决定，不由面积决定；"
+                    "座位与坪效都不做产能推断，只做财务门槛对账",
+            "area_sqm": r2(area), "util_rate": 1.0,
+            "indoor_area_sqm": r2(area), "kitchen_ratio": None, "kitchen_area_sqm": None,
+            "operating_area_sqm": r2(area),
+            "seats": None, "seat_source": "not_applicable", "seat_area_sqm": None,
+            "avg_ticket": ticket,
+            "daily_customers": r2(p["daily_revenue"] / ticket, 1) if ticket > 0 else None,
+            "dine_in_share": None, "dine_in_revenue_daily": None,
+            "takeaway_revenue_daily": None, "dine_in_customers": None,
+            "turnover_per_day": None, "breakeven_turnover_per_day": None,
+            "target_turnover_per_day": None, "target_daily_revenue": r2(tgt_rev_v),
+            "target_payback_months": int(target or 0),
+            "normal_turnover_per_day": None, "turnover_cap_per_day": None,
+            "implied_daily_revenue_normal": None, "revenue_vs_normal_ratio": None,
+            "input_consistency": "not_applicable",
+            "typical_ticket_min": cfg.get("tmin"), "typical_ticket_max": cfg.get("tmax"),
+            "ticket_matches_format": ticket_matches,
+            "ticket_note": ticket_note,
+            # 与 TS 侧同款哨兵：none 模式不判翻台风险、不判目标产能，
+            # 但字段要在——缺字段会让渲染层读到 undefined，比读到 not_evaluated 更危险。
+            "turnover_risk": "not_evaluated",
+            "turnover_risk_note": "该业态不做座位产能推断，翻台风险不参与评价",
+            "target_within_capacity": None,
+            # 坪效一律 None（报告读到 None 就不渲染坪效行）
+            "revenue_per_sqm_month": None,
+            "revenue_per_sqm_benchmark": None,
+            "breakeven_revenue_monthly": (r2(be_daily * 30) if be_daily > 0 else -1),
+            "breakeven_revenue_per_sqm_month": None,
+            "target_revenue_per_sqm_month": None,
+            "investment_per_sqm": r2(inps_v),
+            "warnings": [
+                "该业态不做座位与坪效产能推断：营业额由动线人流决定、与面积几乎无关",
+                "营业额请用「常规日单量 × 截流乘数」推：L1×1.30 / L2×1.10 / L3×1.00 / L4×0.65 / L5×0.15",
+            ],
+        }
 
     # 非餐饮：座位×翻台不成立，改走坪效对账；不产出任何座位/翻台/产能字段。
     if capacity_mode == "per_sqm":
@@ -669,12 +878,13 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             "normal_turnover_per_day": None, "turnover_cap_per_day": None,
             "implied_daily_revenue_normal": None, "revenue_vs_normal_ratio": None,
             "input_consistency": "not_applicable",
-            "typical_ticket_min": None, "typical_ticket_max": None,
-            "ticket_matches_format": None,
+            "typical_ticket_min": cfg.get("tmin"), "typical_ticket_max": cfg.get("tmax"),
+            "ticket_matches_format": ticket_matches,
+            "ticket_note": ticket_note,
             "revenue_per_sqm_month": r2(rps_v),
             "revenue_per_sqm_benchmark": (cfg.get("rps") if _has_rps else None),
-            "breakeven_revenue_monthly": r2(be_daily * 30),
-            "breakeven_revenue_per_sqm_month": r2(be_daily * 30 / area),
+            "breakeven_revenue_monthly": (r2(be_daily * 30) if be_daily > 0 else -1),
+            "breakeven_revenue_per_sqm_month": (r2(be_daily * 30 / area) if be_daily > 0 else -1),
             "target_revenue_per_sqm_month": r2(tgt_rev_v * 30 / area),
             "investment_per_sqm": r2(inps_v),
             "warnings": ["非餐饮业态：未计算座位数、翻台率与产能校验（座位×翻台是餐饮堂食专属模型）"],
@@ -684,10 +894,12 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     #   建筑面积 area --×util_rate--> 套内 indoor --> 前厅 operating（前厅 = 套内 − 后厨）
     #   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
     # 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
-    util_rate = _util_rate_for(space, overrides)
-    indoor = area * util_rate
-    kitchen = indoor * cfg["kitchen"]
-    operating = indoor - kitchen
+    util_rate = _util_rate_for(space, overrides, area)
+    # 先按 2 位小数落定（= 报告/JSON 里印出来的数），再往下一律用落定值推算，
+    # 否则「客户拿报告里的 663 ÷ 2.6」算出 255，引擎内部用 663.0000000000001 算出 254。
+    indoor = r2(area * util_rate)
+    kitchen = r2(indoor * cfg["kitchen"])
+    operating = r2(indoor - kitchen)
     seats_in = space.get("seats")
     if seats_in is None:
         seats_in = overrides.get("seats")
@@ -695,7 +907,10 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         seats = int(seats_in)
         seat_source = "input"
     else:
-        seats = int(operating // cfg["seat"]) if cfg["seat"] > 0 else 0
+        # 用 math.floor(operating / seat) 而不是 operating // seat：
+        # 663.0 // 2.6 在 IEEE754 下得 254（商是 254.99999999999997），而 663.0 / 2.6
+        # 印出来就是 255.0 —— 客户拿报告数字复算会和引擎差 1，且 TS 侧 Math.floor(663/2.6) 得 255。
+        seats = math.floor(operating / cfg["seat"] + 1e-9) if cfg["seat"] > 0 else 0
         seat_source = "derived"
     seats_known = seats > 0
 
@@ -728,12 +943,14 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
 
     implied = seats * cfg["turn"] * ticket
     ratio = (dine_revenue / implied) if implied > 0 else -1
-    be_turn = (be_daily * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
+    be_turn = ((be_daily * dine_share / ticket / seats)
+               if (ticket > 0 and seats_known and be_daily > 0) else None)
     tgt_rev = target_revenue_daily(p, target)
     tgt_turn = (tgt_rev * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
     tgt_rev_cash = target_revenue_daily_cash(p, target)
     tgt_turn_cash = (tgt_rev_cash * dine_share / ticket / seats) if (ticket > 0 and seats_known) else None
-    be_customers = (be_daily * dine_share / ticket) if ticket > 0 else None
+    be_customers = ((be_daily * dine_share / ticket)
+                    if (ticket > 0 and be_daily > 0) else None)
     rps = (p["daily_revenue"] * 30) / area
     inps = p["initial_investment"] / area
 
@@ -769,13 +986,10 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
 
     # 客单价标签校验与「营业额是否实测」无关：只比对 ticket 与业态典型区间。
     # v2.10.72：此前放在 not certified 分支里，导致「给了客单价却报未提供」的假陈述。
-    ticket_ok = None if ticket <= 0 else (tmin <= ticket <= tmax)
-    ticket_note = ""
-    if ticket <= 0:
-        ticket_note = "未提供客单价，客单价校验未计算"
-    elif not ticket_ok:
-        ticket_note = (f"客单价 {ticket:.0f} 元不在该业态典型区间 {tmin}~{tmax} 元："
-                       f"先确认业态归类再算，两类业态的产能基准不同")
+    # 2026-12-02：判据改「同城参考值 ± TICKET_TOLERANCE」优先。
+    # 原来用「20 城跨度的 min~max」，拿西安的 375 或上海的 600 去校验广州 Omakase 都说匹配。
+    label = cfg.get("label") or (code or "")
+    ticket_ok, ticket_note = ticket_matches, ticket_note
 
     # 目标翻台是否在业态物理上限内：只依赖成本 / 客单 / 座位，与实测营业额无关。
     # v2.10.72：此前 not certified 分支无条件写 False，与报告同行的「✅ 门槛在上限内」正面冲突。
@@ -873,8 +1087,8 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
             "label": band["label"],
         } if band else None),
         "revenue_per_sqm_month": r2(rps), "revenue_per_sqm_benchmark": cfg["rps"],
-        "breakeven_revenue_monthly": r2(be_daily * 30), "investment_per_sqm": r2(inps),
-        "breakeven_revenue_per_sqm_month": r2(be_daily * 30 / area),
+        "breakeven_revenue_monthly": (r2(be_daily * 30) if be_daily > 0 else -1), "investment_per_sqm": r2(inps),
+        "breakeven_revenue_per_sqm_month": (r2(be_daily * 30 / area) if be_daily > 0 else -1),
         "target_revenue_per_sqm_month": r2(tgt_rev * 30 / area),
         "defaults_used": defaults_used,
         "warnings": warns,
@@ -924,10 +1138,12 @@ def build_ratio_checks(p, code, area, overrides):
     return out
 
 
-def finance(params_raw, area=None, lease=None, space=None, target=None, catchment=None, overrides=None, code=""):
-    overrides = overrides or {}
+def finance(params_raw, area=None, lease=None, space=None, target=None, catchment=None,
+            overrides=None, code="", city=None, property_type=None):
+    overrides = dict(overrides or {})
     lease = lease or {}
-    space = space or {}
+    space = dict(space or {})
+    market_context = None
     p = dict(GENERIC_DEFAULTS)
     defaulted = []
     for k in PARAM_KEYS:
@@ -946,6 +1162,23 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
         p["tax_rate"] = float(overrides["tax_rate"])
     if overrides.get("amortization_months") is not None:
         p["amortization_months"] = float(overrides["amortization_months"])
+
+    # A 级市场数据只补业务模型默认值；月租/面积/初始投入仍必须由点位输入。
+    if city:
+        market_data = _load_local_market_data()
+        market_context = _build_market_context(
+            market_data["records"], city, code, property_type,
+        )
+        market_defaults = _market_defaults_from_context(market_context)
+        market_params = market_defaults["params"]
+        if "gross_margin" in defaulted and market_params.get("gross_margin"):
+            p["gross_margin"] = float(market_params["gross_margin"]["value"])
+            defaulted.remove("gross_margin")
+        for k, v in (market_defaults.get("space") or {}).items():
+            space.setdefault(k, v)
+        overrides = {**market_defaults["overrides"], **overrides}
+        if target is None and market_defaults.get("target_payback_months") is not None:
+            target = market_defaults["target_payback_months"]
 
     # 缺营业额：不拿通用占位值去算回本（会算出负的极限租金），改按面积产能估，
     # 并在台账里标明「估算」，让读者一眼看出这不是实测值。
@@ -994,7 +1227,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     cur_ratio = p["monthly_rent"] / base["revenue"] if base["revenue"] > 0 else 0
     verdict = "healthy" if cur_ratio <= h else ("watch" if cur_ratio <= w else "breach")
 
-    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment, revenue_basis=revenue_basis)
+    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment, revenue_basis=revenue_basis, city=city)
     lease_model = simulate_lease(p, area, lease, target, code, target is not None)
     checks = build_ratio_checks(p, code, area, overrides)
 
@@ -1027,12 +1260,21 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
         {"group": "财务", "metric": "月摊销", "formula": "初始投入 ÷ 摊销月数", "substituted": f"{p['initial_investment']} ÷ {p['amortization_months']}", "result": str(r2(p['initial_investment'] / max(1, p['amortization_months'])))},
         {"group": "财务", "metric": "月现金净流", "formula": "毛利 − 税费 − 固定成本（不含摊销）", "substituted": "见上", "result": str(base["monthly_cash_flow"])},
         {"group": "财务", "metric": "月净利（会计）", "formula": "现金净流 − 摊销", "substituted": "见上", "result": str(base["net_profit"])},
-        {"group": "财务", "metric": "保本日营业额", "formula": "月固定 ÷ (毛利率 − 税费率) ÷ 30", "substituted": "见上", "result": str(base["breakeven_revenue_daily"])},
+        # 保本日营业额：毛利率 − 税费率 ≤ 0 时分母为负或零，算式没有正解，
+        # 保本点不存在。结果不能印 -1（引擎内部约定值，用户看不懂），
+        # 也不能照算式硬算出个大负数（等于说「保本要负一千万元营业额」）。
+        # 算式照印（分母为负本身就是「为什么不成立」的证据），结果换「不存在」。
+        {
+            "group": "财务", "metric": "保本日营业额",
+            "formula": "月固定 ÷ (毛利率 − 税费率) ÷ 30（毛利率不高于税费率时无正解）",
+            "substituted": f"{r2(p['monthly_rent'] + p['monthly_labor'] + p['monthly_other_fixed'])} ÷ ({p['gross_margin']} − {p['tax_rate']}) ÷ 30",
+            "result": str(base["breakeven_revenue_daily"]) if base["breakeven_revenue_daily"] > 0 else "不存在",
+        },
         {"group": "财务", "metric": "回本（现金·月）", "formula": "初始投入 ÷ 现金净流", "substituted": f"{p['initial_investment']} ÷ {base['monthly_cash_flow']}", "result": str(base["payback_static_months"])},
         {"group": "财务", "metric": "回本（会计·月）", "formula": "初始投入 ÷ 会计净利", "substituted": f"{p['initial_investment']} ÷ {base['net_profit']}", "result": str(base["accounting_payback_months"])},
         {"group": "租金", "metric": "极限租金·保本", "formula": "(毛利 − 税费) ÷ 成本因子 − 人力 − 其他", "substituted": "见上", "result": str(base["max_rent_breakeven"])},
         {"group": "租金", "metric": "极限租金·目标回本", "formula": "(毛利 − 税费 − 投入÷目标月数) ÷ 成本因子 − 人力 − 其他", "substituted": f"目标 {target} 月", "result": str(base["max_rent_target"])},
-        {"group": "租金", "metric": "建议锚点", "formula": "基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）", "substituted": f"base 档 = {tgt_rents['base']:.2f}；保守档 {tgt_rents['pessimistic']:.2f} 仅作压力下限，不参与取值", "result": str(target_rent)},
+        {"group": "租金", "metric": "建议锚点", "formula": "基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）", "substituted": f"基准档 {tgt_rents['base']:.2f}；保守档 {tgt_rents['pessimistic']:.2f} 仅作压力下限，不参与取值", "result": str(target_rent)},
         {"group": "租金", "metric": "租售比", "formula": "月租金 ÷ 月营业额", "substituted": f"{p['monthly_rent']} ÷ {r2(rev)}", "result": f"{r2(cur_ratio*100,1)}%"},
     ]
 
@@ -1071,6 +1313,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
         "formula_trace": trace,
         "catchment_code": catchment.upper() if cap else "", "catchment_label": cap[0] if cap else "",
         "catchment_multiplier": cap[1] if cap else 1,
+        "market_context": market_context,
     }
 
 
@@ -1304,6 +1547,7 @@ def benchmark(city, fmt, **kw):
         return {"matched": False, "note": "未找到 data/benchmarks.json，先跑 import-benchmarks.py 生成"}
     with open(path, encoding="utf-8-sig") as f:
         rows = json.load(f)["rows"]
+    market_code = kw.get("market_format_code") or fmt
     _alias = resolve_alias(fmt)
     if _alias:
         fmt = _alias
@@ -1339,6 +1583,44 @@ def benchmark(city, fmt, **kw):
                 "note": (f"基准库没有「{city}」的数据，已覆盖城市：{'、'.join(avail)}。"
                          f"为避免误导，不自动套用其他城市——请补录该城市基准，"
                          f"或改用邻近城市并在此处写明来源。")}
+    used_facts = []
+    effective = dict(same)
+    metric_fields = {
+        "area_sqm": "area_sqm",
+        "investment_wan": "investment_wan",
+        "rent_wan": "rent_wan",
+        "avg_ticket": "avg_ticket",
+        "daily_customers": "daily_customers",
+        "revenue_wan": "revenue_wan",
+        "net_margin": "net_margin",
+        "payback_months": "payback_months",
+    }
+    local = _load_local_market_data()
+    market_data_version = "+".join(sorted({
+        d.get("data_version") for d in local.get("documents", []) if d.get("data_version")
+    }))
+    for metric, field in metric_fields.items():
+        fact = _resolve_market_value(
+            local["records"], city, metric, format_code=market_code,
+            require_eligible=True,
+        )
+        if fact:
+            effective[field] = fact.get("value")
+            used_facts.append((metric, fact))
+    used_fields = list(dict.fromkeys(metric for metric, _ in used_facts))
+    grade = "A" if used_facts else "B"
+    scope = max(
+        (fact.get("scope") for _, fact in used_facts),
+        key=lambda x: {"store": 5, "mall": 4, "business_area": 3, "district": 2, "citywide": 1}.get(x, 0),
+        default="citywide",
+    )
+    source_label = "；".join(sorted({fact.get("source") for _, fact in used_facts if fact.get("source")})) or "行业基准估算库"
+    sample_n = max((fact.get("sample_n") or 0 for _, fact in used_facts), default=0)
+    as_of = max((fact.get("published_at") or "" for _, fact in used_facts), default="")
+    fallback_reason = (
+        f"A 级覆盖：{'、'.join(used_fields)}；其余字段继续使用 B 级行业估算"
+        if used_facts else "该城市该业态没有可默认的 A 级记录，全部使用 B 级行业估算"
+    )
     compares = []
     def add(item, ours, bench, unit):
         if ours is None or not bench:
@@ -1348,18 +1630,21 @@ def benchmark(city, fmt, **kw):
         compares.append({"item": item, "ours": ours, "benchmark": bench, "deviation_pct": dev,
                          "unit": unit, "verdict": verdict,
                          "note": "在基准 ±30% 内" if verdict == "ok" else ("高于行业基准 30% 以上" if dev > 0 else "低于行业基准 30% 以上")})
-    add("建筑面积", kw.get("area"), same.get("area_sqm"), "㎡")
-    add("初始投资", kw.get("investment_wan"), same.get("investment_wan"), "万元")
-    add("月租金", kw.get("rent_wan"), same.get("rent_wan"), "万元")
-    add("客单价", kw.get("ticket"), same.get("avg_ticket"), "元")
-    add("月营业额", kw.get("revenue_wan"), same.get("revenue_wan"), "万元")
-    add("会计口径回本", kw.get("payback"), same.get("payback_months"), "月")
+    add("建筑面积", kw.get("area"), effective.get("area_sqm"), "㎡")
+    add("初始投资", kw.get("investment_wan"), effective.get("investment_wan"), "万元")
+    add("月租金", kw.get("rent_wan"), effective.get("rent_wan"), "万元")
+    add("客单价", kw.get("ticket"), effective.get("avg_ticket"), "元")
+    add("月营业额", kw.get("revenue_wan"), effective.get("revenue_wan"), "万元")
+    add("会计口径回本", kw.get("payback"), effective.get("payback_months"), "月")
     add("净利率", r2(kw["margin"] * 100, 1) if kw.get("margin") is not None else None,
-        r2(same["net_margin"] * 100, 1) if same.get("net_margin") else None, "%")
+        r2(effective["net_margin"] * 100, 1) if effective.get("net_margin") else None, "%")
     flagged = [c for c in compares if c["verdict"] != "ok"]
     return {"matched": True, "city": city, "matched_format": best, "sample_size": len(allrows),
             "payback_median": med, "payback_min": pbs[0] if pbs else 0, "payback_max": pbs[-1] if pbs else 0,
-            "benchmark": same, "compares": compares,
+            "benchmark": effective, "compares": compares,
+            "source_grade": grade, "source_label": source_label, "scope": scope,
+            "sample_n": sample_n, "as_of": as_of, "fallback_reason": fallback_reason,
+            "market_data_version": market_data_version,
             "note": (f"各项均在基准 ±30% 内" if not flagged else
                      f"有 {len(flagged)} 项偏离基准超过 30%：" + "、".join(f"{c['item']} {c['deviation_pct']:+.1f}%" for c in flagged))}
 
@@ -1386,23 +1671,28 @@ def selftest():
     chk("极限租金保本 379250", abs(b["max_rent_breakeven"] - 379250) < 1)
     chk("锚点取基准档 290361.11", abs(r["recommendation"]["target_rent"] - 290361.11) < 1)
     chk("距锚点为负（无需降）", r["recommendation"]["gap_to_target"] < 0)
-    # 套内口径后（v2.10.67）：1200㎡ 建筑 → 套内 769.2 → 后厨 269.2（占套内 35%）
-    # → 前厅 500 → ÷2.6 每座 = 192 座。旧口径给 278 座，是把后厨占比乘在建筑面积上、
-    # 又按建筑口径算前厅造成的虚高（多 45%）。
-    chk("套内面积 769.2（1200 × 实用率 0.641）",
-        abs(r["space_model"]["indoor_area_sqm"] - 769.2) < 0.1)
-    chk("后厨 269.2（占套内 35%，不再是占建筑）",
-        abs(r["space_model"]["kitchen_area_sqm"] - 269.2) < 0.1)
-    chk("座位数 192（前厅 500 ÷ 每座 2.6）", r["space_model"]["seats"] == 192)
-    chk("翻台 0.75 次/日（L2 截流后客流 143.5 ÷ 192 座）",
-        abs(r["space_model"]["turnover_per_day"] - 0.75) < 0.01)
+    # 面积口径链：1200㎡ 建筑 × 实用率 → 套内 → 后厨（占套内 32%）→ 前厅 → ÷2.6 每座。
+    # 2026-12-02 起实用率按面积分档（>150㎡ → 0.85，原来一律 0.641 会把座位低估约 30%）：
+    # 1200 × 0.85 = 1020 套内 → 后厨 326.4 → 前厅 693.6 → ÷2.6 = 266 座。
+    # 2026-12-03：后厨比 0.35 → 0.32（JGJ 64-2017 表4.1.4 大型餐馆厨房+库房 ≈28.6% 全店口径折算）。
+    chk("套内面积 1020（1200 × 大店实用率 0.85）",
+        abs(r["space_model"]["indoor_area_sqm"] - 1020.0) < 0.5)
+    chk("后厨 326.4（占套内 32%，不再是占建筑）",
+        abs(r["space_model"]["kitchen_area_sqm"] - 326.4) < 0.5)
+    chk("后厨折全店 27.2%（32% × 实用率 0.85）",
+        abs(r["space_model"]["kitchen_area_sqm"] / 1200 - 0.272) < 0.002)
+    chk("座位数 =266（前厅 693.6 ÷ 每座 2.6）",
+        r["space_model"]["seats"] == 266)
+    chk("翻台与座位同源（堂食客流 ÷ 266 座）",
+        abs(r["space_model"]["turnover_per_day"]
+            - r["space_model"]["dine_in_customers"] / 266) < 0.02)
     chk("面积产能校验通过（营收/常规产能 0.57 在正常区间）",
         r["space_model"]["input_consistency"] == "ok")
     chk("前厅面积 = 套内 − 后厨（500.0）",
         abs(r["space_model"]["operating_area_sqm"]
             - (r["space_model"]["indoor_area_sqm"] - r["space_model"]["kitchen_area_sqm"])) < 0.05)
-    chk("实用率默认 0.641（广州商场铺样本）",
-        abs(r["space_model"]["util_rate"] - 0.641) < 0.0001)
+    chk("实用率按面积分档（1200㎡ → 0.85）",
+        abs(r["space_model"]["util_rate"] - 0.85) < 0.0001)
     chk("翻台风险分级已产出（turnover_risk 非 unknown）",
         r["space_model"]["turnover_risk"] not in (None, "", "unknown"))
     chk("翻台五档基准已产出（alert_below ≤ normal_low ≤ normal_high ≤ max_real）",
@@ -1417,8 +1707,12 @@ def selftest():
                    catchment="L2", code="large_yuecai")
     chk("实用率可显式传入 0.85（套内 1020）",
         abs(r_st["space_model"]["indoor_area_sqm"] - 1020.0) < 0.1)
-    chk("实用率变大 → 座位变多（192 → 255）",
-        r_st["space_model"]["seats"] > r["space_model"]["seats"])
+    # 2026-12-02：默认实用率已按面积分档（1200㎡ → 0.85），再传 0.85 不再产生差异。
+    # 改为传 0.95（高于任何档位）验证「实用率↑ → 套内↑ → 座位↑」这条链仍在。
+    r_st2 = finance(P, area=1200, space={"avg_ticket": 230, "util_rate": 0.95},
+                    catchment="L2", code="large_yuecai")
+    chk("实用率变大 → 座位变多（0.85 → 0.95）",
+        r_st2["space_model"]["seats"] > r_st["space_model"]["seats"])
 
     # 通用餐饮兜底：命中「餐饮通用词」但没有细分规则 → 走兜底而非未建模
     r_gen = finance(P, area=120, space={"avg_ticket": 60}, code="restaurant")
@@ -1437,25 +1731,39 @@ def selftest():
         and r["space_model"]["takeaway_revenue_daily"] == 0.0)
     r_tea = finance(P, area=120, space={"avg_ticket": 21}, code="tea_drink")
     sm_tea = r_tea["space_model"]
-    chk("茶饮默认堂食占比 0.3（外带为主）", abs(sm_tea["dine_in_share"] - 0.3) < 1e-6)
-    chk("堂食+外带营收 = 总营收",
-        abs(sm_tea["dine_in_revenue_daily"] + sm_tea["takeaway_revenue_daily"] - P["daily_revenue"]) < 0.1)
-    # selftest 的 P 是 3 万日营业额，茶饮在 120㎡ 下仍超上限——
-    # 这里验证的是「拆分生效」：翻台 = 总客流×0.3 ÷ 座位（= 10.989），
-    # 而非具体档位（档位由另一组 1.2 万参数在 finance 测试里验）。
-    total_customers = P["daily_revenue"] / 21
-    chk("翻台只用堂食客流（总客流×占比÷座位）",
-        abs(sm_tea["turnover_per_day"] - total_customers * 0.3 / sm_tea["seats"]) < 0.01)
-    chk("翻台恰好是「不拆分」情形的 30%",
-        abs(sm_tea["turnover_per_day"] / (total_customers / sm_tea["seats"]) - 0.3) < 0.001)
-    chk("桌口径翻台与座口径同源（都按堂食）",
-        abs(sm_tea["turnover_tables_per_day"]
-            - sm_tea["turnover_per_day"] * sm_tea["seats"]
-            / (sm_tea["tables"] * sm_tea["table_size"])) < 0.2)
-    r_tea50 = finance(P, area=120, space={"avg_ticket": 21, "dine_in_share": 0.5}, code="tea_drink")
-    chk("调用方可覆盖堂食占比 0.5",
-        abs(r_tea50["space_model"]["dine_in_share"] - 0.5) < 1e-6
-        and r_tea50["space_model"]["turnover_per_day"] > sm_tea["turnover_per_day"])
+    # 2026-12-02：茶饮改为 capacity_mode='none'——座位与坪效都不成立。
+    # 旧断言验证的是「堂食占比 0.3 的拆分」，但茶饮根本不该走座位链：
+    # 多数门店没有座位或座位只是等候区，翻台率不反映经营。
+    chk("茶饮走 none 模式（不做座位与坪效产能推断）",
+        sm_tea["capacity_mode"] == "none" and sm_tea["available"] is False)
+    chk("茶饮不产座位/翻台/利用率",
+        sm_tea["seats"] is None and sm_tea["turnover_per_day"] is None
+        and sm_tea.get("utilization_pct") is None)
+    chk("茶饮不产坪效（分母是伪变量）",
+        sm_tea["revenue_per_sqm_month"] is None
+        and sm_tea["breakeven_revenue_per_sqm_month"] is None)
+    chk("茶饮仍给保本业绩与单方造价",
+        sm_tea["breakeven_revenue_monthly"] > 0 and sm_tea["investment_per_sqm"] > 0)
+    chk("茶饮 warning 说明营业额由截流力决定",
+        any("截流" in w or "面积" in w for w in sm_tea.get("warnings") or []))
+
+    # 堂食/外带拆分机制本身仍要有效——用快餐（dine_in_share 0.85）验证
+    r_ff = finance(P, area=120, space={"avg_ticket": 28}, code="chinese_fastfood")
+    sm_ff = r_ff["space_model"]
+    # 2026-12-02：不再断言 dine_in_share 的具体数值（它会随面积与产能上限夹定），
+    # 改为验证「拆分机制在位且份额合法」——0 < dine_in_share <= 1，且两个营收分量之和等于总营收。
+    chk("外带业态仍有堂食/外带拆分（快餐）",
+        sm_ff["capacity_mode"] == "seat_turnover"
+        and 0 < sm_ff["dine_in_share"] <= 1.0)
+    chk("堂食+外带营收 = 总营收（快餐）",
+        abs(sm_ff["dine_in_revenue_daily"] + sm_ff["takeaway_revenue_daily"]
+            - P["daily_revenue"]) < 0.1)
+    chk("翻台只用堂食客流（快餐：总客流×占比÷座位）",
+        abs(sm_ff["turnover_per_day"]
+            - (P["daily_revenue"] / 28) * sm_ff["dine_in_share"] / sm_ff["seats"]) < 0.01)
+    r_ff50 = finance(P, area=120, space={"avg_ticket": 28, "dine_in_share": 0.5}, code="chinese_fastfood")
+    chk("调用方可覆盖堂食占比 0.5（快餐）",
+        abs(r_ff50["space_model"]["dine_in_share"] - 0.5) < 1e-6)
     chk("比值校验 4 项", len(r["ratio_checks"]) == 4)
     chk("台账含截流力一行", any(x["item"] == "点位截流力" for x in r["assumption_ledger"]))
     chk("口径台账 ≥ 13 行", len(r["formula_trace"]) >= 13)
@@ -1816,6 +2124,8 @@ def main():
     ap.add_argument("--benchmarks", help="自定义基准库路径（默认 data/benchmarks.json）")
     ap.add_argument("--formats", help="自定义业态规则路径（默认 data/formats.json）")
     ap.add_argument("--text", help="rent 子命令：待识别的口语文本")
+    ap.add_argument("--property-type", choices=["mall", "street"], help="物业类型；商场实用率才可使用广州样本")
+    ap.add_argument("--market-format-code", help="A 级市场事实的业态 archetype，如 hotpot_small")
     a = ap.parse_args()
     def j(v, name):
         """参数入口：文件或内联 JSON。v2.10.69 起非法输入硬报错，绝不静默回退 {}。"""
@@ -1836,7 +2146,11 @@ def main():
     if a.cmd == "finance":
         raw = j(a.params, "--params")
         raw = raw.get("params", raw)
-        res = finance(raw, a.area, j(a.lease, "--lease"), j(a.space, "--space"), a.target, a.catchment, j(a.overrides, "--overrides"), a.format or "")
+        res = finance(
+            raw, a.area, j(a.lease, "--lease"), j(a.space, "--space"),
+            a.target, a.catchment, j(a.overrides, "--overrides"), a.format or "",
+            city=a.city, property_type=a.property_type,
+        )
     elif a.cmd == "crs":
         res = crs_guard(j(a.points), a.crs)
     elif a.cmd == "veto":
@@ -1865,7 +2179,8 @@ def main():
         res = benchmark(a.city or "", a.format or "", benchmarks_path=a.benchmarks,
                         area=a.area, investment_wan=a.investment_wan,
                         rent_wan=a.rent_wan, ticket=a.ticket, revenue_wan=a.revenue_wan,
-                        payback=a.payback, margin=a.margin)
+                        payback=a.payback, margin=a.margin,
+                        market_format_code=a.market_format_code)
 
     if isinstance(res, dict) and res.get("error"):
         print(json.dumps(res, ensure_ascii=False, indent=2))

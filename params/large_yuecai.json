@@ -14,5 +14,6 @@
   "typical_ticket_max": 400,
   "rent_escalation_pct": 0.03,
   "renovation_cycle_years": 5,
-  "renovation_cost_ratio": 0.25
+  "renovation_cost_ratio": 0.25,
+  "_physical_anchor_status": "未校准：space-presets.json 无同名预设，以下四项为估算值，须按本地实测修正"
 }

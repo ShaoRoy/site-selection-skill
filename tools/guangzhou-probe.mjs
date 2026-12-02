@@ -242,7 +242,9 @@ for (const kw of sweepList) {
       break
     }
     const batch = res.pois ?? []
-    kwTotal = Number(res.count ?? 0)
+    // count 只在第 1 页取：高德翻页越界时第 2 页起返回 count="0"，
+    // 每页都赋值会把第 1 页的真实总数覆盖成 0 → 覆盖率虚报 0%、数据质量误判 partial
+    if (page === 1) kwTotal = Number(res.count ?? 0)
     for (const p of batch) {
       const [lng, lat] = String(p.location).split(',').map(Number)
       // extensions=all 会带人均消费与评分——用来做"规模"分层，比猜店名可靠
@@ -353,7 +355,11 @@ const dedupe = mod.analyzePois([...amapPois, ...tencentPois], {
   crossSourceSameSpotM: 30,
   nameSimilarity: 0.6,
   categoryPattern: new RegExp(scene.pattern),
-  excludePattern: (process.env.EXCLUDE_NAME || scene.exclude) === undefined ? undefined : new RegExp(process.env.EXCLUDE_NAME || scene.exclude),
+  // 空串必须归一成 undefined：new RegExp('') 会匹配任何名字，把所有 POI 当「命中名称排除规则」剔光
+  excludePattern: (() => {
+    const src = process.env.EXCLUDE_NAME || scene.exclude
+    return src === undefined || src === '' ? undefined : new RegExp(src)
+  })(),
   excludeCategoryPattern: (() => {
     const src = process.env.EXCLUDE_CATEGORY || scene.exclude_category
     return src === undefined || src === '' ? undefined : new RegExp(src)

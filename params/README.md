@@ -10,6 +10,8 @@
 | `grid.json` | `scripts/grid-scan.py`（`--params`）、`tools/run-site.mjs` | 打分半径、权重、`k`、候选数、竞品词、额度门、采集切片 |
 | `large_yuecai.json` | `tools/run-site.mjs` | 大型粤菜业态的默认财务参数 |
 | `tea_house.json` | `tools/run-site.mjs` | 茶楼业态的默认财务参数 |
+| `mid_dining.json` | `tools/run-site.mjs` | 中式正餐标准档案的 B 级兜底参数 |
+| `tea_drink.json` | `tools/run-site.mjs` | 新式茶饮标准档案参数（与 tea_house 分离） |
 | `_template.json` | 人工参考 | 新建业态档时照抄结构 |
 
 ## 优先级与报错口径（v2.10.34 起）

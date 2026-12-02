@@ -13,6 +13,9 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { BENCH_FORMAT_MAP } from './market-config.mjs'
+import { buildMarketContext, defaultsFromMarketContext } from './market-defaults.mjs'
+import { loadLocalData } from './local-data.mjs'
 import { buildReport } from './report.mjs'
 import { parseSurveyText } from './survey-csv.mjs'
 
@@ -53,63 +56,11 @@ const resolveSiteTools = () => {
 }
 
 const PROFILES = new URL('../profiles/', import.meta.url)
-
-// 业态码 → 基准库业态名（TS 的 benchmarkCheck 只认库内正式名）
-const BENCH_FORMAT_MAP = {
-  large_yuecai: '高端中餐酒楼',
-  tea_house: '粤式茶楼早茶',
-  mid_dining: '中式正餐(川湘粤家常)',
-  fast_food: '中式快餐档口(黄焖鸡/沙县)',
-  tea_drink: '新式茶饮(霸王茶姬/茶百道)',
-  convenience: '早餐包子铺档口(15-30㎡)',
-  // 2026-11-08 新增三品类
-  wuhan_reganmian: '武汉热干面',
-  xiaolongbao: '小笼包(24小时营业)',
-  huntun: '馄饨店',
-  // 2026-11-30 新增火锅分段（benchmarks 库同名业态）
-  hotpot_small: '市井小火锅(粤陈记型)',
-  hotpot_sichuan: '重庆火锅(社区店)',
-  hotpot_other: '椰子鸡/粤式打边炉',
-  hotpot_skewer: '串串香/冷锅串串',
-  // 2026-12-02 按行业基准库补齐 38 个业态（params/profiles 同批生成，参数待用户修正）
-  ice_cream: '冰淇淋/酸奶专门店',
-  braised_snack: '卤味凉菜熟食档口',
-  canteen: '团餐/企事业食堂',
-  takeaway_only: '外卖纯店/幽灵厨房',
-  crayfish: '小龙虾夜宵店',
-  izakaya: '居酒屋',
-  tea_budget: '平价茶饮(蜜雪冰城型)',
-  dessert: '广式糖水铺',
-  japanese: '日料(中小/回转寿司)',
-  pizza: '比萨快餐(达美乐式)',
-  hotpot_big: '海底捞式大火锅',
-  fried_chicken: '炸鸡汉堡(华莱士式)',
-  bakery: '烘焙面包房',
-  grilled_fish: '烤鱼店(探鱼/江边城外)',
-  bbq: '烧烤堂食店',
-  roast_meat: '烧腊店/烧鹅饭',
-  pancake: '煎饼/手抓饼/臭豆腐档口',
-  coffee_shop: '独立精品咖啡店',
-  coffee_chain: '瑞幸/库迪咖啡联营',
-  community_kitchen: '社区食堂/长者饭堂',
-  coffee_premium: '精品咖啡(Manner/M Stand档口)',
-  rice_noodle: '肠粉店/粥铺早市',
-  buffet: '自助餐',
-  cake_dessert: '蛋糕/甜品专门店',
-  luosifen: '螺蛳粉专门店(柳州/好欢螺型)',
-  western: '西餐厅/牛排馆',
-  vietnamese: '越南河粉PHO/东南亚餐',
-  light_food: '轻食/沙拉健康餐',
-  bar: '酒吧/清吧/Livehouse',
-  suancai_fish: '酸菜鱼专门店(太二型)',
-  rice_plate: '隆江猪脚饭/海南鸡饭',
-  noodle: '面馆/粉面夫妻店',
-  korean_bbq: '韩式烤肉',
-  shunde: '顺德私房菜',
-  premade: '预制菜体验店',
-  high_japanese: '高端日料/Omakase',
-  tea_premium: '高端直营茶饮(奈雪型)',
-  duck_snack: '鸭脖卤味(绝味/周黑鸭档口)',
+const MARKET = loadLocalData()
+if (MARKET.errors.length > 0) {
+  console.error('❌ 本地市场数据校验失败：')
+  for (const e of MARKET.errors) console.error(`   ${e}`)
+  process.exit(1)
 }
 
 const args = new Map()
@@ -147,6 +98,16 @@ const loadTools = async () => {
   const stPath = resolveSiteTools()
   if (!stPath) throw new Error('找不到采集计算层（src/site-tools.ts 或 dsh/site-tools.ts）')
   tools = await import(new URL('file://' + stPath.replace(/\\/g, '/')))
+  // 同城客单价参考表：TS 侧无 fs 依赖，由这里读文件后注入。
+  // 缺文件不影响主流程——引擎会退回「业态 20 城区间」做粗筛。
+  try {
+    const refPath = new URL('../data/ticket-reference.json', import.meta.url)
+    if (existsSync(toPath(refPath)) && typeof tools.setTicketReference === 'function') {
+      tools.setTicketReference(JSON.parse(readFileSync(toPath(refPath), 'utf8')))
+    }
+  } catch (error) {
+    console.warn(`⚠️ 客单价参考表加载失败：${error.message}（退回业态区间粗筛）`)
+  }
   return tools
 }
 
@@ -275,7 +236,12 @@ async function runOne(address, surveyPath) {
     .slice(0, 14) || 'point'
   // 目录名与报告文件名统一成「坐标名-品类」，如 北京国贸大酒店-小笼包（2026-11-09 用户要求）
   // 品类短名 = profile.name 去掉括号里的面积说明
-  const _shortLabel = String(profile?.name ?? slug).replace(/[（(].*?[)）]/g, '').trim() || slug
+  // 斜杠与反斜杠必须换掉：业态名可能写成「面馆/粉面」，直接拼进路径会被当成子目录
+  const _shortLabel = String(profile?.name ?? slug)
+    .replace(/[（(].*?[)）]/g, '')
+    .replace(/[\\/]+/g, '-')
+    .replace(/[:*?"<>|]/g, '')
+    .trim() || slug
   const briefName = `${addrSlug}-${_shortLabel}`
   const dir = new URL(`${briefName}/`, OUT)
   mkdirSync(dir, { recursive: true })
@@ -323,8 +289,11 @@ async function runOne(address, surveyPath) {
     console.error('⚠️ 找不到 demand-fetch.py（tools/ 与 scripts/ 都没有），跳需求侧采集')
     return false
   }
+  // shell: true 会把每个参数直接拼进命令行、不做转义——本机项目路径含空格
+  // （F:\Claude Roy\...），脚本路径会被截成 F:\Claude，Python 报 can't open file。
+  // 不带 shell 时 Node 自己处理转义，跨平台也更稳。
   const r = spawnSync('python', [demandScript, address, '--radius', '3000', '--out', `survey/demand/${outName}`], {
-          cwd: toPath(new URL('..', import.meta.url)), encoding: 'utf8', shell: true,
+          cwd: toPath(new URL('..', import.meta.url)), encoding: 'utf8',
         })
         const tail = String(r.stdout ?? '').trim().split('\n').slice(-6).join('\n')
         if (existsSync(outPath)) console.log(`需求侧代理：采集完成 → ${outName}`)
@@ -431,6 +400,16 @@ async function runOne(address, surveyPath) {
         data.catchment = { code: lv, source: '现场判定' }
         console.log(`点位截流力：${lv}（现场判定）`)
       }
+      // 业态 × 截流等级适配矩阵：读 data/catchment-matrix.json（由 _build_matrix.mjs 生成）。
+      // 缺文件不影响主流程——报告对应段落会自动跳过。
+      try {
+        const cmPath = new URL('../data/catchment-matrix.json', import.meta.url)
+        if (existsSync(toPath(cmPath))) {
+          data.catchmentMatrix = JSON.parse(readFileSync(toPath(cmPath), 'utf8'))
+        }
+      } catch (error) {
+        console.warn(`⚠️ 截流矩阵读取失败：${error.message}（报告跳过该段）`)
+      }
       // 需求侧代理指标已在前面按地址自动匹配，这里不再重复加载（避免覆盖与重复日志）
       const mod = await loadTools()
       console.log('\n──────── ③ 否决判定 + 财务测算 ────────')
@@ -513,6 +492,32 @@ async function runOne(address, surveyPath) {
           } else if (storeId !== '') {
             console.log(`单店参数：未找到 params/${storeId}.json（按业态默认值测算，这不是错误）`)
           }
+          const KNOWN_CITIES = ['北京', '上海', '广州', '深圳', '佛山', '重庆', '成都', '杭州', '武汉', '苏州', '西安', '南京', '长沙', '天津', '青岛', '宁波', '东莞', '郑州', '合肥', '昆明']
+          const city = survey.meta.city ?? KNOWN_CITIES.find((c) => String(data.address ?? '').includes(c)) ?? ''
+          const propertyType = String(
+            survey.meta.property_type
+            ?? survey.fields?.property_type?.value
+            ?? (/商场|广场|购物中心|mall/i.test(String(data.address ?? '')) ? 'mall' : ''),
+          ).toLowerCase()
+          const marketContext = buildMarketContext(MARKET.records, {
+            city,
+            formatCode,
+            propertyType,
+          })
+          const marketDefaults = defaultsFromMarketContext(marketContext)
+          data.market_context = marketContext
+          if (marketDefaults.params.gross_margin && survey.params.gross_margin === undefined) {
+            survey.params.gross_margin = marketDefaults.params.gross_margin
+          }
+          const paramIsStore = hitParam !== undefined
+            && toPath(hitParam).toLowerCase().endsWith(`/params/${storeId}.json`.toLowerCase())
+          overrides = paramIsStore
+            ? { ...marketDefaults.overrides, ...(overrides ?? {}) }
+            : { ...(overrides ?? {}), ...marketDefaults.overrides }
+          if (Object.keys(overrides).length === 0) overrides = undefined
+          if (overrides && !paramIsStore) {
+            overrides.param_source ??= `A 级市场数据（${city || '未知城市'} ${formatCode}）`
+          }
           // 面积、客单、租期：从调研表字段里取，缺省就不传（财务会自己披露缺省项）
           const numField = (key) => {
             const raw = survey.fields?.[key]?.value ?? survey.params?.[key]?.value
@@ -525,6 +530,8 @@ async function runOne(address, surveyPath) {
           data.finance = await mod.financialCalcTool.execute({
             store_id: storeId,
             format_code: formatCode,
+            ...(city ? { city } : {}),
+            ...(['mall', 'street'].includes(propertyType) ? { property_type: propertyType } : {}),
             params: survey.params,
             ...(overrides ? { overrides } : {}),
             ...(areaVal !== undefined ? { area_sqm: areaVal } : {}),
@@ -532,9 +539,14 @@ async function runOne(address, surveyPath) {
             // 就会污染「只改业态」的对照测试。调研表给了 seats 就以它为准。
             ...((() => {
               const seatsVal = numField('seats')
+              // 实用率必须透传：城市默认 0.641 来自广州商场铺样本，街铺实际 0.80~0.90，
+              // 不透传会让调研表里填的 util_rate 被静默忽略，座位数被系统性低估
+              const utilVal = numField('util_rate')
               const spaceRaw = {
+                ...marketDefaults.space,
                 ...(ticketVal !== undefined ? { avg_ticket: ticketVal } : {}),
                 ...(seatsVal !== undefined ? { seats: seatsVal } : {}),
+                ...(utilVal !== undefined ? { util_rate: utilVal } : {}),
               }
               return Object.keys(spaceRaw).length > 0 ? { space: spaceRaw } : {}
             })()),
@@ -543,7 +555,10 @@ async function runOne(address, surveyPath) {
             // 做「只换业态」的对照测试时，用调研表显式锁定它，避免业态差异混进锚点
             ...(() => {
               const tp = numField('target_payback_months')
-              return tp !== undefined ? { target_payback_months: tp } : {}
+              const marketTp = marketDefaults.targetPaybackMonths
+              return tp !== undefined
+                ? { target_payback_months: tp }
+                : (Number.isFinite(marketTp) ? { target_payback_months: marketTp } : {})
             })(),
             // 点位截流力：现场判定后填在调研表里（L1–L5），决定客流乘数
             ...(() => {
@@ -561,8 +576,6 @@ async function runOne(address, surveyPath) {
           )
 
           // 行业基准对标：城市 + 业态能从地址/档案里认出来就跑
-          const KNOWN_CITIES = ['北京', '上海', '广州', '深圳', '佛山', '重庆', '成都', '杭州', '武汉', '苏州', '西安', '南京', '长沙', '天津', '青岛', '宁波', '东莞', '郑州', '合肥', '昆明']
-          const city = survey.meta.city ?? KNOWN_CITIES.find((c) => String(data.address ?? '').includes(c)) ?? ''
           const formatLabel = survey.meta.format_name ?? profile.name ?? formatCode
           if (city !== '' && base) {
             try {
@@ -570,11 +583,14 @@ async function runOne(address, surveyPath) {
               data.benchmark = await mod.benchmarkCheckTool.execute({
                 city,
                 format: BENCH_FORMAT_MAP[formatCode] ?? formatCode,
+                market_format_code: formatCode,
                 ...(Number.isFinite(pv('initial_investment')) ? { initial_investment_wan: pv('initial_investment') / 10000 } : {}),
                 ...(Number.isFinite(pv('monthly_rent')) ? { monthly_rent_wan: pv('monthly_rent') / 10000 } : {}),
                 ...(Number.isFinite(pv('daily_revenue')) ? { daily_revenue_wan: (pv('daily_revenue') * 30) / 10000 } : {}),
                 ...(Number.isFinite(Number(survey.fields?.area_sqm?.value)) ? { area_sqm: Number(survey.fields.area_sqm.value) } : {}),
-                ...(Number.isFinite(Number(survey.space?.avg_ticket)) ? { avg_ticket: Number(survey.space.avg_ticket) } : {}),
+                ...(Number.isFinite(Number(data.finance?.space_model?.avg_ticket)) && Number(data.finance.space_model.avg_ticket) > 0
+                  ? { avg_ticket: Number(data.finance.space_model.avg_ticket) }
+                  : {}),
                 ...(base.accounting_payback_months > 0 ? { accounting_payback_months: base.accounting_payback_months } : {}),
                 ...(base.revenue > 0 ? { net_margin: base.net_profit / base.revenue } : {}),
               })

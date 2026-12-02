@@ -1,37 +1,46 @@
-# 本地数据位（用户可长期维护）
+# 本地市场数据位
 
-这里放**你自己调取的官方公开数据**。项目不写爬虫、不主动抓取，更新完全由你决定。
+`local/<城市>.json` 是唯一可编辑的 A 级市场数据源。
+`data/benchmarks.json` 是 B 级行业估算库，两者不能互相覆盖或混写。
 
-## 为什么要单独放
+## 数据等级
 
-`data/benchmarks.json` 是「1 列行业基数 × 城市系数缩放」的**估算库**（`data_basis=scaled_estimate`），
-不是各城市实测值。以前把实测数据混进去，只能靠 `data_basis_note` 里一段自然语言说明，
-机器读不出哪个城市、哪个字段是实测，报告也无法标注来源。这里把实测层独立出来。
-
-> ⚠️ `data/cities.json` 以**广州 = 1.00** 为缩放基数，其他城市按系数推算。
-> **不要直接改那个文件的广州数值**——会连带改动其余 19 城。本地数据按城市隔离，只做覆盖，不回写基数。
-
-## 怎么加一个城市
-
-1. 复制 `_template.json` 为 `<城市>.json`（如 `changsha.json`）。
-2. 在 `records` 里逐条填；字段含义见模板 `_字段`，可用指标键见 `_可用指标`。
-3. 每条必须写 `source` 与 `published_at`；没有链接就把 `source_url` 留空字符串。
-4. 示例文件 `guangzhou.json` 里带 `example: true` 的记录**不参与计算**，替换成真实数据后删掉该标记。
-5. 跑 `node tools/local-data.mjs --check` 校验结构（CI 也会跑）。
-
-## 取值优先级
-
-| 级别 | 来源 | 报告里怎么标 |
+| 等级 | 含义 | 运行方式 |
 |---|---|---|
-| **A** | 本地实测 / 官方公布（本目录） | 「本地数据位 · 来源 X · 发布于 YYYY-Qn（可能滞后）」 |
-| **B** | 内置行业基准（benchmarks.json / POI 检索值） | 「行业基准 / 检索值，估算」 |
-| **C** | 模型估算 | 「含模型假设，仅供参考」 |
-| **D** | 占位默认值 | 「占位值，结论无意义，须补实际值」 |
+| A | 已审核的本地实测、一手谈铺、官方统计或公开市场样本 | 满足范围、有效期、样本量与 `eligible_as_default` 后可覆盖业务默认值 |
+| B | `data/benchmarks.json` 行业估算 | A 不可用时兜底 |
+| C | 模型反推或用户经验参数 | A/B 不可用时兜底 |
+| D | 占位值 | 报告中必须明确不可用于判断 |
 
-查不到就逐级回落，报告显示本次实际命中的等级。
+点位显式输入优先级最高。月租、面积和初始投入只能来自具体点位，不从 A 级城市均值自动补齐。
 
-## 边界
+## v2 必填字段
 
-- **只收官方公开统计与公开市场数据**（统计公报、住建/商务部门公开数据、公开市场报告）。
-- **不收自家门店经营数据**。真实经营反馈结构性拿不到，不作为待办或立项依据。
-- 官方数据有延后或不准确，但优于猜与估算；因此每条都带 `published_at`，报告如实显示数据年份，不假装实时。
+`city`、`format_code`、`metric`、`scope`、`unit`、`source`、`source_kind`、
+`published_at`、`collected_at`、`confidence`、`sample_n`、`eligible_as_default`、`primary`。
+
+统计记录同时保存 `stats`：`sample_n / median / p25 / p75 / min / max`。
+
+## 范围优先级
+
+`store > mall > business_area > district > citywide`
+
+同一城市、业态、指标、范围和物业类型下只允许一条 `primary: true`。
+
+## 口径要求
+
+- 商场铺租金与实用率必须写 `property_type: "mall"`；街铺不得套用商场样本。
+- 实用面积单价写 `area_basis: "nfa"`，建筑面积写 `area_basis: "gfa"`，不明写 `unknown`。
+- 租金是否含管理费写 `includes_management_fee` 与 `rent_basis`。
+- `eligible_as_default: true` 只表示“可作运行时默认值”，不是“样本一定充分”；需同时给出 `sample_n`。
+- 原始项目名、具体铺号、逐铺租金及原始抓取页面留在项目外部，不进入发布包。
+
+## 校验与导入
+
+```powershell
+node tools/local-data.mjs --check
+node tools/import-market-data.mjs --in=local/market-import-template.csv --out=local/guangzhou.json
+node tools/build-market-data.mjs
+```
+
+Excel 可先另存为 UTF-8 CSV。XLSX 导入需在开发环境安装 `xlsx`。

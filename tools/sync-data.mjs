@@ -18,7 +18,7 @@
  * 注意：--from-json 会重写 benchmark-data.ts 的 BENCH_ROWS / BENCH_CITIES / BENCH_CATEGORIES，
  *       BENCH_FORMATS 与 CITY_BASELINES 里的中文名需要人工维护，脚本只保证不丢行。
  */
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -35,7 +35,10 @@ const FROM_JSON = args.has('--from-json')
 
 /** 需要同步的数据文件：源 → 目标列表 */
 const TARGETS = []
-for (const f of ['benchmarks.json', 'cities.json', 'formats.json']) {
+for (const f of [
+  'benchmarks.json', 'cities.json', 'formats.json', 'space-presets.json',
+  'site-criteria.json', 'calibration/guangzhou-2024q4.json',
+]) {
   const src = join(W, 'data', f)
   TARGETS.push({
     name: `data/${f}`,
@@ -43,11 +46,24 @@ for (const f of ['benchmarks.json', 'cities.json', 'formats.json']) {
     dests: [join(S1, 'data', f), join(S3, 'data', f)],
   })
 }
+for (const f of ['README.md', '_template.json', 'guangzhou.json', 'market-import-template.csv']) {
+  const src = join(W, 'local', f)
+  TARGETS.push({
+    name: `local/${f}`,
+    src,
+    dests: [join(S1, 'local', f), join(S3, 'local', f)],
+  })
+}
 // TS 侧：工作副本 → 03 源树 → 已挂载的插件目录
 TARGETS.push({
   name: 'dsh/benchmark-data.ts',
   src: join(W, 'dsh', 'benchmark-data.ts'),
   dests: [join(S3, 'dsh', 'benchmark-data.ts'), join(PLUGIN, 'benchmark-data.ts')],
+})
+TARGETS.push({
+  name: 'dsh/market-data.ts',
+  src: join(W, 'dsh', 'market-data.ts'),
+  dests: [join(S3, 'dsh', 'market-data.ts'), join(PLUGIN, 'market-data.ts')],
 })
 
 const sha = (p) => {
@@ -76,15 +92,26 @@ for (const t of TARGETS) {
   const srcBuf = readFileSync(t.src)
   console.log(`\n${t.name}  源 ${brief(t.src)}`)
   for (const d of t.dests) {
+    const optional = d.startsWith(PLUGIN)
     const ok = existsSync(d)
     const identical = ok && readFileSync(d).equals(srcBuf)
     const mark = identical ? '✅ 一致' : (ok ? '❌ 不同' : '⚠️ 缺失')
-    console.log(`  ${mark}  ${d.replace(UP, '<upload>').replace(process.env.USERPROFILE ?? '', '~')}  ${brief(d)}`)
+    console.log(`  ${mark}  ${d.replace(UP, '<upload>').replace(process.env.USERPROFILE ?? '', '~')}  ${brief(d)}${optional ? '（可选安装位）' : ''}`)
     if (!identical) {
+      if (optional) {
+        if (!CHECK) {
+          try {
+            copyFileSync(t.src, d)
+            console.log('        → 已写入可选安装位')
+          } catch (error) {
+            console.log(`        ℹ️  安装位不可写，跳过：${error.code || error.message}`)
+          }
+        }
+        continue
+      }
       if (!CHECK) {
         if (!existsSync(dirname(d))) {
-          console.log(`        目录不存在，跳过（该包可能不含此类文件）`)
-          continue
+          mkdirSync(dirname(d), { recursive: true })
         }
         copyFileSync(t.src, d)
         console.log(`        → 已写入`)

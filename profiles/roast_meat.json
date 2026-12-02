@@ -2,14 +2,14 @@
   "name": "烧腊店/烧鹅饭",
   "archetype": "roast_meat",
   "params": "roast_meat",
-  "category_pattern": "烧腊店/烧鹅饭|烧腊|烧鹅|叉烧",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "烧腊店/烧鹅饭",
     "烧腊",
     "烧鹅",
-    "叉烧"
+    "叉烧",
+    "烧味"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -34,7 +34,7 @@
   "segments": [
     {
       "key": "roast_meat",
-      "match": "烧腊店/烧鹅饭",
+      "match": "烧腊|烧鹅|叉烧|烧味",
       "label": "烧腊店/烧鹅饭"
     },
     {

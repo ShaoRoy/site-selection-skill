@@ -1,0 +1,2890 @@
+{
+  "_doc": "业态 × 截流等级 适配矩阵。判据：该业态在广州基准行的「月租金 ÷ 月营业额」（即租售比），叠加截流乘数后与该业态自己的健康线/警戒线比较。state: fit(≤健康线) / tight(健康线~警戒线) / unfit(>警戒线)。",
+  "_basis": "营业额 × mult，租金 × sqrt(mult)。好位置营业额涨得比租金快（这是好位置值得抢的原因）；L5 死角位营业额掉到 15%，租金却降不到 15%（房东有心理底价、物业费不随客流变），所以租售比必然恶化。若租金也乘 mult，租售比会恒等于基准、矩阵失去区分度（2026-12-03 修正）。",
+  "_levels": [
+    {
+      "code": "L1",
+      "label": "顶级截流（千分点）",
+      "multiplier": 1.3
+    },
+    {
+      "code": "L2",
+      "label": "强截流（A 类点）",
+      "multiplier": 1.1
+    },
+    {
+      "code": "L3",
+      "label": "中等截流（B 类点·行业基准）",
+      "multiplier": 1.0
+    },
+    {
+      "code": "L4",
+      "label": "弱截流（C 类点）",
+      "multiplier": 0.65
+    },
+    {
+      "code": "L5",
+      "label": "极低截流（D 类点）",
+      "multiplier": 0.15
+    }
+  ],
+  "_disclaimer": "这是租售比对照，不是经营建议；实际成败取决于运营、竞争与租金谈判。",
+  "rows": [
+    {
+      "format": "中式快餐档口(黄焖鸡/沙县)",
+      "key": "chinese_fastfood",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 3750.0,
+      "baseline_rent_monthly": 1.2,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4875.0,
+          "rent_monthly": 1.368,
+          "rent_ratio": 0.0936,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4125.0,
+          "rent_monthly": 1.259,
+          "rent_ratio": 0.1017,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3750.0,
+          "rent_monthly": 1.2,
+          "rent_ratio": 0.1067,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2438.0,
+          "rent_monthly": 0.967,
+          "rent_ratio": 0.1323,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 562.0,
+          "rent_monthly": 0.465,
+          "rent_ratio": 0.2754,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "中式正餐(川湘粤家常)",
+      "key": "traditional_chinese",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7500.0,
+      "baseline_rent_monthly": 4.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 9750.0,
+          "rent_monthly": 4.561,
+          "rent_ratio": 0.1559,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 8250.0,
+          "rent_monthly": 4.195,
+          "rent_ratio": 0.1695,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7500.0,
+          "rent_monthly": 4.0,
+          "rent_ratio": 0.1778,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 4875.0,
+          "rent_monthly": 3.225,
+          "rent_ratio": 0.2205,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1125.0,
+          "rent_monthly": 1.549,
+          "rent_ratio": 0.459,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "串串香/冷锅串串",
+      "key": "chuanchuan",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 5500.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 7150.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.1063,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 6050.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.1156,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 5500.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.1212,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 3575.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.1503,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 825.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.313,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "冰淇淋/酸奶专门店",
+      "key": "ice_cream",
+      "mode": "none",
+      "baseline_revenue_daily": 2500.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3250.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.1754,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 2750.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.1907,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2500.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.2,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1625.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.2481,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 375.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.5164,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "卤味凉菜熟食档口",
+      "key": "braised_snack",
+      "mode": "per_sqm",
+      "baseline_revenue_daily": 2800.0,
+      "baseline_rent_monthly": 1.2,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3640.0,
+          "rent_monthly": 1.368,
+          "rent_ratio": 0.1253,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3080.0,
+          "rent_monthly": 1.259,
+          "rent_ratio": 0.1362,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2800.0,
+          "rent_monthly": 1.2,
+          "rent_ratio": 0.1429,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1820.0,
+          "rent_monthly": 0.967,
+          "rent_ratio": 0.1772,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 420.0,
+          "rent_monthly": 0.465,
+          "rent_ratio": 0.3689,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "团餐/企事业食堂",
+      "key": "canteen",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 10000.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 13000.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.0877,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 11000.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.0953,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 10000.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.1,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 6500.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.124,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1500.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.2582,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "外卖纯店/幽灵厨房",
+      "key": "takeaway_only",
+      "mode": "per_sqm",
+      "baseline_revenue_daily": 5000.0,
+      "baseline_rent_monthly": 1.0,
+      "rent_ratio_healthy": 0.1,
+      "rent_ratio_warning": 0.16,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 6500.0,
+          "rent_monthly": 1.14,
+          "rent_ratio": 0.0585,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 5500.0,
+          "rent_monthly": 1.049,
+          "rent_ratio": 0.0636,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 5000.0,
+          "rent_monthly": 1.0,
+          "rent_ratio": 0.0667,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 3250.0,
+          "rent_monthly": 0.806,
+          "rent_ratio": 0.0827,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 750.0,
+          "rent_monthly": 0.387,
+          "rent_ratio": 0.1721,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "小笼包/汤包",
+      "key": "xiaolongbao",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 4050.0,
+      "baseline_rent_monthly": 0.8,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5265.0,
+          "rent_monthly": 0.912,
+          "rent_ratio": 0.0577,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4455.0,
+          "rent_monthly": 0.839,
+          "rent_ratio": 0.0628,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4050.0,
+          "rent_monthly": 0.8,
+          "rent_ratio": 0.0658,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2633.0,
+          "rent_monthly": 0.645,
+          "rent_ratio": 0.0817,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 608.0,
+          "rent_monthly": 0.31,
+          "rent_ratio": 0.17,
+          "state": "tight"
+        }
+      ]
+    },
+    {
+      "format": "小龙虾夜宵店",
+      "key": "crayfish",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7700.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 10010.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.0759,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 8470.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.0826,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7700.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.0866,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 5005.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.1074,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1155.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.2235,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "居酒屋",
+      "key": "izakaya",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 6000.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 7800.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.1462,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 6600.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.1589,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 6000.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.1667,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 3900.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.2067,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 900.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.4303,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "市井小火锅(粤陈记型)",
+      "key": "hotpot_small",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 12000.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 15600.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.0609,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 13200.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.0662,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 12000.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.0694,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 7800.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.0861,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1800.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.1793,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "平价茶饮(蜜雪冰城型)",
+      "key": "tea_budget",
+      "mode": "none",
+      "baseline_revenue_daily": 3000.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.15,
+      "rent_ratio_warning": 0.2,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3900.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.1462,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3300.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.1589,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3000.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.1667,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1950.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.2067,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 450.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.4303,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "广式糖水铺",
+      "key": "dessert",
+      "mode": "none",
+      "baseline_revenue_daily": 1800.0,
+      "baseline_rent_monthly": 1.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 2340.0,
+          "rent_monthly": 1.14,
+          "rent_ratio": 0.1624,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 1980.0,
+          "rent_monthly": 1.049,
+          "rent_ratio": 0.1766,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 1800.0,
+          "rent_monthly": 1.0,
+          "rent_ratio": 0.1852,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1170.0,
+          "rent_monthly": 0.806,
+          "rent_ratio": 0.2297,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 270.0,
+          "rent_monthly": 0.387,
+          "rent_ratio": 0.4781,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "新式茶饮(霸王茶姬/茶百道)",
+      "key": "tea_drink",
+      "mode": "none",
+      "baseline_revenue_daily": 4500.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.15,
+      "rent_ratio_warning": 0.2,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5850.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.1624,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4950.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.1766,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4500.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.1852,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2925.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.2297,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 675.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.4781,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "日料(中小/回转寿司)",
+      "key": "japanese",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 9000.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 11700.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.0975,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 9900.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.1059,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 9000.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.1111,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 5850.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.1378,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1350.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.2869,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "早餐包子铺档口(15-30㎡)",
+      "key": "breakfast_baozi",
+      "mode": "none",
+      "baseline_revenue_daily": 2160.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 2808.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.203,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 2376.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.2207,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2160.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.2315,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1404.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.2871,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 324.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.5977,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "椰子鸡/粤式打边炉",
+      "key": "coconut_chicken",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 9000.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 11700.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.0975,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 9900.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.1059,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 9000.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.1111,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 5850.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.1378,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1350.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.2869,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "武汉热干面",
+      "key": "wuhan_reganmian",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 3347.0,
+      "baseline_rent_monthly": 0.8,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.16,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4351.0,
+          "rent_monthly": 0.912,
+          "rent_ratio": 0.0699,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3681.0,
+          "rent_monthly": 0.839,
+          "rent_ratio": 0.076,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3347.0,
+          "rent_monthly": 0.8,
+          "rent_ratio": 0.0797,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2175.0,
+          "rent_monthly": 0.645,
+          "rent_ratio": 0.0988,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 502.0,
+          "rent_monthly": 0.31,
+          "rent_ratio": 0.2057,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "比萨快餐(达美乐式)",
+      "key": "pizza",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 9100.0,
+      "baseline_rent_monthly": 4.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 11830.0,
+          "rent_monthly": 4.561,
+          "rent_ratio": 0.1285,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 10010.0,
+          "rent_monthly": 4.195,
+          "rent_ratio": 0.1397,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 9100.0,
+          "rent_monthly": 4.0,
+          "rent_ratio": 0.1465,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 5915.0,
+          "rent_monthly": 3.225,
+          "rent_ratio": 0.1817,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1365.0,
+          "rent_monthly": 1.549,
+          "rent_ratio": 0.3783,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "海底捞式大火锅",
+      "key": "hotpot_big",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 55000.0,
+      "baseline_rent_monthly": 15.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 71500.0,
+          "rent_monthly": 17.103,
+          "rent_ratio": 0.0797,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 60500.0,
+          "rent_monthly": 15.732,
+          "rent_ratio": 0.0867,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 55000.0,
+          "rent_monthly": 15.0,
+          "rent_ratio": 0.0909,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 35750.0,
+          "rent_monthly": 12.093,
+          "rent_ratio": 0.1128,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 8250.0,
+          "rent_monthly": 5.809,
+          "rent_ratio": 0.2347,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "炸鸡汉堡(华莱士式)",
+      "key": "fried_chicken",
+      "mode": "none",
+      "baseline_revenue_daily": 4500.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5850.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.0975,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4950.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.1059,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4500.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.1111,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2925.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.1378,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 675.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.2869,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "烘焙面包房",
+      "key": "bakery",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 4200.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5460.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.174,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4620.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.1892,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4200.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.1984,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2730.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.2461,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 630.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.5123,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "烤鱼店(探鱼/江边城外)",
+      "key": "grilled_fish",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7200.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 9360.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.1218,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 7920.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.1324,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7200.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.1389,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 4680.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.1723,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1080.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.3586,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "烧烤堂食店",
+      "key": "bbq_dinein",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7200.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 9360.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.1015,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 7920.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.1104,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7200.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.1157,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 4680.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.1436,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1080.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.2988,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "烧腊店/烧鹅饭",
+      "key": "roast_meat",
+      "mode": "none",
+      "baseline_revenue_daily": 3900.0,
+      "baseline_rent_monthly": 1.2,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5070.0,
+          "rent_monthly": 1.368,
+          "rent_ratio": 0.09,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4290.0,
+          "rent_monthly": 1.259,
+          "rent_ratio": 0.0978,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3900.0,
+          "rent_monthly": 1.2,
+          "rent_ratio": 0.1026,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2535.0,
+          "rent_monthly": 0.967,
+          "rent_ratio": 0.1272,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 585.0,
+          "rent_monthly": 0.465,
+          "rent_ratio": 0.2648,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "煎饼/手抓饼/臭豆腐档口",
+      "key": "jianbing_stall",
+      "mode": "none",
+      "baseline_revenue_daily": 1500.0,
+      "baseline_rent_monthly": 0.8,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 1950.0,
+          "rent_monthly": 0.912,
+          "rent_ratio": 0.1559,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 1650.0,
+          "rent_monthly": 0.839,
+          "rent_ratio": 0.1695,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 1500.0,
+          "rent_monthly": 0.8,
+          "rent_ratio": 0.1778,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 975.0,
+          "rent_monthly": 0.645,
+          "rent_ratio": 0.2205,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 225.0,
+          "rent_monthly": 0.31,
+          "rent_ratio": 0.459,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "独立精品咖啡店",
+      "key": "specialty_coffee",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 2800.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.15,
+      "rent_ratio_warning": 0.2,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3640.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.261,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3080.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.2838,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2800.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.2976,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1820.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.3692,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 420.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.7684,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "瑞幸/库迪咖啡联营",
+      "key": "coffee_chain",
+      "mode": "none",
+      "baseline_revenue_daily": 4200.0,
+      "baseline_rent_monthly": 2.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5460.0,
+          "rent_monthly": 2.85,
+          "rent_ratio": 0.174,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4620.0,
+          "rent_monthly": 2.622,
+          "rent_ratio": 0.1892,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4200.0,
+          "rent_monthly": 2.5,
+          "rent_ratio": 0.1984,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2730.0,
+          "rent_monthly": 2.016,
+          "rent_ratio": 0.2461,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 630.0,
+          "rent_monthly": 0.968,
+          "rent_ratio": 0.5123,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "社区食堂/长者饭堂",
+      "key": "canteen",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 5400.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 7020.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.1083,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 5940.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.1177,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 5400.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.1235,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 3510.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.1531,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 810.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.3188,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "粤式茶楼早茶",
+      "key": "tea_house",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 14400.0,
+      "baseline_rent_monthly": 8.0,
+      "rent_ratio_healthy": 0.1,
+      "rent_ratio_warning": 0.15,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 18720.0,
+          "rent_monthly": 9.121,
+          "rent_ratio": 0.1624,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 15840.0,
+          "rent_monthly": 8.39,
+          "rent_ratio": 0.1766,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 14400.0,
+          "rent_monthly": 8.0,
+          "rent_ratio": 0.1852,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 9360.0,
+          "rent_monthly": 6.45,
+          "rent_ratio": 0.2297,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 2160.0,
+          "rent_monthly": 3.098,
+          "rent_ratio": 0.4781,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "精品咖啡(Manner/M Stand档口)",
+      "key": "coffee_stall",
+      "mode": "none",
+      "baseline_revenue_daily": 4000.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.15,
+      "rent_ratio_warning": 0.2,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5200.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.1462,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4400.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.1589,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4000.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.1667,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2600.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.2067,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 600.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.4303,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "肠粉店/粥铺早市",
+      "key": "rice_noodle",
+      "mode": "none",
+      "baseline_revenue_daily": 2400.0,
+      "baseline_rent_monthly": 1.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3120.0,
+          "rent_monthly": 1.14,
+          "rent_ratio": 0.1218,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 2640.0,
+          "rent_monthly": 1.049,
+          "rent_ratio": 0.1324,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2400.0,
+          "rent_monthly": 1.0,
+          "rent_ratio": 0.1389,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1560.0,
+          "rent_monthly": 0.806,
+          "rent_ratio": 0.1723,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 360.0,
+          "rent_monthly": 0.387,
+          "rent_ratio": 0.3586,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "自助餐",
+      "key": "buffet",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 19500.0,
+      "baseline_rent_monthly": 10.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 25350.0,
+          "rent_monthly": 11.402,
+          "rent_ratio": 0.1499,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 21450.0,
+          "rent_monthly": 10.488,
+          "rent_ratio": 0.163,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 19500.0,
+          "rent_monthly": 10.0,
+          "rent_ratio": 0.1709,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 12675.0,
+          "rent_monthly": 8.062,
+          "rent_ratio": 0.212,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 2925.0,
+          "rent_monthly": 3.873,
+          "rent_ratio": 0.4414,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "蛋糕/甜品专门店",
+      "key": "cake_dessert",
+      "mode": "none",
+      "baseline_revenue_daily": 2250.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 2925.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.1949,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 2475.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.2119,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 2250.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.2222,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1462.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.2756,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 338.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.5738,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "螺蛳粉专门店(柳州/好欢螺型)",
+      "key": "luosifen",
+      "mode": "none",
+      "baseline_revenue_daily": 3600.0,
+      "baseline_rent_monthly": 1.2,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4680.0,
+          "rent_monthly": 1.368,
+          "rent_ratio": 0.0975,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3960.0,
+          "rent_monthly": 1.259,
+          "rent_ratio": 0.1059,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3600.0,
+          "rent_monthly": 1.2,
+          "rent_ratio": 0.1111,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2340.0,
+          "rent_monthly": 0.967,
+          "rent_ratio": 0.1378,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 540.0,
+          "rent_monthly": 0.465,
+          "rent_ratio": 0.2869,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "西餐厅/牛排馆",
+      "key": "western",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 10000.0,
+      "baseline_rent_monthly": 6.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 13000.0,
+          "rent_monthly": 6.841,
+          "rent_ratio": 0.1754,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 11000.0,
+          "rent_monthly": 6.293,
+          "rent_ratio": 0.1907,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 10000.0,
+          "rent_monthly": 6.0,
+          "rent_ratio": 0.2,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 6500.0,
+          "rent_monthly": 4.837,
+          "rent_ratio": 0.2481,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1500.0,
+          "rent_monthly": 2.324,
+          "rent_ratio": 0.5164,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "越南河粉PHO/东南亚餐",
+      "key": "vietnamese",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 4500.0,
+      "baseline_rent_monthly": 3.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 5850.0,
+          "rent_monthly": 3.421,
+          "rent_ratio": 0.1949,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 4950.0,
+          "rent_monthly": 3.146,
+          "rent_ratio": 0.2119,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 4500.0,
+          "rent_monthly": 3.0,
+          "rent_ratio": 0.2222,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2925.0,
+          "rent_monthly": 2.419,
+          "rent_ratio": 0.2756,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 675.0,
+          "rent_monthly": 1.162,
+          "rent_ratio": 0.5738,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "轻食/沙拉健康餐",
+      "key": "light_food",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 3200.0,
+      "baseline_rent_monthly": 1.8,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4160.0,
+          "rent_monthly": 2.052,
+          "rent_ratio": 0.1644,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3520.0,
+          "rent_monthly": 1.888,
+          "rent_ratio": 0.1788,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3200.0,
+          "rent_monthly": 1.8,
+          "rent_ratio": 0.1875,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2080.0,
+          "rent_monthly": 1.451,
+          "rent_ratio": 0.2326,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 480.0,
+          "rent_monthly": 0.697,
+          "rent_ratio": 0.4841,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "酒吧/清吧/Livehouse",
+      "key": "bar",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 6000.0,
+      "baseline_rent_monthly": 4.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 7800.0,
+          "rent_monthly": 4.561,
+          "rent_ratio": 0.1949,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 6600.0,
+          "rent_monthly": 4.195,
+          "rent_ratio": 0.2119,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 6000.0,
+          "rent_monthly": 4.0,
+          "rent_ratio": 0.2222,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 3900.0,
+          "rent_monthly": 3.225,
+          "rent_ratio": 0.2756,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 900.0,
+          "rent_monthly": 1.549,
+          "rent_ratio": 0.5738,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "酸菜鱼专门店(太二型)",
+      "key": "suancai_fish",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7150.0,
+      "baseline_rent_monthly": 3.5,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 9295.0,
+          "rent_monthly": 3.991,
+          "rent_ratio": 0.1431,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 7865.0,
+          "rent_monthly": 3.671,
+          "rent_ratio": 0.1556,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7150.0,
+          "rent_monthly": 3.5,
+          "rent_ratio": 0.1632,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 4648.0,
+          "rent_monthly": 2.822,
+          "rent_ratio": 0.2024,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1072.0,
+          "rent_monthly": 1.356,
+          "rent_ratio": 0.4213,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "重庆火锅(社区店)",
+      "key": "hotpot_sichuan",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 9600.0,
+      "baseline_rent_monthly": 3.5,
+      "rent_ratio_healthy": 0.1,
+      "rent_ratio_warning": 0.16,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 12480.0,
+          "rent_monthly": 3.991,
+          "rent_ratio": 0.1066,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 10560.0,
+          "rent_monthly": 3.671,
+          "rent_ratio": 0.1159,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 9600.0,
+          "rent_monthly": 3.5,
+          "rent_ratio": 0.1215,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 6240.0,
+          "rent_monthly": 2.822,
+          "rent_ratio": 0.1507,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1440.0,
+          "rent_monthly": 1.356,
+          "rent_ratio": 0.3138,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "隆江猪脚饭/海南鸡饭",
+      "key": "rice_plate",
+      "mode": "none",
+      "baseline_revenue_daily": 3300.0,
+      "baseline_rent_monthly": 1.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4290.0,
+          "rent_monthly": 1.14,
+          "rent_ratio": 0.0886,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3630.0,
+          "rent_monthly": 1.049,
+          "rent_ratio": 0.0963,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3300.0,
+          "rent_monthly": 1.0,
+          "rent_ratio": 0.101,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2145.0,
+          "rent_monthly": 0.806,
+          "rent_ratio": 0.1253,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 495.0,
+          "rent_monthly": 0.387,
+          "rent_ratio": 0.2608,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "面馆/粉面",
+      "key": "noodle",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 3520.0,
+      "baseline_rent_monthly": 1.5,
+      "rent_ratio_healthy": 0.1,
+      "rent_ratio_warning": 0.15,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4576.0,
+          "rent_monthly": 1.71,
+          "rent_ratio": 0.1246,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3872.0,
+          "rent_monthly": 1.573,
+          "rent_ratio": 0.1354,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3520.0,
+          "rent_monthly": 1.5,
+          "rent_ratio": 0.142,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2288.0,
+          "rent_monthly": 1.209,
+          "rent_ratio": 0.1762,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 528.0,
+          "rent_monthly": 0.581,
+          "rent_ratio": 0.3668,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "韩式烤肉",
+      "key": "korean_bbq",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 8400.0,
+      "baseline_rent_monthly": 4.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 10920.0,
+          "rent_monthly": 4.561,
+          "rent_ratio": 0.1392,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 9240.0,
+          "rent_monthly": 4.195,
+          "rent_ratio": 0.1513,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 8400.0,
+          "rent_monthly": 4.0,
+          "rent_ratio": 0.1587,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 5460.0,
+          "rent_monthly": 3.225,
+          "rent_ratio": 0.1969,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1260.0,
+          "rent_monthly": 1.549,
+          "rent_ratio": 0.4098,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "顺德私房菜",
+      "key": "shunde",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 7200.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 9360.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.0812,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 7920.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.0883,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 7200.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.0926,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 4680.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.1148,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1080.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.2391,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "预制菜体验店",
+      "key": "premade",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 3200.0,
+      "baseline_rent_monthly": 2.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 4160.0,
+          "rent_monthly": 2.28,
+          "rent_ratio": 0.1827,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3520.0,
+          "rent_monthly": 2.098,
+          "rent_ratio": 0.1986,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3200.0,
+          "rent_monthly": 2.0,
+          "rent_ratio": 0.2083,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 2080.0,
+          "rent_monthly": 1.612,
+          "rent_ratio": 0.2584,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 480.0,
+          "rent_monthly": 0.775,
+          "rent_ratio": 0.5379,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "馄饨店",
+      "key": "huntun",
+      "mode": "none",
+      "baseline_revenue_daily": 1890.0,
+      "baseline_rent_monthly": 0.33,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 2457.0,
+          "rent_monthly": 0.376,
+          "rent_ratio": 0.051,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 2079.0,
+          "rent_monthly": 0.346,
+          "rent_ratio": 0.0555,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 1890.0,
+          "rent_monthly": 0.33,
+          "rent_ratio": 0.0582,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1228.0,
+          "rent_monthly": 0.266,
+          "rent_ratio": 0.0722,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 284.0,
+          "rent_monthly": 0.128,
+          "rent_ratio": 0.1503,
+          "state": "tight"
+        }
+      ]
+    },
+    {
+      "format": "高端中餐酒楼",
+      "key": "high_chinese",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 16000.0,
+      "baseline_rent_monthly": 12.0,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 20800.0,
+          "rent_monthly": 13.682,
+          "rent_ratio": 0.2193,
+          "state": "unfit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 17600.0,
+          "rent_monthly": 12.586,
+          "rent_ratio": 0.2384,
+          "state": "unfit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 16000.0,
+          "rent_monthly": 12.0,
+          "rent_ratio": 0.25,
+          "state": "unfit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 10400.0,
+          "rent_monthly": 9.675,
+          "rent_ratio": 0.3101,
+          "state": "unfit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 2400.0,
+          "rent_monthly": 4.648,
+          "rent_ratio": 0.6455,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "高端日料/Omakase",
+      "key": "high_japanese",
+      "mode": "seat_turnover",
+      "baseline_revenue_daily": 12500.0,
+      "baseline_rent_monthly": 5.0,
+      "rent_ratio_healthy": 0.11,
+      "rent_ratio_warning": 0.17,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 16250.0,
+          "rent_monthly": 5.701,
+          "rent_ratio": 0.1169,
+          "state": "tight"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 13750.0,
+          "rent_monthly": 5.244,
+          "rent_ratio": 0.1271,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 12500.0,
+          "rent_monthly": 5.0,
+          "rent_ratio": 0.1333,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 8125.0,
+          "rent_monthly": 4.031,
+          "rent_ratio": 0.1654,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1875.0,
+          "rent_monthly": 1.936,
+          "rent_ratio": 0.3443,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "高端直营茶饮(奈雪型)",
+      "key": "tea_premium",
+      "mode": "none",
+      "baseline_revenue_daily": 10500.0,
+      "baseline_rent_monthly": 5.0,
+      "rent_ratio_healthy": 0.15,
+      "rent_ratio_warning": 0.2,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 13650.0,
+          "rent_monthly": 5.701,
+          "rent_ratio": 0.1392,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 11550.0,
+          "rent_monthly": 5.244,
+          "rent_ratio": 0.1513,
+          "state": "tight"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 10500.0,
+          "rent_monthly": 5.0,
+          "rent_ratio": 0.1587,
+          "state": "tight"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 6825.0,
+          "rent_monthly": 4.031,
+          "rent_ratio": 0.1969,
+          "state": "tight"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 1575.0,
+          "rent_monthly": 1.936,
+          "rent_ratio": 0.4098,
+          "state": "unfit"
+        }
+      ]
+    },
+    {
+      "format": "鸭脖卤味(绝味/周黑鸭档口)",
+      "key": "duck_snack",
+      "mode": "per_sqm",
+      "baseline_revenue_daily": 3000.0,
+      "baseline_rent_monthly": 0.8,
+      "rent_ratio_healthy": 0.12,
+      "rent_ratio_warning": 0.18,
+      "levels": [
+        {
+          "level": "L1",
+          "label": "顶级截流（千分点）",
+          "multiplier": 1.3,
+          "revenue_daily": 3900.0,
+          "rent_monthly": 0.912,
+          "rent_ratio": 0.078,
+          "state": "fit"
+        },
+        {
+          "level": "L2",
+          "label": "强截流（A 类点）",
+          "multiplier": 1.1,
+          "revenue_daily": 3300.0,
+          "rent_monthly": 0.839,
+          "rent_ratio": 0.0848,
+          "state": "fit"
+        },
+        {
+          "level": "L3",
+          "label": "中等截流（B 类点·行业基准）",
+          "multiplier": 1.0,
+          "revenue_daily": 3000.0,
+          "rent_monthly": 0.8,
+          "rent_ratio": 0.0889,
+          "state": "fit"
+        },
+        {
+          "level": "L4",
+          "label": "弱截流（C 类点）",
+          "multiplier": 0.65,
+          "revenue_daily": 1950.0,
+          "rent_monthly": 0.645,
+          "rent_ratio": 0.1103,
+          "state": "fit"
+        },
+        {
+          "level": "L5",
+          "label": "极低截流（D 类点）",
+          "multiplier": 0.15,
+          "revenue_daily": 450.0,
+          "rent_monthly": 0.31,
+          "rent_ratio": 0.2295,
+          "state": "unfit"
+        }
+      ]
+    }
+  ]
+}

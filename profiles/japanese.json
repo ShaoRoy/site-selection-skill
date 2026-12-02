@@ -2,14 +2,14 @@
   "name": "日料(中小/回转寿司)",
   "archetype": "japanese",
   "params": "japanese",
-  "category_pattern": "日料|日料|寿司|日式",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
     "日料",
-    "日料",
     "寿司",
-    "日式"
+    "日式料理",
+    "刺身"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -34,7 +34,7 @@
   "segments": [
     {
       "key": "japanese",
-      "match": "日料",
+      "match": "日料|寿司|日式料理|刺身|日本料理",
       "label": "日料"
     },
     {

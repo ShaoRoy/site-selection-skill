@@ -2,13 +2,11 @@
   "_说明": "小笼包 · 北京社区堂食店（60㎡，客单 30 元）。参数来自用户提供《北京三品类业态数据底表.xlsx》05_单店模型 + 《北京热干面·小笼包·馄饨业态调研报告.docx》表2/表5，非行业推断值。",
   "param_version": "params-xiaolongbao-2026.11",
   "param_source": "用户在京调研底表（2026-11）：Excel 05_单店模型之「社区堂食店」+ docx 表2 价格带（毛利率 60%-68%，取中 64%）+ 表5 落位建议（40-60㎡、客单 30-50，取 60㎡ / 客单 30）",
-
   "payback_months": 18,
-  "rent_ratio_healthy_max": 0.10,
+  "rent_ratio_healthy_max": 0.1,
   "rent_ratio_warning_max": 0.13,
-
   "_空间": "现包现蒸需要操作区，堂食区要能放 5-8 桌；出餐慢（8-12 分钟）所以翻台低于热干面",
-  "kitchen_ratio": 0.40,
+  "kitchen_ratio": 0.4,
   "seat_area_sqm": 2.6,
   "normal_turnover": 2.4,
   "turnover_cap": 3.4,
@@ -16,15 +14,13 @@
   "revenue_per_sqm_benchmark": 2300,
   "typical_ticket_min": 15,
   "typical_ticket_max": 50,
-
   "_比值校验": "实测：毛利率 64%、人力占营收 18.1%、单方造价 8333 元/㎡。客单高于热干面，单量低于热干面，靠客单撑营收",
   "gross_margin_min": 0.58,
-  "gross_margin_max": 0.70,
+  "gross_margin_max": 0.7,
   "labor_ratio_min": 0.15,
   "labor_ratio_max": 0.24,
   "investment_per_sqm_min": 6000,
   "investment_per_sqm_max": 11000,
-
   "_口径参数": "税费与摊销为会计口径缺省值",
   "tax_rate": 0.045,
   "amortization_months": 60,
@@ -32,7 +28,6 @@
   "rent_escalation_pct": 0.03,
   "renovation_cycle_years": 5,
   "renovation_cost_ratio": 0.25,
-
   "_注意": "本参数是「社区店」档。若做商场店（表5 另列一档），面积 100㎡、月租 4.50 万、投资 60-90 万、回本 34 月+，风险显著更高，不能沿用本文件",
   "_本店基准（用于反推核对）": {
     "面积㎡": 60,
@@ -46,5 +41,6 @@
     "月净利万元": 4.09,
     "静态回本月": 12.2,
     "口径": "营收×毛利率 − 月固定成本 − 税费(营收×4.5%)；未扣外卖平台抽成与折旧"
-  }
+  },
+  "_physical_anchor_status": "未校准：space-presets.json 无同名预设，以下四项为估算值，须按本地实测修正"
 }

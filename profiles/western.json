@@ -2,13 +2,14 @@
   "name": "西餐厅/牛排馆",
   "archetype": "western",
   "params": "western",
-  "category_pattern": "西餐厅/牛排馆|西餐|牛排",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "西餐厅/牛排馆",
     "西餐",
-    "牛排"
+    "牛排",
+    "意面",
+    "披萨"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -33,7 +34,7 @@
   "segments": [
     {
       "key": "western",
-      "match": "西餐厅/牛排馆",
+      "match": "西餐|牛排|意面|披萨",
       "label": "西餐厅/牛排馆"
     },
     {

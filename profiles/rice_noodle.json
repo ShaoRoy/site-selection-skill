@@ -2,15 +2,14 @@
   "name": "肠粉店/粥铺早市",
   "archetype": "rice_noodle",
   "params": "rice_noodle",
-  "category_pattern": "肠粉店/粥铺早市|粉|面|肠粉|粥",
+  "category_pattern": "餐饮服务|美食|中餐厅|快餐厅|外国餐厅|小吃|餐饮相关|特色餐厅|食堂|清真",
   "exclude_pattern": "",
   "exclude_category_pattern": "",
   "keywords": [
-    "肠粉店/粥铺早市",
-    "粉",
-    "面",
     "肠粉",
-    "粥"
+    "粥",
+    "粥铺",
+    "粉面"
   ],
   "scan_radius": 1000,
   "rings": [
@@ -35,7 +34,7 @@
   "segments": [
     {
       "key": "rice_noodle",
-      "match": "肠粉店/粥铺早市",
+      "match": "肠粉|粥|粥铺|粉面|米粉|河粉",
       "label": "肠粉店/粥铺早市"
     },
     {

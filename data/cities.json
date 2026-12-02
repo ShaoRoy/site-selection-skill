@@ -71,6 +71,10 @@
     [
       "本轮扩充",
       "北京 2026-11 补入（Savevills 26Q3 租金 732.5 元/㎡/月·核心 1265.5·次核心 552.9；人口 2180 万；餐饮 13 万家）"
+    ],
+    [
+      "客单价口径校正 2026-12-03",
+      "原 avg_ticket 为拍脑袋值（北京37/上海33.2），与红餐大数据 45 城口径差 -70%/-54%。本次按「单次外出就餐人均」重建：北京124.3 上海72.06 深圳53.6 南京52.2（红餐原值），武汉47.0 长沙46.0 重庆45.8 青岛45.8 昆明44.8 西安44.2 郑州41.1（红餐原值），天津/东莞/合肥40.6 佛山38.9（红餐原值）；广州43.2 成都42.8 苏州59.7 杭州52.8 宁波50.5 为「年人均餐饮 ÷ 年就餐次数」反推（交叉验证：上海108次、北京48.8次、重庆169次、武汉84.6次，与报道的「北京低频高额、重庆高频中额」一致）。"
     ]
   ],
   "cities": [
@@ -81,7 +85,7 @@
       "restaurant_count_raw": "约18-20万家",
       "mall_gf_rent_per_sqm": 728.7,
       "street_shop_rent_per_sqm_day": 15.0,
-      "avg_ticket": 33.2,
+      "avg_ticket": 72.06,
       "growth_2025": "+1.7%(社零)",
       "key_districts": "南京西路/徐家汇/陆家嘴/前滩",
       "source": "戴德梁行2025Q3；红餐网2025.10；Numbeo 2026"
@@ -93,7 +97,7 @@
       "restaurant_count_raw": "约13万家(2025年餐饮服务单位突破13万，创历史新高)",
       "mall_gf_rent_per_sqm": 732.5,
       "street_shop_rent_per_sqm_day": 13.5,
-      "avg_ticket": 37.0,
+      "avg_ticket": 124.3,
       "growth_2025": "2026Q1社零-0.6%(降幅收窄2.3pp)；餐饮收入+0.2%",
       "key_districts": "国贸/王府井/三里屯/西单/中关村",
       "source": "第一太平戴维斯北京零售2026Q3；北京市统计局2026Q1；北京市商务局2026.1；58同城2026挂牌样本"
@@ -105,7 +109,7 @@
       "restaurant_count_raw": "约17.6万家(中式快餐8.1万+中式正餐3.5万)",
       "mall_gf_rent_per_sqm": 550.0,
       "street_shop_rent_per_sqm_day": 12.0,
-      "avg_ticket": 30.0,
+      "avg_ticket": 43.2,
       "growth_2025": "持平微增",
       "key_districts": "天河路/珠江新城/北京路/六运小区",
       "source": "澎湃·广州餐饮消费2025Q2；36氪2025.7"
@@ -117,7 +121,7 @@
       "restaurant_count_raw": "约15-17万家",
       "mall_gf_rent_per_sqm": 600.0,
       "street_shop_rent_per_sqm_day": 13.0,
-      "avg_ticket": 38.0,
+      "avg_ticket": 53.6,
       "growth_2025": "微增",
       "key_districts": "福田CBD/南山海岸城/华强北/罗湖",
       "source": "深圳之窗2026.5；36氪2025.7"
@@ -129,7 +133,7 @@
       "restaurant_count_raw": "顺德区餐饮企业超3万家(全市估8-10万家)",
       "mall_gf_rent_per_sqm": 280.0,
       "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 45.0,
+      "avg_ticket": 38.9,
       "growth_2025": "+3-5%",
       "key_districts": "禅城祖庙/南海桂城/顺德大良/北滘",
       "source": "顺德区政府2025.12；顺德五经普；58同城商铺数据"
@@ -141,7 +145,7 @@
       "restaurant_count_raw": "约12万家(其中火锅3.96万家)",
       "mall_gf_rent_per_sqm": 320.0,
       "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 50.0,
+      "avg_ticket": 45.8,
       "growth_2025": "+5%以上",
       "key_districts": "解放碑/观音桥/南滨路/龙湖时代天街",
       "source": "新华网重庆2026.10；重庆商务委2025"
@@ -153,7 +157,7 @@
       "restaurant_count_raw": "约15万家(火锅/川菜密集)",
       "mall_gf_rent_per_sqm": 380.0,
       "street_shop_rent_per_sqm_day": 7.0,
-      "avg_ticket": 45.0,
+      "avg_ticket": 42.8,
       "growth_2025": "+4%",
       "key_districts": "春熙路/太古里/交子大道/玉林路",
       "source": "美团2025；红餐网2025"
@@ -165,7 +169,7 @@
       "restaurant_count_raw": "约11万家",
       "mall_gf_rent_per_sqm": 450.0,
       "street_shop_rent_per_sqm_day": 9.0,
-      "avg_ticket": 55.0,
+      "avg_ticket": 52.8,
       "growth_2025": "+3%",
       "key_districts": "湖滨/武林/钱江新城/滨江",
       "source": "戴德梁行杭州2025；美团2025"
@@ -177,7 +181,7 @@
       "restaurant_count_raw": "约13万家",
       "mall_gf_rent_per_sqm": 350.0,
       "street_shop_rent_per_sqm_day": 7.0,
-      "avg_ticket": 40.0,
+      "avg_ticket": 47.0,
       "growth_2025": "+3%",
       "key_districts": "江汉路/楚河汉街/光谷/武昌滨江",
       "source": "美团2025；红餐网2025"
@@ -189,7 +193,7 @@
       "restaurant_count_raw": "约10万家",
       "mall_gf_rent_per_sqm": 400.0,
       "street_shop_rent_per_sqm_day": 8.0,
-      "avg_ticket": 50.0,
+      "avg_ticket": 59.7,
       "growth_2025": "+3%",
       "key_districts": "观前街/园区湖东/石路/李公堤",
       "source": "戴德梁行苏州2025"
@@ -201,7 +205,7 @@
       "restaurant_count_raw": "约12万家(面食密集)",
       "mall_gf_rent_per_sqm": 320.0,
       "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 40.0,
+      "avg_ticket": 44.2,
       "growth_2025": "+4%",
       "key_districts": "大雁塔/小寨/钟楼/高新商圈",
       "source": "美团2025；西安商务局"
@@ -213,7 +217,7 @@
       "restaurant_count_raw": "约8万家",
       "mall_gf_rent_per_sqm": 420.0,
       "street_shop_rent_per_sqm_day": 8.0,
-      "avg_ticket": 50.0,
+      "avg_ticket": 52.2,
       "growth_2025": "+2%",
       "key_districts": "新街口/夫子庙/河西/百家湖",
       "source": "戴德梁行南京2025"
@@ -225,7 +229,7 @@
       "restaurant_count_raw": "约10万家(茶饮/夜宵密集)",
       "mall_gf_rent_per_sqm": 330.0,
       "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 50.0,
+      "avg_ticket": 46.0,
       "growth_2025": "+5%",
       "key_districts": "五一广场/黄兴路步行街/文和友",
       "source": "美团2025；红餐网2025"
@@ -237,7 +241,7 @@
       "restaurant_count_raw": "约9万家",
       "mall_gf_rent_per_sqm": 340.0,
       "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 45.0,
+      "avg_ticket": 40.6,
       "growth_2025": "持平",
       "key_districts": "和平路/滨江道/南开奥城",
       "source": "美团2025"
@@ -249,7 +253,7 @@
       "restaurant_count_raw": "约7万家",
       "mall_gf_rent_per_sqm": 360.0,
       "street_shop_rent_per_sqm_day": 7.0,
-      "avg_ticket": 55.0,
+      "avg_ticket": 45.8,
       "growth_2025": "+2%",
       "key_districts": "市南万象城/台东/崂山金狮",
       "source": "美团2025"
@@ -261,7 +265,7 @@
       "restaurant_count_raw": "约6万家",
       "mall_gf_rent_per_sqm": 370.0,
       "street_shop_rent_per_sqm_day": 7.0,
-      "avg_ticket": 50.0,
+      "avg_ticket": 50.5,
       "growth_2025": "+3%",
       "key_districts": "天一广场/鄞州万达/东部新城",
       "source": "美团2025"
@@ -273,7 +277,7 @@
       "restaurant_count_raw": "约8万家",
       "mall_gf_rent_per_sqm": 300.0,
       "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 40.0,
+      "avg_ticket": 40.6,
       "growth_2025": "+2%",
       "key_districts": "南城汇一城/东城万达/国贸",
       "source": "美团2025"
@@ -285,7 +289,7 @@
       "restaurant_count_raw": "约9万家",
       "mall_gf_rent_per_sqm": 290.0,
       "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 40.0,
+      "avg_ticket": 41.1,
       "growth_2025": "+3%",
       "key_districts": "二七广场/郑东新区/国贸360",
       "source": "美团2025"
@@ -297,7 +301,7 @@
       "restaurant_count_raw": "约6万家",
       "mall_gf_rent_per_sqm": 300.0,
       "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 40.0,
+      "avg_ticket": 40.6,
       "growth_2025": "+4%",
       "key_districts": "包河万达/政务区/1912街区",
       "source": "美团2025"
@@ -309,7 +313,7 @@
       "restaurant_count_raw": "约5万家(米线/鲜花餐)",
       "mall_gf_rent_per_sqm": 260.0,
       "street_shop_rent_per_sqm_day": 4.0,
-      "avg_ticket": 45.0,
+      "avg_ticket": 44.8,
       "growth_2025": "+3%",
       "key_districts": "南屏街/顺城公园/同德昆明广场",
       "source": "美团2025"

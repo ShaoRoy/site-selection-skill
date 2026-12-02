@@ -1,6 +1,6 @@
 {
   "name": "茶饮（20–60㎡）",
-  "category_pattern": "餐饮|冷饮|甜品|咖啡|茶饮|饮品",
+  "category_pattern": "餐饮服务|美食|冷饮|甜品|咖啡|茶饮|饮品|中餐厅|快餐厅|小吃",
   "exclude_pattern": "酒楼|宴会",
   "exclude_category_pattern": "便利店|超市",
   "subtype_pattern": "柠檬茶|奶茶",
@@ -22,5 +22,27 @@
     "metro_threshold_m": 500,
     "parking_threshold_m": 100
   },
-  "archetype": "tea_house"
+  "hardware": {
+    "area_sqm": 40,
+    "needs_exhaust": false,
+    "needs_gas": false,
+    "needs_water": true,
+    "power_kw": 25
+  },
+  "archetype": "tea_drink",
+  "params": "tea_drink",
+  "_说明": "新式茶饮采集档案。archetype 必须与 tea_drink 空间参数和基准映射一致，不能沿用茶楼。category_pattern 写两平台类目词（高德「餐饮服务;冷饮店」/ 腾讯「美食:饮品」），品牌与品类细分交给 segments.match。",
+  "segments": [
+    {
+      "key": "tea_drink",
+      "match": "茶饮|奶茶|柠檬茶|鲜果茶|水果茶|奶盖|霸王茶姬|蜜雪|奈雪|喜茶|茶百道|古茗|沪上阿姨|益禾堂|书亦|茶理宜世",
+      "label": "新式茶饮"
+    },
+    {
+      "key": "tea_other",
+      "match": "餐饮|美食|小吃|快餐|餐厅|冷饮|饮品",
+      "label": "泛餐饮（弱竞争）"
+    }
+  ],
+  "self_segment": "tea_drink"
 }
