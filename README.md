@@ -119,51 +119,22 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 这些业态**能算财务与商圈**（`finance` / `geo` 用你自己填的参数），但 `benchmark` 没有对标数据，调用会明确返回 `matched: false` 并提示如何补 `data/formats.json`，报告也会明确标注——**不会静默套用餐饮基准冒充**。
 
-> **产能模型按业态分流**：座位×翻台只对餐饮堂食成立。
-> 餐饮走 `seat_turnover`：座位 = 前厅 ÷ 前厅每座面积，**翻台 = 堂食客流 ÷ 座位**（堂食客流 = 全口径客流 × `dine_in_share`），并做产能上限校验；
-> 非餐饮走 `per_sqm`：只做坪效门槛与投入对账，**不产出座位数、翻台率与产能校验**。
-> 非餐饮若既无内置坪效、又未提供营业额，`finance` 直接返回 `missing_benchmark` 并给出三种补法，
-> 不会套用餐饮兜底坪效（旧行为会拿 900 元/㎡/月 估出 35 个座位，纯属虚构）。
+> **产能模型按业态分流**：营业额由什么决定，就按什么算。
+> 餐饮堂食走 `seat_turnover`（座位 × 翻台）；卤味、便利店等走 `per_sqm`（只做坪效对账）；
+> **茶饮 / 咖啡 / 包子铺 / 馄饨等档口走 `none`**——5㎡ 卡地铁口能日销上万、100㎡ 在死胡同只有几千，
+> 坪效与翻台的分母都是伪变量，改按出杯（出单）能力算，**不产出座位数、翻台率与产能校验**。
+> （走 `none` 的业态共 16 个，占 53 条业态预设的三分之一。）
 >
-> 非餐饮业态暂无行业营收基准数据集，仅支持基于租金与固定成本计算保本 / 目标坪效，暂不提供业态常规产能上限估算。
+> **面积口径链**：建筑面积 → 套内 → 后厨 → 前厅 → 座位，四步分开算，报告里每一步都标口径。
+> 实用率按面积分档（小店 0.70 / 中店 0.78 / 大店 0.85），不再全局套一个数；
+> 公式、参数依据与证据链见 [`docs/area-basis-trace.md`](https://github.com/ShaoRoy/site-selection-skill/blob/main/docs/area-basis-trace.md)，
+> 参数自洽由 `tools/check-space-params.py` 强制把关（53 条业态预设全过才放行）。
 >
-> 堂食营收占比 `dine_in_share` 初始为业务经验预设；有门店真实流水拆分数据时，可传入实测值覆盖，结果更准确。
->
-> **空间模型的面积口径链（v2.10.69 起）**：建筑面积 → 套内 → 后厨 → 前厅，四步分开算。
->
-> ```
-> 套内 = 建筑面积 × util_rate      默认 0.641（广州商场铺 12 样本中位；街铺实测通常 0.80~0.90）
-> 后厨 = 套内 × kitchen            kitchen 是「占套内」比，不是「占建筑面积」
-> 前厅 = 套内 − 后厨
-> 座位 = 前厅 ÷ seat               seat 是前厅每座面积（物理锚：桌型 + 过道 + 动线，图纸可核验）
-> ```
->
-> 以前把「建筑 / 厨房 / 营业」压成一行，三个数分属两种口径，加起来对不上；
-> 现在报告里写成完整链路，每一步都标口径。座位数因此普遍下降（1,500㎡ 酒楼：348 → 240 座），
-> **这是修正不是退化**——旧口径把后厨占比乘在建筑面积上、又按建筑口径算前厅，虚高约 45%。
-> 口径溯源与证据链见 `docs/area-basis-trace.md`，参数自洽由 `tools/check-space-params.py` 强制把关。
->
-> **堂食 / 外带营收拆分（`dine_in_share`，v2.10.69 起）**：翻台的定义就是「座位被坐几轮」，只属于堂食。
-> 茶饮、烘焙、卤味等外带为主业态的营收大头不经过座位——以前把**全部营收**拿去除以座位，
-> 茶饮会算出 14.65 次/日的翻台（超上限 5.0，触发假告警）；按 30% 堂食占比拆分后是 **4.396 次/日**（green）。
->
-> ```
-> 堂食营收 = 日营业额 × dine_in_share     正餐默认 1.0；茶饮 0.3 / 咖啡 0.6 / 烘焙 0.55
-> 外带营收 = 日营业额 × (1 − dine_in_share)  外带不占座位，只走坪效门槛
-> 翻台 / 容量利用率 / 保本翻台 / 目标翻台 / 产能校验：全部用堂食口径
-> 坪效（保本坪效 / 目标坪效）：仍按全店口径——它由成本反推，是全店面积的产出
-> ```
->
-> **营业额来源决定判定强度（v2.10.69）**：未提供营业额时，引擎按业态坪效基准估算出一个数——
-> 这个数**不参与**翻台自洽、红档风险、营收匹配判定（否则等于拿自己的估算值指责自己）；报告列出「未计算项及原因」。
-> 填入实测营业额后，这些判定才会启用。
->
-> 两套口径**不可混用**：报告用「营收拆分」行把堂食/外带两个数摆出来，读者可自行复算翻台。
-> `dine_in_share` 可由 `space.dine_in_share` 覆盖；门禁校验它在 `[0,1]`。
 > **报告里的「坪效」只有一个方向：反推门槛，不预测营业额。**
 > `保本坪效` = 不亏本必须做到的每㎡月营业额；`目标坪效` = 按目标回本期需要做到的水平。
-> 两个都由租金、人力、摊销和毛利率反推，**不含任何客流或营业额假设**，所以跟"这家店是纯实体还是实体+线上"无关。
-> 想知道能不能做到，把实测营业额填进来——工具只判盈亏，不替你估收入。
+> 两个都由租金、人力、摊销和毛利率反推，**不含任何客流或营业额假设**。
+> 未提供实测营业额时，引擎按业态基准估一个数，并明确标为估算、**不参与**翻台自洽与风险判定，
+> 同时在报告里列出「未计算项及原因」——不拿自己的估算值指责自己。
 
 #### 适用范围
 
@@ -803,18 +774,20 @@ site-selection-skill/
 
 **报告实拍（广州正佳广场 · 市井小火锅 120㎡ 商场铺）**
 
+> 点图会打开图片所在页面（GitHub 不提供页内放大，这是平台限制），页内可直接返回本文件。
+
 <table>
 <tr>
-<td width="50%"><img width="100%" alt="地图与竞品排名" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-01-map-competitors.jpg" /><br/><sub><b>地图与竞品排名</b>：等时圈多边形 + 势力份额 Top20（网格 Voronoi，不是营业额份额）</sub></td>
-<td width="50%"><img width="100%" alt="竞争集中度与截流定级" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-02-concentration.jpg" /><br/><sub><b>竞争集中度</b>：Top1/Top3/Top10 合计占比 + 截流定级 + Voronoi 势力归属</sub></td>
+<td width="50%"><img width="100%" alt="地图与竞品排名" src="assets/report-01-map-competitors.jpg" /><br/><sub><b>地图与竞品排名</b>：等时圈多边形 + 势力份额 Top20（网格 Voronoi，不是营业额份额）</sub></td>
+<td width="50%"><img width="100%" alt="竞争集中度与截流定级" src="assets/report-02-concentration.jpg" /><br/><sub><b>竞争集中度</b>：Top1/Top3/Top10 合计占比 + 截流定级 + Voronoi 势力归属</sub></td>
 </tr>
 <tr>
-<td width="50%"><img width="100%" alt="需求侧代理指标" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-03-demand.jpg" /><br/><sub><b>需求侧代理指标</b>：住宅密度、职住比、咖啡/银行/高端餐饮密度，每项都标「怎么来的」</sub></td>
-<td width="50%"><img width="100%" alt="财务测算三档情景" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-04-finance.jpg" /><br/><sub><b>财务测算</b>：基准/保守/乐观三档，每档可独立复算；负值标红</sub></td>
+<td width="50%"><img width="100%" alt="需求侧代理指标" src="assets/report-03-demand.jpg" /><br/><sub><b>需求侧代理指标</b>：住宅密度、职住比、咖啡/银行/高端餐饮密度，每项都标「怎么来的」</sub></td>
+<td width="50%"><img width="100%" alt="财务测算三档情景" src="assets/report-04-finance.jpg" /><br/><sub><b>财务测算</b>：基准/保守/乐观三档，每档可独立复算；负值标红</sub></td>
 </tr>
 <tr>
-<td width="50%"><img width="100%" alt="极限租金反推与回本标尺" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-05-rent-payback.jpg" /><br/><sub><b>极限租金反推</b>：保本上限 vs 目标回本上限；双口径回本落在不同档位时说明原因</sub></td>
-<td width="50%"><img width="100%" alt="空间容量对账" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-06-space.jpg" /><br/><sub><b>空间容量对账</b>：面积口径链、座位推算、坪效门槛、产能校验</sub></td>
+<td width="50%"><img width="100%" alt="极限租金反推与回本标尺" src="assets/report-05-rent-payback.jpg" /><br/><sub><b>极限租金反推</b>：保本上限 vs 目标回本上限；双口径回本落在不同档位时说明原因</sub></td>
+<td width="50%"><img width="100%" alt="空间容量对账" src="assets/report-06-space.jpg" /><br/><sub><b>空间容量对账</b>：面积口径链、座位推算、坪效门槛、产能校验</sub></td>
 </tr>
 </table>
 

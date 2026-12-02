@@ -112,6 +112,37 @@ const MEASURE = {
     return num(out.match(/合计\s*(\d+)\s*条规则/)?.[1])
   },
 
+  /**
+   * 产能模型三种模式各自覆盖的业态数。
+   * README 曾把模型说成「分两类 seat_turnover / per_sqm」，漏掉 capacity_mode=none
+   * ——而茶饮/咖啡/包子铺/馄饨这些最常用的档口业态全在 none 里，等于对外说错了最常用的那类。
+   */
+  capacityNoneCount() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/space-presets.json",encoding="utf-8-sig"));' +
+      'print(sum(1 for r in d["rules"] if r.get("capacity_mode")=="none"))'])
+    return num(out)
+  },
+
+  capacityModesTotal() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/space-presets.json",encoding="utf-8-sig"));print(len(d["rules"]))'])
+    return num(out)
+  },
+
+  /** 实用率分档（_area_basis.util_rate_tiers）：le_60 / le_150 / gt_150 */
+  utilRateTiers() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/space-presets.json",encoding="utf-8-sig"));' +
+      't=d["_area_basis"]["util_rate_tiers"];' +
+      'print(t["le_60"],t["le_150"],t["gt_150"])'])
+    return out.trim().split(/\s+/).map(Number)
+  },
+
+  utilRateSmall() { return this.utilRateTiers()[0] },
+  utilRateMid() { return this.utilRateTiers()[1] },
+  utilRateLarge() { return this.utilRateTiers()[2] },
+
   docsFiles() {
     return readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).length
   },
@@ -147,6 +178,12 @@ function walkCount(dir) {
  * README 曾宣称「697 条断言」，实际是把口径不同的数字相加：
  * 断言条数 + 逐字段比对次数 + 被检查的规则数 + 用例数。这个和无意义。
  * 现在改为**逐组核对**——每组的数字必须等于该组脚本的实际输出。
+ *
+ * 【为什么加了 capacity_mode 的检查】
+ * README 曾把产能模型说成「分两类」，漏掉 capacity_mode=none；而茶饮/咖啡/
+ * 包子铺/馄饨这些最常用的档口业态全在 none 里，配的还是已经废弃的
+ * dine_in_share 算法（举了「茶饮 0.3、翻台 4.396 次/日」这种早就不存在的例子）。
+ * 对外说错最常用的那类业态，比数字过期严重得多，所以把它接进门禁。
  */
 const CHECKS = [
   // 逐组（与 README 断言表的每一行对应）
@@ -154,8 +191,20 @@ const CHECKS = [
   { name: '核心计算（表内）', find: /\| 核心计算 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'selftestCases' },
   { name: '跨引擎契约（表内）', find: /\| 跨引擎契约 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'parityItems' },
   { name: '契约项数（正文）', find: /(\d+)\s*项契约/g, expect: 'parityItems' },
+  // 空间参数门禁（表内与正文）
   { name: '空间参数门禁（表内）', find: /\| 空间参数门禁 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'spaceParamRules' },
   { name: '空间参数规则数（正文）', find: /(\d+)\s*条业态预设的值域/g, expect: 'spaceParamRules' },
+  { name: '业态预设条数（口径段）', find: /（(\d+) 条业态预设全过才放行）/g, expect: 'capacityModesTotal' },
+  // 实用率三档（口径段）——曾全局 0.641，改成分档后正文必须同步
+  { name: '实用率小店', find: /小店\s+(\d\.\d+)\s*\/\s*中店/g, expect: 'utilRateSmall' },
+  { name: '实用率中店', find: /中店\s+(\d\.\d+)\s*\/\s*大店/g, expect: 'utilRateMid' },
+  { name: '实用率大店', find: /大店\s+(\d\.\d+)/g, expect: 'utilRateLarge' },
+  // 产能模型说明是否提到了 none 模式。这不是数字比对，而是一条**内容断言**：
+  // 本项目最容易犯的错不是数字写错，而是整类业态被描述漏掉
+  // （曾把「三种产能模型」写成「分两类」，漏掉茶饮/咖啡/包子铺所在的 none）。
+  // 占比也要同时对得上：none 业态数 / 总数。
+  { name: 'none 业态数', find: /走 `none` 的业态共\s*(\d+)\s*个/g, expect: 'capacityNoneCount' },
+  { name: '业态预设总数（三分之一）', find: /占\s*(\d+)\s*条业态预设/g, expect: 'capacityModesTotal' },
   // 结构类
   { name: 'CI 步数', find: /(\d+)\s*步 CI/g, expect: 'ciSteps' },
   { name: 'CI 步数（正文）', find: /CI 共\s*(\d+)\s*个检查步骤/g, expect: 'ciSteps' },
