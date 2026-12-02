@@ -806,16 +806,6 @@ site-selection-skill/
 - **参与方式与 PR 约定**：见 [CONTRIBUTING.md](https://github.com/ShaoRoy/site-selection-skill/blob/main/CONTRIBUTING.md)
 - **许可与商用**：Apache 2.0 已允许商用与闭源分发，无需另行取得授权；许可范围见 [LICENSE_CHANGE.md](LICENSE_CHANGE.md)
 
-## 支持本项目
-
-本项目由作者无偿维护。
-打赏为自愿赠与行为，不附带任何服务承诺或特权。
-
-<img src="assets/sponsor-wechat.jpg" width="240" alt="微信收款码 · 自愿打赏" />
-
-- 不支持，功能完全一样；支持了，也不会多出任何功能或服务
-- 不承诺维护时限、不提供优先支持；商业用途请另按 [LICENSE](LICENSE) 第二条取得作者书面许可，与本节无关
-
 ## License
 
 This project is licensed under the Apache License 2.0.

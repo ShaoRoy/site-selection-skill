@@ -516,11 +516,11 @@ export const MARKET_FACTS = [
     "format_code": "hotpot_small",
     "metric": "kitchen_ratio",
     "scope": "citywide",
-    "value": 0.3,
+    "value": 0.315,
     "unit": "ratio",
     "stats": {
       "sample_n": 1,
-      "median": 0.3
+      "median": 0.315
     },
     "sample_n": 1,
     "source": "项目内用户实操参数表（后厨占套内面积）",
@@ -663,11 +663,11 @@ export const MARKET_FACTS = [
     "format_code": "large_yuecai",
     "metric": "kitchen_ratio",
     "scope": "citywide",
-    "value": 0.32,
+    "value": 0.35,
     "unit": "ratio",
     "stats": {
       "sample_n": 1,
-      "median": 0.32
+      "median": 0.35
     },
     "sample_n": 1,
     "source": "项目内用户经验参数（大型粤菜后厨占套内比例）",
@@ -808,11 +808,11 @@ export const MARKET_FACTS = [
     "format_code": "tea_house",
     "metric": "kitchen_ratio",
     "scope": "citywide",
-    "value": 0.3,
+    "value": 0.32,
     "unit": "ratio",
     "stats": {
       "sample_n": 1,
-      "median": 0.3
+      "median": 0.32
     },
     "sample_n": 1,
     "source": "项目内用户经验参数（茶楼后厨占套内比例）",
