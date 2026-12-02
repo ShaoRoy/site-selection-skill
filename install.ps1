@@ -1,8 +1,10 @@
-﻿# site-selection skill 安装脚本（WorkBuddy / DSH 通用）
-# 用法：pwsh -File install.ps1            → 装到 ~/.dsh/skills/restaurant-location-analysis
+# site-selection skill 安装脚本（WorkBuddy / DSH 通用）
+# 用法：pwsh -File install.ps1            → 装到 ~/.dsh/skills/site-report
 #       pwsh -File install.ps1 -Target X   → 装到自定义目录
 
-param([string]$Target = "$env:USERPROFILE\.dsh\skills\restaurant-location-analysis")
+# 目录名必须与 SKILL.md 的 `name:` 一致（当前为 site-report）——
+# DSH 按 SKILL.md 的 name 注册技能，目录名不一致会导致「装了但加载不到」。
+param([string]$Target = "$env:USERPROFILE\.dsh\skills\site-report")
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Write-Host "安装到: $Target"

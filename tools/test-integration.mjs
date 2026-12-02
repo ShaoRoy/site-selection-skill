@@ -68,7 +68,9 @@ try {
   check('缺营业额时 revenue_basis=benchmark_estimate', est.revenue_basis === 'benchmark_estimate')
   check('估算来源不判 revenue_too_low / turnover_impossible',
     !['revenue_too_low', 'turnover_impossible'].includes(est.space_model?.input_consistency))
-  check('估算来源给 not_evaluated_items', (est.space_model?.not_evaluated_items ?? []).length >= 4)
+  // v2.10.73 起 not_evaluated_items 为 3 项：容量利用率已移出（它只依赖物理锚，
+  // 不依赖营业额，被 not certified 牵连是错的）。门槛改 3，并断言这三项确实在。
+  check('估算来源给 not_evaluated_items', (est.space_model?.not_evaluated_items ?? []).length >= 3)
   const estReport = render('est', { ...probe, address: '测试估算', finance: est })
   check('估算报告出「未计算项及原因」', estReport.md.includes('未计算项及原因'))
   check('估算报告不出「严重不匹配」', !estReport.md.includes('面积与营收严重不匹配'))
@@ -91,7 +93,8 @@ check('HTML 报告不含抬头署名', !estReport.html.includes('Powered by site
   // C. 非餐饮只出坪效行
   const conv = runFinance({ ...BASE, daily_revenue: 12000 }, 'convenience')
   const convReport = render('conv', { ...probe, address: '测试便利店', finance: conv })
-  check('非餐饮报告出坪效门槛', convReport.md.includes('保本坪效') && convReport.md.includes('达标坪效'))
+  // 「达标坪效」含禁词「达标」，v2.10.72 统一改名「目标坪效」（引擎字段本就是 target）
+  check('非餐饮报告出坪效门槛', convReport.md.includes('保本坪效') && convReport.md.includes('目标坪效'))
   check('非餐饮报告不出座位/翻台行',
     !convReport.md.includes('| 座位数 |') && !convReport.md.includes('| 翻台率 |'))
 

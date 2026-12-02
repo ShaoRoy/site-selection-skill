@@ -60,6 +60,7 @@ const STEPS = [
   { name: '本地数据位结构校验', cmd: ['node', 'tools/local-data.mjs', '--check'] },
   { name: 'TS 市场数据生成文件新鲜度', cmd: ['node', 'tools/build-market-data.mjs', '--check'] },
   { name: '本地市场事实与 Web 补参（30 项）', cmd: ['node', 'tools/test-market.mjs'] },
+  { name: '端到端（16 项）', cmd: ['node', 'tools/test-integration.mjs'] },
   // ── job: cross-chain-parity ──
   { name: '契约测试（TS ↔ Python）', cmd: ['node', 'tools/test-parity.mjs'], ciKey: '契约测试' },
   { name: '市场事实契约', cmd: ['node', 'tools/test-market-parity.mjs'], ciKey: 'JS / Python / TS 市场事实契约' },
