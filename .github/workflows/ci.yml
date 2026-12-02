@@ -74,23 +74,7 @@ jobs:
         run: python tools/check-space-params.py --enforce
 
       - name: 基准库与参数文件为合法 JSON
-        run: |
-          python - <<'PY'
-          import json, glob, sys
-          files = ['manifest.json'] + \
-                  glob.glob('data/*.json') + glob.glob('data/calibration/*.json') + \
-                  glob.glob('params/*.json') + glob.glob('local/*.json')
-          bad = []
-          for f in files:
-              try:
-                  json.load(open(f, encoding='utf-8-sig'))
-              except Exception as e:
-                  bad.append(f'{f}: {e}')
-          print(f'检查 {len(files)} 个 JSON 文件')
-          if bad:
-              print('\n'.join(bad)); sys.exit(1)
-          print('全部合法')
-          PY
+        run: python tools/ci-json-valid.py
 
       # 调研表 CSV 解析：2026-11-08 真实缺陷的回归护栏。
       # run-site.mjs 的千分位启发式曾把「12750,150 人 × 85 元」误判为千分位续写 → NaN → 静默回落默认 8000
@@ -99,73 +83,12 @@ jobs:
         run: node tools/test-survey-csv.mjs
 
       - name: 财务口径回归（关键数字）
-        run: |
-          python - <<'PY'
-          import sys
-          sys.path.insert(0, 'scripts')
-          import site_core as sc
-
-          p = {"daily_revenue": 30000, "gross_margin": 0.62, "monthly_rent": 120000,
-               "monthly_labor": 150000, "monthly_other_fixed": 40000,
-               "initial_investment": 3200000}
-          r = sc.finance(p, area=1200, space={"avg_ticket": 230},
-                         catchment="L2", code="large_yuecai")
-          b = r["per_scenario"]["base"]
-
-          checks = [
-              ("营收 990000", abs(b["revenue"] - 990000) < 1),
-              ("现金净流 259250", abs(b["monthly_cash_flow"] - 259250) < 1),
-              ("会计净利 205916.67", abs(b["net_profit"] - 205916.67) < 1),
-              ("现金回本 12.3 月", abs(b["payback_static_months"] - 12.3) < 0.05),
-              ("会计回本 15.5 月", abs(b["accounting_payback_months"] - 15.5) < 0.05),
-              ("极限租金保本 379250", abs(b["max_rent_breakeven"] - 379250) < 1),
-              # v2.10.26 起锚点取基准档；186165.34 是保守档值，改由下一条断言保护
-              ("锚点（基准档） 290361.11", abs(r["recommendation"]["target_rent"] - 290361.11) < 1),
-              ("保守档压力下限 186165.34", abs(r["recommendation"]["target_rent_conservative"] - 186165.34) < 1),
-              ("保本红线（基准档） 379250", abs(r["recommendation"]["ceiling_rent"] - 379250) < 1),
-              # 座位由 data/space-presets.json 的 large_banquet 决定（seat=2.6 ㎡/座、
-            # kitchen=0.32，均为前厅物理锚）：
-            # 1200 × 实用率 → 套内 → ×(1−0.32) → 营业面积 → ÷2.6 = 266 座。
-            # v2.10.78：后厨比从 0.35 校准到 0.32（行业基准），座位随之 192→266。
-            # 改物理锚必须同步这个期望值——v2.10.71~73 就因断言未同步连续三版 CI 红。
-            ("座位 266", r["space_model"]["seats"] == 266),
-          ]
-
-          # 敏感度档位一致：四行 anchor_base 必须都等于 recommendation.target_rent（同走 base 档）。
-          # v2.10.36 之前两端扰动取 pessimistic、基准列取 base，同一张表混两个档，跨引擎比对才抓得到。
-          sens = r.get("sensitivity") or []
-          if not sens:
-              print("FAIL  敏感度表缺失：finance().sensitivity 为空")
-              sys.exit(1)
-          anchor_base_vals = [row.get("anchor_base") for row in sens]
-          tgt = r["recommendation"]["target_rent"]
-          checks.append(("敏感度 4 行 anchor_base 均等于 target_rent",
-                         all(v is not None and abs(v - tgt) < 0.01 for v in anchor_base_vals)))
-
-          fail = [n for n, ok in checks if not ok]
-          for n, ok in checks:
-              print(('PASS  ' if ok else 'FAIL  ') + n)
-          sys.exit(1 if fail else 0)
-          PY
+        # 断言已抽到 tools/ci-finance-regression.py，CI 与本地 preflight 共用同一份，
+        # 避免「改了参数但 CI 内联断言没同步」——v2.10.71~73、v2.10.78 都因此连红。
+        run: python tools/ci-finance-regression.py
 
       - name: 多城市支持（无数据时不静默兜底）
-        run: |
-          python - <<'PY'
-          import sys, json
-          sys.path.insert(0, 'scripts')
-          import site_core as sc
-
-          # 有基准的城市
-          ok = sc.benchmark("上海", "本帮菜", area=600, rent_wan=9, ticket=120)
-          assert ok.get("matched") is True, "上海应能对标"
-          print("PASS  上海可对标")
-
-          # 无基准的城市：必须明确报错，不得套用其他城市
-          miss = sc.benchmark("济南", "鲁菜", area=800)
-          assert miss.get("city_in_benchmark") is False, "济南应报无基准"
-          assert miss.get("available_cities"), "应列出可用城市"
-          print("PASS  济南正确报无基准，未静默兜底")
-          PY
+        run: python tools/ci-multicity.py
 
   # ── 跨链路契约测试：TS 引擎与 Python 引擎必须给出同一答案 ──────────────
   # 为什么单独一个 job：Python 侧不需要 Node，TS 侧需要 Node + 运行时依赖，
