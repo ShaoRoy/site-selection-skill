@@ -314,7 +314,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
 | 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，46 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，219 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，223 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -801,9 +801,22 @@ site-selection-skill/
 
 03 源码包的标准交付物是**自包含单文件 HTML**（见 SKILL.md「报告交付」）；同目录还会生成一份同名 `.md` 作纯文本备查，内容与 HTML 同源。01 技能包交付 Markdown。主要包含：
 
-<p align="center">
-<img width="100%" alt="选址智能分析报告示例" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-sample-7.jpg" />
-</p>
+**报告实拍（广州正佳广场 · 市井小火锅 120㎡ 商场铺）**
+
+<table>
+<tr>
+<td width="50%"><img width="100%" alt="地图与竞品排名" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-01-map-competitors.jpg" /><br/><sub><b>地图与竞品排名</b>：等时圈多边形 + 势力份额 Top20（网格 Voronoi，不是营业额份额）</sub></td>
+<td width="50%"><img width="100%" alt="竞争集中度与截流定级" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-02-concentration.jpg" /><br/><sub><b>竞争集中度</b>：Top1/Top3/Top10 合计占比 + 截流定级 + Voronoi 势力归属</sub></td>
+</tr>
+<tr>
+<td width="50%"><img width="100%" alt="需求侧代理指标" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-03-demand.jpg" /><br/><sub><b>需求侧代理指标</b>：住宅密度、职住比、咖啡/银行/高端餐饮密度，每项都标「怎么来的」</sub></td>
+<td width="50%"><img width="100%" alt="财务测算三档情景" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-04-finance.jpg" /><br/><sub><b>财务测算</b>：基准/保守/乐观三档，每档可独立复算；负值标红</sub></td>
+</tr>
+<tr>
+<td width="50%"><img width="100%" alt="极限租金反推与回本标尺" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-05-rent-payback.jpg" /><br/><sub><b>极限租金反推</b>：保本上限 vs 目标回本上限；双口径回本落在不同档位时说明原因</sub></td>
+<td width="50%"><img width="100%" alt="空间容量对账" src="https://raw.githubusercontent.com/ShaoRoy/site-selection-skill/main/assets/report-06-space.jpg" /><br/><sub><b>空间容量对账</b>：面积口径链、座位推算、坪效门槛、产能校验</sub></td>
+</tr>
+</table>
 
 | 段 | 内容 |
 |---|---|
