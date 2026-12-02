@@ -40,7 +40,8 @@ const context = buildMarketContext(records, {
 const defaults = defaultsFromMarketContext(context)
 check('A 级客单进入测算默认值', near(defaults.space.avg_ticket, 100))
 check('A 级回本进入测算默认值', near(defaults.targetPaybackMonths, 19))
-check('A 级空间参数进入覆盖', near(defaults.overrides.kitchen_ratio, 0.315))
+// 0.30：v2.10.78 后厨比按行业基准校准（原 0.315），预设与 A 级事实已同步
+check('A 级空间参数进入覆盖', near(defaults.overrides.kitchen_ratio, 0.30))
 check('A 级商场实用率进入空间参数', near(defaults.space.util_rate, 0.641))
 
 let forbidden = false
