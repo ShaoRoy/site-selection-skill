@@ -115,6 +115,11 @@ jobs:
         # 其中 site-tools.ts 的 BENCHMARK_DIR_NOTE 直接显示在工具输出里，会把用户引向错误路径。
         run: node tools/check-dead-refs.mjs
 
+      - name: 干净环境自检（未入库路径）
+        # 本机有 out/、web/state/、node_modules 等未入库目录，本地跑得通不代表 CI 跑得通。
+        # 2026-12-03 实测：check-dead-refs 本地 453 处全过，CI 干净克隆报 2 处 web/state/ 缺失。
+        run: node tools/check-clean-env.mjs
+
       - name: 端到端（16 项，不联网）
         # 真引擎输出驱动报告，锁「估算不判红 / 缺客单不谎报 / 非餐饮只出坪效 / 别名路由」。
         # 此前只写在 README 的断言表里、从没进 CI——README 说「全部断言每次 push 自动执行」，

@@ -64,6 +64,10 @@ const STEPS = [
   // ── job: cross-chain-parity ──
   { name: 'README 硬数字', cmd: ['node', 'tools/check-readme-numbers.mjs'] },
   { name: '死引用（路径存在性）', cmd: ['node', 'tools/check-dead-refs.mjs'] },
+  // 干净环境自检：本机有 out/、web/state/、node_modules 等未入库目录，
+  // 门禁在本地跑得通不代表 CI 跑得通（2026-12-03 实测：check-dead-refs
+  // 本地 453 处全过，CI 干净克隆报 2 处 web/state/ 缺失）。
+  { name: '干净环境自检（未入库路径）', cmd: ['node', 'tools/check-clean-env.mjs'] },
   { name: '契约测试（TS ↔ Python）', cmd: ['node', 'tools/test-parity.mjs'], ciKey: '契约测试' },
   { name: '市场事实契约', cmd: ['node', 'tools/test-market-parity.mjs'], ciKey: 'JS / Python / TS 市场事实契约' },
 ]
