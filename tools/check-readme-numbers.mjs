@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+/**
+ * check-readme-numbers.mjs —— README 里的硬数字必须与实测一致
+ *
+ * 【为什么需要】
+ * README 里散落着大量「N 条断言 / N 步 CI / N 个脚本 / N 条目」这类数字。
+ * 它们随每次迭代变化，而人不会记得同步。实测过的偏差：
+ *   · 断言 617 → 实际 697（还漏列 4 个断言组）
+ *   · selftest 82 → 86、契约 380 → 393、CI 21 → 23、脚本 9 → 11
+ *   · zip 条目 39/110 → 实际 46/218
+ *   · tools 48 → 50、docs 16 → 18
+ * 每一次都要人肉发现。本门禁把这些数字全部跑一遍实测并比对。
+ *
+ * 【设计】
+ *   · 每个数字声明为「模式 → 实测函数」的映射，不是通用正则猜测
+ *   · 实测值全部来自**真实执行**（跑测试、数文件、读 zip），不是二次维护的常量
+ *   · 数字变了但 README 没改 → 失败并打印「README 写 X，实测 Y」
+ *   · 支持白名单：CHANGELOG 式的历史数字不检查（本门禁只看 README）
+ *
+ * 用法：node tools/check-readme-numbers.mjs [--verbose]
+ * 退出码：0 一致；1 有偏差
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const ROOT = join(HERE, '..')
+const VERBOSE = process.argv.includes('--verbose')
+const README = join(ROOT, 'README.md')
+
+/** 跑命令取 stdout（失败也返回，交由调用方判断） */
+function run(cmd, args) {
+  try {
+    return execFileSync(cmd, args, {
+      cwd: ROOT, encoding: 'utf-8', timeout: 240000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+  } catch (e) {
+    return (e.stdout ?? '') + (e.stderr ?? '')
+  }
+}
+
+const num = (s) => {
+  const m = String(s).match(/(\d+)/)
+  return m ? Number(m[1]) : NaN
+}
+
+// ── 实测函数：每一项都必须真实执行 ──
+// 原则：只收「有机器可读计数」的门禁。凡是只输出「✅ 通过」而不报数的，
+// 要么给它加计数输出，要么不进断言总数——否则会造出一个假的精确值
+// （曾出现 README 写「19 条」，而脚本实际是 53 条规则 / A~H 八类校验，19 无从考证）。
+const MEASURE = {
+  // 断言：逐组累加，与 README 断言表的 13 组一一对应
+  assertionTotal() {
+    const parts = [
+      num(run('python', ['scripts/site_core.py', 'selftest']).match(/(\d+)\/\1 通过/)?.[1]),
+      num(run('python', ['scripts/grid-scan.py', '--self-test']).match(/(\d+)\/\1 通过/)?.[1]),
+      num(run('python', ['scripts/grid-registry.py', '--self-test']).match(/(\d+)\/\1/)?.[1]),
+      num(run('node', ['tools/test-grid.mjs']).match(/(\d+) 通过/)?.[1]),
+      num(run('node', ['tools/test-survey-csv.mjs']).match(/(\d+) 通过/)?.[1]),
+      // worldpop 的汇总格式是「PASS 18/20（18 通过 + 2 显式跳过）」——取第一个数
+      num(run('python', ['tools/test-worldpop.py']).match(/PASS\s+(\d+)\/\d+/)?.[1]),
+      num(run('node', ['tools/test-tools-smoke.mjs']).match(/(\d+)\/\1/)?.[1]),
+      num(run('node', ['tools/test-isochrone.mjs']).match(/(\d+)\/\1/)?.[1]),
+      num(run('node', ['tools/test-parity.mjs']).match(/(\d+)\/\1/)?.[1]),
+      num(run('node', ['tools/test-integration.mjs']).match(/(\d+)\/\1/)?.[1]),
+      num(run('python', ['tools/ci-finance-regression.py']).match(/PASS/g)?.length),
+      num(run('python', ['tools/ci-multicity.py']).match(/PASS/g)?.length),
+      // 空间参数门禁的自报数：「合计 53 条规则」
+      num(run('python', ['tools/check-space-params.py', '--enforce']).match(/合计\s*(\d+)\s*条规则/)?.[1]),
+      num(run('node', ['tools/test-market.mjs']).match(/(\d+)\/\1 通过/)?.[1]),
+    ]
+    return parts.some(Number.isNaN) ? NaN : parts.reduce((a, b) => a + b, 0)
+  },
+
+  ciSteps() {
+    const yml = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf-8')
+    const names = [...yml.matchAll(/^\s*-\s+name:\s*(.+?)\s*$/gm)].map((m) => m[1].trim())
+    // 只算真正的检查步骤，排除检出/安装/Post/缓存
+    return names.filter((n) => !/检出代码|安装|Post |缓存/.test(n)).length
+  },
+
+  pythonScripts() {
+    return readdirSync(join(ROOT, 'scripts')).filter((f) => f.endsWith('.py')).length
+  },
+
+  parityItems() {
+    return num(run('node', ['tools/test-parity.mjs']).match(/(\d+)\/\1/)?.[1])
+  },
+
+  selftestCases() {
+    return num(run('python', ['scripts/site_core.py', 'selftest']).match(/(\d+)\/\1 通过/)?.[1])
+  },
+
+  zipEntries01() {
+    return zipCount(join(ROOT, '..', 'upload', '01-skill-导入技能.zip'))
+  },
+
+  zipEntries03() {
+    return zipCount(join(ROOT, '..', 'upload', '03-github-仓库源码.zip'))
+  },
+
+  toolsFiles() {
+    return walkCount(join(ROOT, 'tools'))
+  },
+
+  spaceParamRules() {
+    const out = run('python', ['tools/check-space-params.py', '--enforce'])
+    return num(out.match(/合计\s*(\d+)\s*条规则/)?.[1])
+  },
+
+  docsFiles() {
+    return readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).length
+  },
+
+  defineTools() {
+    const ts = readFileSync(join(ROOT, 'dsh', 'site-tools.ts'), 'utf-8')
+    return (ts.match(/defineTool\(/g) ?? []).length
+  },
+}
+
+function zipCount(p) {
+  if (!existsSync(p)) return NaN
+  // 不引第三方库：直接用 python 的 zipfile 数条目
+  const out = run('python', ['-c',
+    'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print(len([x for x in z.namelist() if not x.endswith("/")]))', p])
+  return num(out)
+}
+
+function walkCount(dir) {
+  let n = 0
+  for (const e of readdirSync(dir)) {
+    const p = join(dir, e)
+    if (statSync(p).isDirectory()) n += walkCount(p)
+    else n += 1
+  }
+  return n
+}
+
+/**
+ * 检查项：在 README 里定位数字并比对。
+ *
+ * 【为什么不再有「断言总数」】
+ * README 曾宣称「697 条断言」，实际是把口径不同的数字相加：
+ * 断言条数 + 逐字段比对次数 + 被检查的规则数 + 用例数。这个和无意义。
+ * 现在改为**逐组核对**——每组的数字必须等于该组脚本的实际输出。
+ */
+const CHECKS = [
+  // 逐组（与 README 断言表的每一行对应）
+  { name: '核心计算 selftest', find: /selftest\s+#\s*(\d+)\s*条断言/g, expect: 'selftestCases' },
+  { name: '核心计算（表内）', find: /\| 核心计算 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'selftestCases' },
+  { name: '跨引擎契约（表内）', find: /\| 跨引擎契约 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'parityItems' },
+  { name: '契约项数（正文）', find: /(\d+)\s*项契约/g, expect: 'parityItems' },
+  { name: '空间参数门禁（表内）', find: /\| 空间参数门禁 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'spaceParamRules' },
+  { name: '空间参数规则数（正文）', find: /(\d+)\s*条业态预设的值域/g, expect: 'spaceParamRules' },
+  // 结构类
+  { name: 'CI 步数', find: /(\d+)\s*步 CI/g, expect: 'ciSteps' },
+  { name: 'CI 步数（正文）', find: /CI 共\s*(\d+)\s*个检查步骤/g, expect: 'ciSteps' },
+  { name: 'CI 步数（第二次）', find: /(\d+)\s*个检查步骤逐条照跑/g, expect: 'ciSteps' },
+  { name: 'Python 脚本数', find: /(\d+)\s*个可移植 Python 脚本/g, expect: 'pythonScripts' },
+  { name: '01 包条目', find: /（01，(\d+)\s*条目）/g, expect: 'zipEntries01' },
+  { name: '03 包条目', find: /（03，(\d+)\s*条目）/g, expect: 'zipEntries03' },
+  { name: 'tools 文件数', find: /(\d+)\s*个 Node \/ Python 工具/g, expect: 'toolsFiles' },
+  { name: 'docs 篇数', find: /文档（(\d+)\s*篇）/g, expect: 'docsFiles' },
+  { name: 'defineTool 数', find: /(\d+)\s*个 defineTool/g, expect: 'defineTools' },
+]
+
+function main() {
+  if (!existsSync(README)) {
+    console.error('❌ 找不到 README.md')
+    process.exit(1)
+  }
+  const md = readFileSync(README, 'utf-8')
+
+  // 先算所有需要的实测值（每项只算一次，避免重复执行测试）
+  const needed = [...new Set(CHECKS.map((c) => c.expect))]
+  const actual = {}
+  if (VERBOSE) console.log('实测中（会跑测试，约 10 秒）…\n')
+  for (const k of needed) {
+    actual[k] = MEASURE[k]()
+    if (VERBOSE) console.log(`  ${k.padEnd(18)} = ${actual[k]}`)
+  }
+  if (VERBOSE) console.log()
+
+  const results = []
+  for (const c of CHECKS) {
+    const declared = [...md.matchAll(c.find)].map((m) => Number(m[1]))
+    const want = actual[c.expect]
+    if (declared.length === 0) continue // README 里没有这个表述，跳过
+    if (!Number.isFinite(want)) {
+      results.push({ name: c.name, ok: false, declared, want: '实测失败', note: '实测函数返回 NaN' })
+      continue
+    }
+    for (const d of declared) {
+      results.push({
+        name: c.name,
+        ok: d === want,
+        declared: d,
+        want,
+        note: d === want ? '' : `README 写 ${d}，实测 ${want}`,
+      })
+    }
+  }
+
+  const failed = results.filter((r) => !r.ok)
+  console.log(`README 硬数字核对：${results.length} 处 / 偏差 ${failed.length} 处\n`)
+
+  if (VERBOSE) {
+    for (const r of results) {
+      console.log(`${r.ok ? '✓' : '✗'} ${r.name.padEnd(22)} README=${String(r.declared).padStart(4)}  实测=${r.want}`)
+    }
+    console.log()
+  }
+
+  if (failed.length === 0) {
+    console.log('✅ README 里的数字与实测全部一致')
+    process.exit(0)
+  }
+
+  console.error('❌ 以下数字已过期（改了代码/参数没同步 README）：\n')
+  for (const r of failed) {
+    console.error(`   · ${r.name}：${r.note}`)
+  }
+  console.error('\n改 README 对应位置后重跑。若数字确实不该变，检查是不是测试被跳过了（skip 不计入通过）。')
+  process.exit(1)
+}
+
+main()
