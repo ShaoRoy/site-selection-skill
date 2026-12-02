@@ -4,14 +4,15 @@
   "private": true,
   "description": "连锁餐饮选址评估：双源 POI · 空间分析 · 财务三档 · 报告生成",
   "scripts": {
-    "test": "node tools/check-text.mjs && node tools/test-isochrone.mjs && node tools/test-tools-smoke.mjs && node tools/test-market.mjs && node tools/test-market-parity.mjs && node tools/test-parity.mjs && node tools/check-assert-count.mjs && node tools/check-market-facts.mjs && node tools/audit-formulas.mjs && node tools/check-readme-numbers.mjs",
+    "test": "node tools/check-text.mjs && node tools/test-isochrone.mjs && node tools/test-tools-smoke.mjs && node tools/test-market.mjs && node tools/test-market-parity.mjs && node tools/test-parity.mjs && node tools/check-assert-count.mjs && node tools/check-market-facts.mjs && node tools/audit-formulas.mjs && node tools/check-readme-numbers.mjs && node tools/check-dead-refs.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "dev-check": "npm run typecheck && npm test",
     "check": "npm run dev-check",
-    "check:release": "npm run dev-check && node tools/local-data.mjs --check && node tools/build-market-data.mjs --check && node tools/test-survey-csv.mjs && node tools/test-finance.mjs && node tools/test-grid.mjs && python tools/test-worldpop.py && node tools/check-survey-data.mjs --strict && python tools/check-space-params.py && node tools/sync-data.mjs --check && python tools/check-lockstep.py && node tools/check-assert-count.mjs && node tools/check-market-facts.mjs && node tools/audit-formulas.mjs && node tools/preflight-ci.mjs && node tools/check-readme-numbers.mjs",
+    "check:release": "npm run dev-check && node tools/local-data.mjs --check && node tools/build-market-data.mjs --check && node tools/test-survey-csv.mjs && node tools/test-finance.mjs && node tools/test-grid.mjs && python tools/test-worldpop.py && node tools/check-survey-data.mjs --strict && python tools/check-space-params.py && node tools/sync-data.mjs --check && python tools/check-lockstep.py && node tools/check-assert-count.mjs && node tools/check-market-facts.mjs && node tools/audit-formulas.mjs && node tools/preflight-ci.mjs && node tools/check-readme-numbers.mjs && node tools/check-dead-refs.mjs",
     "preflight:ci": "node tools/preflight-ci.mjs",
     "preflight:ci:quick": "node tools/preflight-ci.mjs --quick",
-    "check:readme": "node tools/check-readme-numbers.mjs"
+    "check:readme": "node tools/check-readme-numbers.mjs",
+    "check:refs": "node tools/check-dead-refs.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

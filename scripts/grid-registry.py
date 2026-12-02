@@ -10,12 +10,12 @@ grid-registry.py —— 城市网格编号与调研状态存档（唯一真相�
   · history 只追加不覆盖，半年后能回看每个网格发生过什么
 
 用法：
-  python tools/grid-registry.py --city 广州 --summary
-  python tools/grid-registry.py --city 广州 --status 未扫描
-  python tools/grid-registry.py --grid-id G22623_58667 --show
-  python tools/grid-registry.py --status-file out/xxx/status.json      # 由 run-site 调用
-  python tools/grid-registry.py --city 广州 --map                      # 生成覆盖地图
-  python tools/grid-registry.py --create --city 广州 --status 未扫描 --bbox 23.0,113.2,23.3,113.5
+  python scripts/grid-registry.py --city 广州 --summary
+  python scripts/grid-registry.py --city 广州 --status 未扫描
+  python scripts/grid-registry.py --grid-id G22623_58667 --show
+  python scripts/grid-registry.py --status-file out/xxx/status.json      # 由 run-site 调用
+  python scripts/grid-registry.py --city 广州 --map                      # 生成覆盖地图
+  python scripts/grid-registry.py --create --city 广州 --status 未扫描 --bbox 23.0,113.2,23.3,113.5
 """
 
 import argparse

@@ -6,9 +6,9 @@ export-geojson.py —— 把 probe.json 导出成 GeoJSON，供 QGIS / ArcGIS / 
    直接加载会整体偏移约 300~600 米。**必须**加 --crs wgs84 转换后再用。
 
 用法：
-  python tools/export-geojson.py --probe out/<点位>/probe.json --out out/<点位>/gis
-  python tools/export-geojson.py --probe ... --out ... --crs wgs84        # 转成 WGS84（QGIS 用这个）
-  python tools/export-geojson.py --probe ... --out ... --crs gcj02        # 保持高德坐标（和高德底图对齐）
+  python scripts/export-geojson.py --probe out/<点位>/probe.json --out out/<点位>/gis
+  python scripts/export-geojson.py --probe ... --out ... --crs wgs84        # 转成 WGS84（QGIS 用这个）
+  python scripts/export-geojson.py --probe ... --out ... --crs gcj02        # 保持高德坐标（和高德底图对齐）
 
 产出：
   <out>/points.geojson      竞品/POI 点（含分段、人均、距离）

@@ -5,6 +5,8 @@ __pycache__/
 .venv/
 *.log
 *.tmp
+.cache/
+.pytest_cache/
 
 # ── 凭据（绝不入库）──
 *.key
@@ -16,6 +18,24 @@ survey/
 *.tif
 *.tiff
 
+# ── 运行产物（体积大、可重跑生成）──
+out/
+history/
+web/state/
+web/.cfhome/
+web/*.log
+web/_*.log
+release/
+
+# ── 二进制工具与日志（不入库）──
+*.exe
+*.dll
+*.so
+*.dylib
+web/cloudflared.exe
+web/Shiply/
+web/UBALog/
+
 # ── 构建与发布产物 ──
 dist/
 dist/upload/
@@ -24,7 +44,19 @@ dist/upload/
 # ── 系统文件 ──
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# ���ر����ļ��������
+# ── 备份与临时文件 ──
 *.bak
 *.bak-*
+*.old
+_*.log
+_tmp*/
+_preview.png
+_full.png
+_lower.png
+
+# ── 编辑器 ──
+.vscode/
+.idea/
+*.swp

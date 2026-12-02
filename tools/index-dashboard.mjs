@@ -69,7 +69,7 @@ if (registry && registry.grids) {
     const touched = grids.length - (counts['未扫描'] ?? 0)
     coverage = [
       `**网格覆盖**：${grids.length} 个，已接触 ${touched}（${((touched / grids.length) * 100).toFixed(1)}%）`,
-      ...(counts['未扫描'] ? [] : ['', '> ⚠️ registry 里没有「未扫描」网格，覆盖率会显示 100%。先铺底：`python tools/grid-registry.py --create --city <城市> --bbox lat1,lng1,lat2,lng2`']),
+      ...(counts['未扫描'] ? [] : ['', '> ⚠️ registry 里没有「未扫描」网格，覆盖率会显示 100%。先铺底：`python scripts/grid-registry.py --create --city <城市> --bbox lat1,lng1,lat2,lng2`']),
       '',
       '| 状态 | 数量 |',
       '| --- | --- |',
@@ -106,8 +106,8 @@ if (rows.length === 0) {
 
 if (coverage) {
   md.push('## 网格覆盖', '', coverage)
-  md.push('> 查未做的网格：`python tools/grid-registry.py --city <城市> --status 未扫描`')
-  md.push('> 看覆盖地图：`python tools/grid-registry.py --city <城市> --map`', '')
+  md.push('> 查未做的网格：`python scripts/grid-registry.py --city <城市> --status 未扫描`')
+  md.push('> 看覆盖地图：`python scripts/grid-registry.py --city <城市> --map`', '')
 }
 
 md.push('## 下一步该做什么', '')

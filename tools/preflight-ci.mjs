@@ -63,6 +63,7 @@ const STEPS = [
   { name: '端到端（16 项）', cmd: ['node', 'tools/test-integration.mjs'] },
   // ── job: cross-chain-parity ──
   { name: 'README 硬数字', cmd: ['node', 'tools/check-readme-numbers.mjs'] },
+  { name: '死引用（路径存在性）', cmd: ['node', 'tools/check-dead-refs.mjs'] },
   { name: '契约测试（TS ↔ Python）', cmd: ['node', 'tools/test-parity.mjs'], ciKey: '契约测试' },
   { name: '市场事实契约', cmd: ['node', 'tools/test-market-parity.mjs'], ciKey: 'JS / Python / TS 市场事实契约' },
 ]

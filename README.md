@@ -11,7 +11,7 @@
 - **全链路可审计**：结论、证据、财务逐层附公式与代入值，附录列字段来源；缺省值与估算值进《待确认的假设》台账。
 - **纯 Python 计算内核**：`scripts/site_core.py` 只用标准库，6 个核心工具零第三方依赖；Node / TypeScript 只承担 HTML 渲染与 DSH 原生插件。
 - **多宿主接入**：三种装法共用同一套引擎与口径——WorkBuddy 导入技能包；DeepSeek Harness 走 `install.ps1` + 原生插件；Claude Code / claude.ai 按 Agent Skills 目录规范安装（见 [INSTALL-CLAUDE.md](INSTALL-CLAUDE.md)）；其余 Agent 有 shell 即可直接调 `scripts/*.py`。
-- **13 组门禁 + 23 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
+- **13 组门禁 + 24 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
 
 **适用人群**
 
@@ -285,7 +285,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
 | 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，46 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，223 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.78.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，224 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -627,7 +627,7 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 
 ### CI 流程
 
-CI 共 23 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
+CI 共 24 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
 
 ### 跨引擎契约校验
 
@@ -639,7 +639,7 @@ CI 共 23 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job）�
 
 > 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 393 项契约，约 4 秒）。
 > **注意**：契约段（`test-parity.mjs`）需要本机已装 `@deepseek-ai/dsh-tools` 运行时；干净解压的源码包里没有它，会以退出码 1 结束并提示缺依赖——这属于环境前置条件，不是测试失败。
-> 完整门禁以 `.github/workflows/ci.yml` 为准：23 个检查步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
+> 完整门禁以 `.github/workflows/ci.yml` 为准：24 个检查步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
 
 
 ## 附录：目录结构 · 跨城市适配 · 报告说明
@@ -697,7 +697,7 @@ site-selection-skill/
 │   ├── README.md         # 字段说明与示例
 │   ├── _template.json    # 城市数据模板（不计入计算）
 │   └── guangzhou.json    # 示例城市（已脱敏，不参与计算）
-├── tools/                # 51 个 Node / Python 工具（采集、渲染、门禁、测试）
+├── tools/                # 52 个 Node / Python 工具（采集、渲染、门禁、测试）
 │   ├── report.mjs           # 唯一报告渲染器（MD + 自包含 HTML）
 │   ├── run-site.mjs         # 全流程编排器
 │   ├── guangzhou-probe.mjs  # 竞品采集（双源 + 缓存 + 等时圈）

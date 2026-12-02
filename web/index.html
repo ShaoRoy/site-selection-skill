@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>铺位测算 · 选址报告</title>
+<style>
+  :root {
+    --ink: #1f2328;
+    --ink2: #57606a;
+    --ink3: #8c959f;
+    --line: #d8dee4;
+    --line-soft: #eaeef2;
+    --accent: #0e7c5a;
+    --accent-strong: #0a6247;
+    --accent-soft: #e7f5ee;
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --warn-bg: #fff8e6;
+    --warn-line: #e3c574;
+    --danger: #cf222e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 40px auto; padding: 0 16px }
+
+  /* ── 头部 ── */
+  .head { margin-bottom: 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
+  .head h1 { font-size: 25px; margin: 0; letter-spacing: .3px; font-weight: 700; flex-shrink: 0 }
+  .head .sub {
+    color: var(--ink2); font-size: 13px; margin: 0; padding-left: 12px;
+    border-left: 3px solid var(--accent); line-height: 1.5;
+  }
+  /* 署名：比副标题更克制，用字距和深浅区分，不抢标题 */
+  .head .sig {
+    color: var(--ink3); font-size: 13px; margin: 0; letter-spacing: .06em;
+    font-weight: 500; font-style: italic;
+  }
+  .head .sig-mail {
+    color: var(--ink3); text-decoration: none; border-bottom: 1px solid transparent;
+    transition: color .15s, border-color .15s; font-style: normal;
+    letter-spacing: 0; margin-left: 10px; padding-left: 10px;
+    border-left: 1px solid var(--line);
+  }
+  .head .sig-mail:hover { color: var(--accent); border-bottom-color: var(--accent) }
+
+  /* ── 提示条 ── */
+  .notice {
+    display: flex; gap: 9px; align-items: flex-start;
+    background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px;
+    padding: 11px 14px; font-size: 13px; color: #6b4e00; margin-bottom: 18px; line-height: 1.55;
+  }
+  .notice .ico { flex-shrink: 0; font-size: 15px; line-height: 1.5 }
+
+  /* ── 卡片 ── */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 22px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(16,24,40,.05);
+  }
+  .card h2 {
+    font-size: 15px; margin: 0 0 15px; padding-bottom: 11px; border-bottom: 1px solid var(--line-soft);
+    display: flex; align-items: center; gap: 8px; font-weight: 600;
+  }
+  .card h2 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0 }
+  .card-sub { font-weight: 400; color: #8a2f2f; font-size: 12px }
+
+  /* ── 表单 ── */
+  label { display: block; font-size: 13px; color: var(--ink2); margin: 13px 0 5px; font-weight: 500 }
+  .card > label:first-of-type { margin-top: 0 }
+  input, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    font: inherit; background: #fff; color: var(--ink); transition: border-color .15s, box-shadow .15s;
+  }
+  input::placeholder { color: var(--ink3) }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft) }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px }
+  .grid > div > label:first-child, .grid-3 > div > label:first-child { margin-top: 0 }
+  .hint { font-size: 12px; color: var(--ink2); margin-top: 5px; line-height: 1.55 }
+
+  /* ── 必填 / 选填徽章 ── */
+  .req, .opt {
+    display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 6px; border-radius: 4px;
+    font-weight: 600; vertical-align: 1px; margin-left: 3px; white-space: nowrap;
+  }
+  .req { background: #fde8e8; color: #cf222e; border: 1px solid #f5c2c7 }
+  .opt { background: #eef1f4; color: #57606a; border: 1px solid #d8dee4 }
+  .opts { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line) }
+
+  /* ── 截流等级对照表 ── */
+  .grade-table {
+    width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px;
+    background: #fbfcfd; border: 1px solid var(--line-soft); border-radius: 8px; overflow: hidden;
+  }
+  .grade-table th {
+    text-align: left; font-weight: 600; color: var(--ink2); background: #f4f6f8;
+    padding: 8px 11px; font-size: 12px; border-bottom: 1px solid var(--line-soft); white-space: nowrap;
+  }
+  .grade-table td { padding: 8px 11px; border-bottom: 1px solid var(--line-soft); line-height: 1.5 }
+  .grade-table tr:last-child td { border-bottom: 0 }
+  .grade-table td:first-child { color: var(--accent); white-space: nowrap; width: 52px; font-weight: 600 }
+  .grade-table td:last-child, .grade-table th:last-child { white-space: nowrap; color: var(--ink2); text-align: right; width: 64px }
+
+  /* ── 邀请码 ── */
+  .invite-bar { margin: 8px 0 16px }
+  .invite-bar label { margin: 0 0 5px }
+  /* 邀请码输入框与「生成报告」各占一半宽度 */
+  .invite-row { display: flex; gap: 10px; align-items: stretch }
+  /* 基础样式里 input 是 width:100%，放进 flex 会把按钮挤出容器，必须改回 auto */
+  .invite-row input { flex: 1 1 50%; width: auto; min-width: 0 }
+  .invite-row button { flex: 1 1 50%; margin-top: 0; white-space: nowrap }
+  /* 余额提示：无内容时不占位，有内容才出现，避免多出一行空隙 */
+  .invite-status { font-size: 12px; margin-top: 6px; line-height: 1.5; display: none }
+  .invite-status:not(:empty) { display: block }
+  .invite-status.ok { color: #0a6247 }
+  .invite-status.warn { color: #9a6700 }
+  .invite-status.err { color: #cf222e }
+
+  /* ── 城市组合框 ── */
+  .city-combo { position: relative }
+  .city-combo-box {
+    display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; transition: border-color .15s, box-shadow .15s;
+  }
+  .city-combo-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft) }
+  .city-combo-box input { flex: 1; border: 0; padding: 10px 12px; font: inherit; background: transparent; min-width: 0 }
+  .city-combo-box input:focus { outline: none }
+  .city-arrow { padding: 0 12px; color: var(--ink2); cursor: pointer; user-select: none; font-size: 12px; transition: color .15s }
+  .city-arrow:hover { color: var(--accent) }
+  .city-panel {
+    position: absolute; z-index: 30; top: calc(100% + 5px); left: 0; right: 0; max-height: 264px;
+    overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(16,24,40,.12); padding: 5px 0;
+  }
+  .city-panel .grp { padding: 7px 12px 3px; font-size: 11px; color: var(--ink2); font-weight: 600; background: #f6f8fa; position: sticky; top: 0 }
+  .city-panel .opt { padding: 8px 12px; font-size: 14px; cursor: pointer }
+  .city-panel .opt:hover, .city-panel .opt.on { background: var(--accent-soft) }
+
+  /* ── 按钮 ── */
+  button {
+    display: block; padding: 0 26px; border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff; font: 600 15px inherit; cursor: pointer;
+    transition: background .15s, transform .05s; min-height: 42px;
+  }
+  button:hover { background: var(--accent-strong) }
+  button:active { transform: translateY(1px) }
+  button:disabled { opacity: .55; cursor: not-allowed }
+  button.btn-secondary {
+    background: #fff; color: var(--accent); border: 1px solid var(--accent);
+    padding: 8px 16px; font-size: 13px; min-height: 0; white-space: nowrap; flex: 0 0 auto;
+  }
+  button.btn-secondary:hover { background: var(--accent-soft) }
+  /* 历史报告：说明与按钮同一行，说明占满剩余宽度，按钮固定在右 */
+  .hist-head { display: flex; align-items: center; gap: 12px }
+  .hist-head .hint { margin: 0; flex: 1 1 auto; min-width: 0 }
+  a.btn {
+    display: block; text-align: center; padding: 13px; background: #0969da; color: #fff;
+    border-radius: 8px; text-decoration: none; font-weight: 600;
+  }
+
+  /* ── 消息 ── */
+  #msg { font-size: 13px; white-space: pre-wrap }
+  #msg:not(:empty) { margin-top: 12px }
+  .ok { color: var(--accent) } .err { color: var(--danger) }
+
+  /* ── 历史报告 ── */
+  .hist-msg { margin-top: 12px; font-size: 13px }
+  .hist-list .row {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--line-soft);
+  }
+  .hist-list .row:last-child { border-bottom: 0 }
+  .hist-list .row .info { min-width: 0 }
+  .hist-list .row .t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .hist-list .row .d { font-size: 11px; color: var(--ink2); margin-top: 2px }
+  .hist-list .row a.open {
+    flex-shrink: 0; padding: 7px 14px; background: var(--accent-soft); color: var(--accent);
+    border-radius: 7px; text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .hist-list .row a.open:hover { background: var(--accent); color: #fff }
+
+  @media (max-width: 640px) {
+    .grid, .grid-3 { grid-template-columns: 1fr }
+    .wrap { margin: 20px auto }
+    .card { padding: 18px 16px }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>铺位测算</h1>
+    <p class="sig">by ShaoRoy <a class="sig-mail" href="mailto:yingshao1131113@163.com">yingshao1131113@163.com</a></p>
+  </div>
+
+  <div class="notice">
+    <span class="ico">⚠️</span>
+    <span>本报告基于公开数据与估算模型，<b>不构成经营决策依据</b>。租金、客流、证照等关键事实请现场核实。</span>
+  </div>
+
+  <form id="f">
+    <div class="card">
+      <h2><span class="dot"></span>点位</h2>
+      <label for="address">地址 / 点位</label>
+      <input id="address" name="address" required placeholder="例：广州市天河区珠江新城花城汇南区">
+      <div class="hint">写得越具体越好，能搜到即可</div>
+
+      <label for="profile">业态档案</label>
+      <select id="profile" name="profile"></select>
+
+      <div class="grid-3">
+        <div>
+          <label for="cityInput">城市</label>
+          <div class="city-combo">
+            <div class="city-combo-box">
+              <input id="cityInput" type="text" placeholder="输入或点 ▾ 选择" autocomplete="off">
+              <span id="cityArrow" class="city-arrow">▾</span>
+            </div>
+            <input type="hidden" id="city" name="city" value="广州">
+            <div id="cityPanel" class="city-panel" style="display:none"></div>
+          </div>
+        </div>
+        <div>
+          <label for="catchment">点位截流力</label>
+          <select id="catchment" name="catchment">
+            <option value="L1">L1 顶级截流（×1.30）</option>
+            <option value="L2" selected>L2 强截流（×1.10）</option>
+            <option value="L3">L3 中等截流（×1.00）</option>
+            <option value="L4">L4 弱截流（×0.65）</option>
+            <option value="L5">L5 极低截流（×0.15）</option>
+          </select>
+        </div>
+        <div>
+          <label for="propertyType">铺位类型</label>
+          <select id="propertyType" name="propertyType">
+            <option value="street" selected>街铺 / 社区底商</option>
+            <option value="mall">商场铺</option>
+          </select>
+        </div>
+      </div>
+
+      <table class="grade-table">
+        <tr><th>等级</th><th>什么样的位置</th><th>乘数</th></tr>
+        <tr><td><b>L1</b></td><td>地铁直出口、商场主入口第一卡位，人流出站/进门必经</td><td>×1.30</td></tr>
+        <tr><td><b>L2</b></td><td>主通道中段、扶梯口旁，人流稳定但不是第一眼</td><td>×1.10</td></tr>
+        <tr><td><b>L3</b></td><td>普通临街铺、社区出入口，有自然路过客流</td><td>×1.00</td></tr>
+        <tr><td><b>L4</b></td><td>动线末梢、背街、需要拐个弯才能到</td><td>×0.65</td></tr>
+        <tr><td><b>L5</b></td><td>目的地型（客人专门来，不靠路过）或死角，几乎无自然客流</td><td>×0.15</td></tr>
+      </table>
+      <div class="hint">怎么选：站到店门口数 10 分钟路过的人。走出站口/商场门就看到的选 L1；要往里走一段的 L2；街边自然路过 L3；要拐弯或背街 L4；客人只能靠特意找来的 L5。<br>铺位类型影响实用率折算：街铺 0.80~0.90、商场铺 0.641，选错会把座位数算少。</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="dot"></span>铺位参数 <span class="card-sub">（标 <span class="req">必填</span> 的为必填，标 <span class="opt">选填</span> 的可留空按业态估算）</span></h2>
+      <div class="grid-3">
+        <div><label for="area">建筑面积（㎡）<span class="req">必填</span></label><input id="area" name="area" type="number" min="0" required placeholder="120"></div>
+        <div><label for="rent">月租金（元）<span class="req">必填</span></label><input id="rent" name="rent" type="number" min="0" required placeholder="36000"></div>
+        <div><label for="investment">初始投入（元）<span class="req">必填</span></label><input id="investment" name="investment" type="number" min="0" required placeholder="450000"></div>
+      </div>
+      <div class="grid opts">
+        <div><label for="labor">月人力（元）<span class="opt">选填</span></label><input id="labor" name="labor" type="number" min="0" placeholder="留空按业态估算"></div>
+        <div><label for="other">月其他固定（元）<span class="opt">选填</span></label><input id="other" name="other" type="number" min="0" placeholder="留空按业态估算"></div>
+        <div><label for="margin">毛利率（0~1）<span class="opt">选填</span></label><input id="margin" name="margin" type="number" min="0" max="1" step="0.01" placeholder="留空按业态估算"></div>
+        <div><label for="payback">目标回本（月）<span class="opt">选填</span></label><input id="payback" name="payback" type="number" min="1" step="1" placeholder="留空用业态默认"></div>
+        <div><label for="ticket">客单价（元）<span class="opt">选填</span></label><input id="ticket" name="ticket" type="number" min="0" step="1" placeholder="留空按业态坪效估算"></div>
+        <div><label for="revenue">实测日营业额（元）<span class="opt">选填</span></label><input id="revenue" name="revenue" type="number" min="0" placeholder="留空按业态坪效估算"></div>
+      </div>
+      <div class="hint" style="color:#8a2f2f">开店前测算：只有建筑面积、月租金、初始投入必填（意向书或报价单能拿到）。人力、毛利、客单、营业额留空即按业态基准估算，报告里会标注哪些是估算值。填了「实测日营业额」才会做产能与匹配判定。</div>
+    </div>
+
+    <div class="invite-bar">
+      <label for="invite">邀请码</label>
+      <div class="invite-row">
+        <input id="invite" name="invite" required autocomplete="off" placeholder="向服务方索取">
+        <button type="submit" id="btn">生成报告</button>
+      </div>
+      <div class="invite-status" id="inviteStatus"></div>
+    </div>
+    <div id="msg"></div>
+  </form>
+
+  <div class="card" id="historyCard">
+    <h2><span class="dot"></span>历史报告</h2>
+    <div class="hist-head">
+      <div class="hint">退出页面再进来也能查回。报告不长期保存，请及时下载。</div>
+      <button type="button" id="histBtn" class="btn-secondary">查看历史报告</button>
+    </div>
+    <div id="histMsg" class="hist-msg"></div>
+    <div id="histList" class="hist-list"></div>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <h2><span class="dot"></span>报告已生成</h2>
+    <a class="btn" id="link" href="#" target="_blank">打开 HTML 报告</a>
+    <div class="hint" style="margin-top:10px">报告为自包含单文件，可另存后离线打开。<b>请及时下载保存</b>。</div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const msg = (t, cls='') => { $('msg').textContent = t; $('msg').className = cls; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const fmtTime = (iso) => { try { return new Date(iso).toLocaleString('zh-CN', { hour12: false }); } catch { return iso || ''; } };
+
+/* ── 邀请码记忆 ──────────────────────────────────────────────────
+ * 输入即存进浏览器本地，下次打开自动填，不用重复输入。
+ * 用户清掉输入框内容时同步清除，不会残留过期码。 */
+const INVITE_KEY = 'site-report-invite';
+
+function loadInvite() {
+  const saved = localStorage.getItem(INVITE_KEY);
+  if (saved) $('invite').value = saved;
+}
+function saveInvite() {
+  const v = $('invite').value.trim();
+  if (v) localStorage.setItem(INVITE_KEY, v);
+  else localStorage.removeItem(INVITE_KEY);
+}
+
+// 查剩余次数并显示（输入后防抖 500ms 触发）
+let inviteTimer = null;
+async function checkInvite() {
+  const code = $('invite').value.trim();
+  const el = $('inviteStatus');
+  if (!code) { el.textContent = ''; el.className = 'invite-status'; return; }
+  try {
+    const r = await fetch('/api/invite?code=' + encodeURIComponent(code));
+    const d = await r.json();
+    if (!d.valid) {
+      el.textContent = '邀请码无效，请检查是否输错';
+      el.className = 'invite-status err';
+    } else if (d.remaining <= 0) {
+      el.textContent = `这个码的 ${d.limit} 次额度已用完`;
+      el.className = 'invite-status err';
+    } else if (d.remaining <= 2) {
+      el.textContent = `剩余 ${d.remaining} 次（共 ${d.limit} 次，快用完了）`;
+      el.className = 'invite-status warn';
+    } else {
+      el.textContent = `剩余 ${d.remaining} 次（共 ${d.limit} 次）`;
+      el.className = 'invite-status ok';
+    }
+  } catch {
+    el.textContent = '';
+    el.className = 'invite-status';
+  }
+}
+
+loadInvite();
+if ($('invite').value) checkInvite();
+$('invite').addEventListener('input', () => {
+  saveInvite();
+  clearTimeout(inviteTimer);
+  inviteTimer = setTimeout(checkInvite, 500);
+});
+
+let profileMap = {};
+fetch('/api/profiles').then(r=>r.json()).then(ps=>{
+  profileMap = Object.fromEntries(ps.map(p=>[p.slug, p.name]));
+  $('profile').innerHTML = ps.map(p=>`<option value="${p.slug}">${p.name}</option>`).join('');
+}).catch(()=>msg('档案列表加载失败','err'));
+
+// 城市快捷选择：可搜索组合框（297 城，输入即筛选，点 ▾ 浏览分组列表，Enter 选第一项）
+let cityData = [];
+const cityGroup = (l) => l === '一线' ? '一线城市' : l === '二线' ? '二线城市' : '其他城市';
+function renderCityPanel(filter) {
+  const f = String(filter || '').trim();
+  const list = cityData.filter((c) => !f || c.name.includes(f));
+  const groups = {};
+  list.forEach((c) => { const g = cityGroup(c.level); (groups[g] = groups[g] || []).push(c); });
+  const cur = $('city').value;
+  $('cityPanel').innerHTML = Object.entries(groups).map(([g, arr]) =>
+    `<div class="grp">${g}</div>` + arr.map((c) => `<div class="opt ${c.name === cur ? 'on' : ''}" data-city="${c.name}">${c.name}</div>`).join('')
+  ).join('') || '<div class="opt" style="color:var(--ink2)">无匹配城市</div>';
+}
+fetch('/api/cities').then(r=>r.json()).then(cs=>{
+  cityData = cs;
+  $('city').value = '广州';
+  $('cityInput').value = '广州';
+}).catch(()=>{ $('city').value = '广州'; $('cityInput').value = '广州'; });
+$('cityInput').addEventListener('input', () => renderCityPanel($('cityInput').value));
+$('cityInput').addEventListener('focus', () => { $('cityPanel').style.display = 'block'; renderCityPanel($('cityInput').value); });
+$('cityInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const first = $('cityPanel').querySelector('.opt[data-city]');
+    if (first) { $('city').value = first.dataset.city; $('cityInput').value = first.dataset.city; $('cityPanel').style.display = 'none'; e.preventDefault(); }
+  } else if (e.key === 'Escape') { $('cityPanel').style.display = 'none'; }
+});
+$('cityArrow').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const show = $('cityPanel').style.display !== 'block';
+  $('cityPanel').style.display = show ? 'block' : 'none';
+  if (show) renderCityPanel($('cityInput').value);
+});
+$('cityPanel').addEventListener('click', (e) => {
+  const opt = e.target.closest('.opt');
+  if (!opt || !opt.dataset.city) return;
+  $('city').value = opt.dataset.city;
+  $('cityInput').value = opt.dataset.city;
+  $('cityPanel').style.display = 'none';
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('.city-combo')) $('cityPanel').style.display = 'none'; });
+
+$('f').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const g = (id)=>$(id).value.trim();
+  const body = {
+    invite:g('invite'), address:g('address'), profile:g('profile'), city:g('city'), catchment:g('catchment'),
+    propertyType:g('propertyType'),
+    area:g('area'), rent:g('rent'), labor:g('labor'), other:g('other')||'0', investment:g('investment'),
+    margin:g('margin'), payback:g('payback'), ticket:g('ticket'), revenue:g('revenue')
+  };
+  $('btn').disabled = true; msg('正在采集与测算，约需 10~40 秒，请勿关闭页面…');
+  $('result').style.display='none';
+  try {
+    const r = await fetch('/api/jobs', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '请求失败');
+    const job = d.id;
+    const poll = async ()=>{
+      const q = await fetch('/api/jobs/'+job).then(r=>r.json());
+      if (q.status==='running') { msg('处理中… '+(q.progress||'')); setTimeout(poll, 2000); return; }
+      if (q.status==='failed') { msg('生成失败：'+q.error,'err'); $('btn').disabled=false; return; }
+      $('link').href = '/report/'+job;
+      $('result').style.display='block';
+      msg('完成。','ok'); $('btn').disabled=false;
+    };
+    poll();
+  } catch(err) { msg(err.message, 'err'); $('btn').disabled=false; }
+});
+
+// 历史报告：输入邀请码后查询，列出仍存有报告文件的已完成任务（新→旧）
+$('histBtn').addEventListener('click', async ()=>{
+  const code = $('invite').value.trim();
+  const histMsg = $('histMsg'), histList = $('histList');
+  if (!code) { histMsg.textContent = '请先输入邀请码'; histMsg.className = 'hist-msg err'; histList.innerHTML = ''; return; }
+  histMsg.textContent = '查询中…'; histMsg.className = 'hist-msg'; histList.innerHTML = '';
+  try {
+    const r = await fetch('/api/history?invite=' + encodeURIComponent(code));
+    const d = await r.json();
+    if (!r.ok) { histMsg.textContent = d.error || '查询失败'; histMsg.className = 'hist-msg err'; return; }
+    if (!d.length) { histMsg.textContent = '暂无历史报告'; histMsg.className = 'hist-msg'; return; }
+    histMsg.textContent = '共 ' + d.length + ' 份（新→旧）：';
+    histMsg.className = 'hist-msg';
+    histList.innerHTML = d.map(h=>{
+      const name = profileMap[h.profile] || h.profile || '';
+      const addr = h.address || '（未填地址）';
+      return `<div class="row">
+        <div class="info">
+          <div class="t">${esc(addr)} · ${esc(name)}</div>
+          <div class="d">${esc(fmtTime(h.finishedAt))}</div>
+        </div>
+        <a class="open" href="${h.report}" target="_blank">打开报告</a>
+      </div>`;
+    }).join('');
+  } catch(err) { histMsg.textContent = '查询失败：' + err.message; histMsg.className = 'hist-msg err'; }
+});
+</script>
+</body>
+</html>

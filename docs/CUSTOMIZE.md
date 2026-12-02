@@ -215,12 +215,21 @@ cp params/_template.json params/my_store.json
 | `tax_rate` / `amortization_months` | 实际税负与折旧年限 |
 | `_说明`、`param_source` | **必填**：这组数谁定的、依据是什么 |
 
-调用时指定：
+调用时同时指定**业态**与**参数文件**：
 
 ```bash
-python scripts/site_core.py finance --format my_store --area 600 \
+# --format 必须是 space-presets.json 里已有的业态码（用下面这条查）
+python scripts/site_core.py formats
+
+# 例：按「大型酒楼」的口径，套你自己那组财务参数
+cp params/_template.json params/my_store.json   # 先改好再跑
+python scripts/site_core.py finance --format large_yuecai --area 600 \
   --params params/my_store.json --out finance.json
 ```
+
+> ⚠️ `--format` 不能随便写。写一个不存在的业态码（如 `my_store`）会落到「通用餐饮兜底」，
+> 且被判成 `per_sqm` 模式——直接返回 `missing_benchmark`，因为兜底里没有坪效基准。
+> **参数文件名可以自取，业态码必须来自内置规则。**
 
 > `param_source` 不是摆设。报告会把「这组参数谁定的」写进假设台账，没有来源的参数会被标为「未提供」。
 

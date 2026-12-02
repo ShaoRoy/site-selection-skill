@@ -13,7 +13,7 @@ pnpm verify
 
 - [ ] `pnpm typecheck` 0 error
 - [ ] `pnpm test` 全绿（当前 **200 条**：veto 13 / geo 17 / dedupe 15 / segments 13 / finance 73 / report 33 / benchmark 20 / grid 16）
-- [ ] `python tools/grid-registry.py --self-test` 12/12
+- [ ] `python scripts/grid-registry.py --self-test` 12/12
 
 ## 二、端到端跑通（用模拟数据，不动真实业务数）
 

@@ -109,6 +109,12 @@ jobs:
       - name: 本地市场事实与 Web 补参（30 项，不联网）
         run: node tools/test-market.mjs
 
+      - name: 死引用（路径存在性）
+        # 代码与文档里引用的路径必须真实存在。前几轮审查只核对「数字对不对」，
+        # 从不核对「提到的东西存不存在」，导致 18 处死引用活了几个月——
+        # 其中 site-tools.ts 的 BENCHMARK_DIR_NOTE 直接显示在工具输出里，会把用户引向错误路径。
+        run: node tools/check-dead-refs.mjs
+
       - name: 端到端（16 项，不联网）
         # 真引擎输出驱动报告，锁「估算不判红 / 缺客单不谎报 / 非餐饮只出坪效 / 别名路由」。
         # 此前只写在 README 的断言表里、从没进 CI——README 说「全部断言每次 push 自动执行」，

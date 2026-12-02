@@ -5303,7 +5303,7 @@ export const geoAnalyzeTool = defineTool({
 })
 
 // ---------------------------------------------------------------------------
-// 行业基准库（由 tools/base-data/*.json 提供，来源见 base-data/README）
+// 行业基准库（编译常量；源头 data/benchmarks.json，由 scripts/import-benchmarks.py 生成）
 // ---------------------------------------------------------------------------
 
 /** 基准库中的一行（城市 × 具体业态）。 */
@@ -5335,7 +5335,7 @@ interface CityBaseline {
   key_districts: string | null
 }
 
-const BENCHMARK_DIR_NOTE = 'tools/base-data（由 tools/import-benchmarks.py 生成）'
+const BENCHMARK_DIR_NOTE = 'data/benchmarks.json（由 scripts/import-benchmarks.py 生成）'
 
 /** 懒加载：把紧凑元组转成对象，只做一次。 */
 let benchmarkCache: { rows: BenchmarkRow[]; cities: CityBaseline[] } | null = null
@@ -5651,7 +5651,7 @@ export function checkBenchmark(input: {
   })
 
   if (rows.length === 0) {
-    return empty('基准库未找到（tools/base-data/formats.json），请先运行 tools/import-benchmarks.py')
+    return empty('基准库未找到（data/benchmarks.json），请先运行 scripts/import-benchmarks.py --src <Excel 底稿>')
   }
 
   const formats = [...new Set(rows.map((r) => r.format).filter((f): f is string => f !== null))]
@@ -5831,7 +5831,7 @@ export const benchmarkCheckTool = defineTool({
   name: 'benchmark_check',
   description:
     '行业基准对标：把本项目算出来的数（投资/租金/客单/营业额/回本/净利率）'
-    + '放到 20 城 × 51 业态的行业基准库（tools/base-data）里逐项比对，'
+    + '放到 20 城 × 51 业态的行业基准库（data/benchmarks.json）里逐项比对，'
     + '输出偏离百分比与判定。基准为行业估算区间（单店实际 ±30%），**只作现实性校验，不替代单店参数**。',
   parameters: {
     city: { type: 'string', required: true, description: '城市名，如「广州」' },

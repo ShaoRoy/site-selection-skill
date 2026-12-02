@@ -1,5 +1,6 @@
-/* 自动生成，请勿手改。来源：tools/import-benchmarks.py */
-/* 数据出处见 docs/行业基准-口径说明.md 与 base-data/ */
+/* 自动生成，请勿手改。生成器：scripts/import-benchmarks.py */
+/* 数据出处见 data/benchmarks.json 的 source / data_basis_note 字段，
+   口径说明见 docs/DATA-PIPELINE.md 与 docs/CUSTOMIZE.md */
 
 export const BENCH_SOURCE = "餐饮业态分城市GIS数据底稿.xlsx"
 export const BENCH_CITIES: readonly string[] = ["上海", "东莞", "佛山", "南京", "合肥", "天津", "宁波", "广州", "成都", "昆明", "杭州", "武汉", "深圳", "苏州", "西安", "郑州", "重庆", "长沙", "青岛", "北京"]

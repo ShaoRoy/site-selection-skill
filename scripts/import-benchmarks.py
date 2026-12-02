@@ -3,16 +3,16 @@
 import-benchmarks.py —— 把《餐饮业态分城市GIS数据底稿.xlsx》转成机器可读 JSON 并做质检
 
 产出：
-  tools/base-data/cities.json    城市基准（人口/租金/客单/增速/商圈）
-  tools/base-data/formats.json   城市×业态矩阵
-  tools/base-data/density.json   本地业态密度
-  tools/base-data/README.md      口径与质检结论
+  scripts/base-data/cities.json    城市基准（人口/租金/客单/增速/商圈）
+  scripts/base-data/formats.json   城市×业态矩阵
+  scripts/base-data/density.json   本地业态密度
+  （base-data/ 是运行时产出目录，不进仓库）
 
 质检内容：空值统计、公式自洽性（营收=客单×客流×30、净利=营收×净利率、回本=投资/净利）、
          异常区间（面积为 0、客单为 0、回本为负等）。
 
 用法：
-  python tools/import-benchmarks.py --src "F:\\Claude Roy\\餐饮业态分城市GIS数据底稿.xlsx"
+  python scripts/import-benchmarks.py --src "F:\\Claude Roy\\餐饮业态分城市GIS数据底稿.xlsx"
 """
 
 import argparse
@@ -198,8 +198,12 @@ def main():
     ki = {n: i for i, n in enumerate(cat_names)}
 
     ts = [
-        "/* 自动生成，请勿手改。来源：tools/import-benchmarks.py */",
-        "/* 数据出处见 docs/行业基准-口径说明.md 与 base-data/ */",
+        # 这里写的路径必须真实存在。历史版本曾在生成产物头部写死两条死引用
+        # （指向一份不存在的口径文档、一个从未存在的数据目录），
+        # 下游读 benchmark-data.ts 的人顺着找过去全是空。
+        "/* 自动生成，请勿手改。生成器：scripts/import-benchmarks.py */",
+        "/* 数据出处见 data/benchmarks.json 的 source / data_basis_note 字段，",
+        "   口径说明见 docs/DATA-PIPELINE.md 与 docs/CUSTOMIZE.md */",
         "",
         f"export const BENCH_SOURCE = {json.dumps(os.path.basename(args.src), ensure_ascii=False)}",
         f"export const BENCH_CITIES: readonly string[] = {json.dumps(city_names, ensure_ascii=False)}",

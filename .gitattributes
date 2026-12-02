@@ -1,0 +1,29 @@
+# 统一换行符：文本一律 LF 入库，二进制原样
+# 背景：项目所有门禁（check-lockstep / check-text / check-readme-numbers）
+# 都做 CRLF→LF 归一后比对，若 git 按 autocrlf 转换会造成"改一处红一片"的假差异。
+* text=auto eol=lf
+
+# 二进制：不做任何转换
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.gif  binary
+*.webp binary
+*.ico  binary
+*.zip  binary
+*.tif  binary
+*.tiff binary
+*.woff binary
+*.woff2 binary
+*.exe  binary
+*.dll  binary
+
+# Windows 脚本必须保留 CRLF（PowerShell 5.1 对 LF 的 .ps1 兼容性差）
+*.ps1  text eol=crlf
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+# 生成产物：标记为生成，减少 diff 噪音
+dsh/benchmark-data.ts  linguist-generated=true
+dsh/market-data.ts     linguist-generated=true
+dsh/space-presets.ts   linguist-generated=true

@@ -10,7 +10,7 @@ demand-fetch.py —— 需求侧指标自动采集（高德 POI，零付费接�
   · 交通可达      最近地铁站/公交站距离
 
 用法：
-  python tools/demand-fetch.py "广州市天河区珠江新城" --radius 3000 --out survey/demand/GZ-ZJXC-001.json
+  python scripts/demand-fetch.py "广州市天河区珠江新城" --radius 3000 --out survey/demand/GZ-ZJXC-001.json
 
 注意：所有指标都是**代理**，不是实测人口。脚本会在输出里标注每个指标的代理性质。
 """
