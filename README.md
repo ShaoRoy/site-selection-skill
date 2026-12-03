@@ -120,7 +120,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 这些业态**能算财务与商圈**（`finance` / `geo` 用你自己填的参数），但 `benchmark` 没有对标数据，调用会明确返回 `matched: false` 并提示如何补 `data/formats.json`，报告也会明确标注——**不会静默套用餐饮基准冒充**。
 
 > **产能模型按业态分流**：营业额由什么决定，就按什么算。
-> 餐饮堂食走 `seat_turnover`（座位 × 翻台）；卤味、便利店等走 `per_sqm`（只做坪效对账）；
+> 餐饮堂食走 `seat_turnover`（座位 × 翻台）；卤味熟食、便利店、纯外卖、**现场烘焙面包**等走 `per_sqm`（只做坪效对账）；
 > **茶饮 / 咖啡 / 包子铺 / 馄饨等档口走 `none`**——5㎡ 卡地铁口能日销上万、100㎡ 在死胡同只有几千，
 > 坪效与翻台的分母都是伪变量，改按出杯（出单）能力算，**不产出座位数、翻台率与产能校验**。
 > （走 `none` 的业态共 16 个，占 52 条业态预设的三分之一。）
@@ -680,13 +680,13 @@ site-selection-skill/
 │   ├── grid.json
 │   └── <业态>.json          # 51 个业态各一份
 ├── data/                 # 数据（可替换）
-│   ├── benchmarks.json      # 行业基准库 20 城 × 102 业态（普通门店 / 连锁品牌两档）
-│   ├── cities.json          # 20 城系数（投资/租金/客单/客流）
+│   ├── benchmarks.json      # 行业基准库 49 城 × 126 业态（普通门店 / 连锁品牌两档）
+│   ├── cities.json          # 49 城系数（投资/租金/客单/客流）
 │   ├── cities_all.json      # 扩展城市表
 │   ├── formats.json         # 业态别名与规则覆盖（优先于内置）
 │   ├── space-presets.json   # 空间物理锚 52 条（座位/后厨/翻台/租售比健康线）
-│   ├── catchment-matrix.json # 业态 × 截流等级 适配矩阵
-│   ├── ticket-reference.json # 各城各业态参考客单价
+│   ├── catchment-matrix.json # 业态 × 截流等级 适配矩阵（63 业态 × L1~L5）
+│   ├── ticket-reference.json # 49 城 × 51 业态参考客单价
 │   └── site-criteria.json   # 商圈侧参考带（只对照，不输出判词）
 ├── local/                # A 级本地数据位（schema v2，详见「本地数据位」节）
 │   ├── README.md         # 字段说明与示例

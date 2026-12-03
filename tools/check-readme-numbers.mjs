@@ -110,6 +110,38 @@ const MEASURE = {
     return walkCount(join(ROOT, 'tools'))
   },
 
+  // ── 目录树描述文字的实测值（2026-12-03 补：此前是盲区）──
+  // README 目录树里写「49 城 × 126 业态」这类描述，原来的 20 项检查
+  // 只匹配「特定句式里的数字」，目录树不在范围。结果是改城市数/业态数后
+  // 目录树一直是旧值（20 城 × 102 业态）而门禁报「偏差 0」——假安全。
+  cityCount() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/cities.json",encoding="utf-8-sig"));' +
+      'print(len(d["cities"]))'])
+    return num(out)
+  },
+
+  benchFormatCount() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/benchmarks.json",encoding="utf-8-sig"));' +
+      'print(len(set(r["format"] for r in d["rows"])))'])
+    return num(out)
+  },
+
+  ticketCityCount() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/ticket-reference.json",encoding="utf-8-sig"));' +
+      'print(len(d["cities"]))'])
+    return num(out)
+  },
+
+  ticketFormatCount() {
+    const out = run('python', ['-c',
+      'import json;d=json.load(open("data/ticket-reference.json",encoding="utf-8-sig"));' +
+      'print(len(set().union(*[set(v) for v in d["cities"].values()])))'])
+    return num(out)
+  },
+
   spaceParamRules() {
     const out = run('python', ['tools/check-space-params.py', '--enforce'])
     return num(out.match(/合计\s*(\d+)\s*条规则/)?.[1])
@@ -193,6 +225,21 @@ function walkCount(dir) {
  * 对外说错最常用的那类业态，比数字过期严重得多，所以把它接进门禁。
  */
 const CHECKS = [
+  // ── 目录树描述文字（2026-12-03 补：此前是门禁盲区）──
+  // 这 3 项检查 README 目录树里的「N 城 × M 业态」，与数据文件实际规模比对。
+  // 之前只查「特定句式里的数字」，目录树描述不在范围，导致
+  // 扩城后 README 仍写「20 城 × 102 业态」而门禁报全过。
+  { name: '目录树 benchmarks 城市数',
+    find: /benchmarks\.json\s+#\s*行业基准库\s*(\d+)\s*城/g, expect: 'cityCount' },
+  { name: '目录树 benchmarks 业态数',
+    find: /行业基准库\s*\d+\s*城\s*[×x]\s*(\d+)\s*业态/g, expect: 'benchFormatCount' },
+  { name: '目录树 cities 城市数',
+    find: /cities\.json\s+#\s*(\d+)\s*城系数/g, expect: 'cityCount' },
+  { name: '目录树 ticket-reference 城市数',
+    find: /ticket-reference\.json\s+#\s*(\d+)\s*城/g, expect: 'ticketCityCount' },
+  { name: '目录树 ticket-reference 业态数',
+    find: /ticket-reference\.json\s+#\s*\d+\s*城\s*[×x]\s*(\d+)\s*业态/g,
+    expect: 'ticketFormatCount' },
   // 逐组（与 README 断言表的每一行对应）
   { name: '核心计算 selftest', find: /selftest\s+#\s*(\d+)\s*条断言/g, expect: 'selftestCases' },
   { name: '核心计算（表内）', find: /\| 核心计算 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'selftestCases' },
