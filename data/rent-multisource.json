@@ -1,0 +1,787 @@
+{
+  "_doc": "多机构交叉验证的购物中心首层租金（元/㎡/月）。每家机构口径不同，不可取单一值代表城市。",
+  "_why_multisource": "实测各机构极差可达 72%（成都 338~583）。差异不是数据冲突，是分母不同：戴德梁行多为「中高端/优质购物中心最优层」，第一太平戴维斯「优质零售物业首层平均」，世邦魏理仕/仲量联行「购物中心首层」，赢商「不限体量全部已开业项目」。",
+  "_usage": "报告引用时应写区间而非单点；判断「租金相对高低」用 p50，判断「该用哪个值」看 scope 是否匹配点位类型（核心商圈 vs 社区型）。",
+  "_collected": "2026-12-03，web_search 多源检索",
+  "cities": {
+    "北京": {
+      "tier": "一线",
+      "population_wan": 2180.0,
+      "confidence": "high",
+      "rent": {
+        "p50": 744.6,
+        "low": 732.5,
+        "high": 883.0,
+        "n_sources": 2,
+        "n_points": 3,
+        "spread_pct": 20.5
+      },
+      "sources": [
+        {
+          "org": "第一太平戴维斯",
+          "value": 744.6,
+          "period": "2026Q1",
+          "scope": "优质购物中心首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 732.5,
+          "period": "2026Q3",
+          "scope": "优质购物中心首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 883.0,
+          "period": "2026Q2",
+          "scope": "优质购物中心平均租金报价"
+        }
+      ]
+    },
+    "上海": {
+      "tier": "一线",
+      "population_wan": 2485.41,
+      "confidence": "high",
+      "rent": {
+        "p50": 942.0,
+        "low": 696.13,
+        "high": 1242.0,
+        "n_sources": 3,
+        "n_points": 3,
+        "spread_pct": 78.4
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 696.13,
+          "period": "2026Q2",
+          "scope": "中高端购物中心首层平均报价"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 942.0,
+          "period": "2026Q2",
+          "scope": "购物中心首层固定报价（全市）"
+        },
+        {
+          "org": "仲量联行",
+          "value": 1242.0,
+          "period": "2026Q2",
+          "scope": "购物中心首层·核心商圈"
+        }
+      ]
+    },
+    "广州": {
+      "tier": "一线",
+      "population_wan": 1910.1,
+      "confidence": "high",
+      "rent": {
+        "p50": 609.9,
+        "low": 585.0,
+        "high": 622.5,
+        "n_sources": 3,
+        "n_points": 3,
+        "spread_pct": 6.4
+      },
+      "sources": [
+        {
+          "org": "第一太平戴维斯",
+          "value": 609.9,
+          "period": "2026Q2",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 622.5,
+          "period": "2026Q2",
+          "scope": "优质购物中心最优层平均"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 585.0,
+          "period": "2026Q2",
+          "scope": "购物中心首层平均"
+        }
+      ]
+    },
+    "深圳": {
+      "tier": "一线",
+      "population_wan": 1824.85,
+      "confidence": "high",
+      "rent": {
+        "p50": 603.35,
+        "low": 520.4,
+        "high": 694.1,
+        "n_sources": 2,
+        "n_points": 4,
+        "spread_pct": 33.4
+      },
+      "sources": [
+        {
+          "org": "第一太平戴维斯",
+          "value": 520.4,
+          "period": "2026Q1",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 524.2,
+          "period": "2026Q3",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 694.1,
+          "period": "2026Q1",
+          "scope": "优质购物中心最优层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 682.5,
+          "period": "2026Q3",
+          "scope": "优质购物中心最优层平均"
+        }
+      ]
+    },
+    "成都": {
+      "tier": "新一线",
+      "population_wan": 2153.5,
+      "confidence": "medium",
+      "rent": {
+        "p50": 473.69,
+        "low": 338.3,
+        "high": 583.1,
+        "n_sources": 3,
+        "n_points": 4,
+        "spread_pct": 72.4
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 581.88,
+          "period": "2026Q3",
+          "scope": "优质零售物业最优层"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 583.1,
+          "period": "2026H1",
+          "scope": "优质零售物业最优层"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 365.5,
+          "period": "2026Q3",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 338.3,
+          "period": "2026H1",
+          "scope": "购物中心首层平均报价"
+        }
+      ]
+    },
+    "杭州": {
+      "tier": "新一线",
+      "population_wan": 1270.0,
+      "confidence": "medium",
+      "rent": {
+        "p50": 536.05,
+        "low": 414.0,
+        "high": 645.0,
+        "n_sources": 3,
+        "n_points": 4,
+        "spread_pct": 55.8
+      },
+      "sources": [
+        {
+          "org": "世邦魏理仕",
+          "value": 645.0,
+          "period": "2026Q3",
+          "scope": "购物中心首层"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 577.1,
+          "period": "2026Q2",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 495.0,
+          "period": "2026Q3",
+          "scope": "优质零售物业全市平均（含非首层）"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 414.0,
+          "period": "2025Q2",
+          "scope": "优质购物中心首层平均"
+        }
+      ]
+    },
+    "重庆": {
+      "tier": "新一线",
+      "population_wan": 3187.26,
+      "confidence": "medium",
+      "rent": {
+        "p50": 370.6,
+        "low": 340.0,
+        "high": 568.97,
+        "n_sources": 3,
+        "n_points": 4,
+        "spread_pct": 67.3
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 568.97,
+          "period": "2026H1",
+          "scope": "优质零售物业全市"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 340.0,
+          "period": "2025Q2",
+          "scope": "购物中心首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 373.2,
+          "period": "2024Q3",
+          "scope": "优质零售物业整体首层平均"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 368.0,
+          "period": "2024H1",
+          "scope": "购物中心首层平均"
+        }
+      ]
+    },
+    "武汉": {
+      "tier": "新一线",
+      "population_wan": 1386.19,
+      "confidence": "high",
+      "rent": {
+        "p50": 336.45,
+        "low": 315.9,
+        "high": 379.4,
+        "n_sources": 4,
+        "n_points": 4,
+        "spread_pct": 20.1
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 379.4,
+          "period": "2026Q2",
+          "scope": "优质零售物业首层平均（五大核心商圈）"
+        },
+        {
+          "org": "仲量联行",
+          "value": 347.9,
+          "period": "2025Q3",
+          "scope": "优质零售物业有效租金"
+        },
+        {
+          "org": "赢商大数据",
+          "value": 325.0,
+          "period": "2025",
+          "scope": "购物中心首层平均"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 315.9,
+          "period": "2024Q1",
+          "scope": "购物中心首层平均"
+        }
+      ]
+    },
+    "苏州": {
+      "tier": "新一线",
+      "population_wan": 1304.77,
+      "confidence": "medium",
+      "rent": {
+        "p50": 387.5,
+        "low": 175.0,
+        "high": 600.0,
+        "n_sources": 2,
+        "n_points": 2,
+        "spread_pct": 242.9
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 600.0,
+          "period": "2026Q1",
+          "scope": "优质零售物业首层平均（区间400-800取中值）"
+        },
+        {
+          "org": "赢商大数据",
+          "value": 175.0,
+          "period": "2025",
+          "scope": "首层平均（含全部已开业项目）"
+        }
+      ]
+    },
+    "西安": {
+      "tier": "新一线",
+      "population_wan": 1323.63,
+      "confidence": "medium",
+      "rent": {
+        "p50": 278.19,
+        "low": 231.37,
+        "high": 325.0,
+        "n_sources": 2,
+        "n_points": 2,
+        "spread_pct": 40.5
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 231.37,
+          "period": "2026Q1",
+          "scope": "优质零售物业首层平均报价"
+        },
+        {
+          "org": "赢商大数据",
+          "value": 325.0,
+          "period": "2025",
+          "scope": "首层平均（区间300-350取中值）"
+        }
+      ]
+    },
+    "南京": {
+      "tier": "新一线",
+      "population_wan": 963.85,
+      "confidence": "high",
+      "rent": {
+        "p50": 506.6,
+        "low": 375.0,
+        "high": 666.0,
+        "n_sources": 3,
+        "n_points": 3,
+        "spread_pct": 77.6
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 506.6,
+          "period": "2026Q3",
+          "scope": "中高端购物中心首层平均报价"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 666.0,
+          "period": "2026H1",
+          "scope": "购物中心首层平均报价"
+        },
+        {
+          "org": "赢商大数据",
+          "value": 375.0,
+          "period": "2025",
+          "scope": "首层平均（区间350-400取中值）"
+        }
+      ]
+    },
+    "长沙": {
+      "tier": "新一线",
+      "population_wan": 1072.14,
+      "confidence": "low",
+      "rent": {
+        "p50": 365.8,
+        "low": 365.8,
+        "high": 365.8,
+        "n_sources": 1,
+        "n_points": 1,
+        "spread_pct": 0.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 365.8,
+          "period": "2024Q2",
+          "scope": "优质零售物业首层平均报价"
+        }
+      ]
+    },
+    "郑州": {
+      "tier": "新一线",
+      "population_wan": 1313.8,
+      "confidence": "high",
+      "rent": {
+        "p50": 330.0,
+        "low": 260.0,
+        "high": 372.4,
+        "n_sources": 3,
+        "n_points": 3,
+        "spread_pct": 43.2
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 372.4,
+          "period": "2024",
+          "scope": "优质零售物业全市首层平均报价"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 330.0,
+          "period": "2024Q1",
+          "scope": "购物中心首层平均"
+        },
+        {
+          "org": "高力国际",
+          "value": 260.0,
+          "period": "2025Q3",
+          "scope": "全市购物中心首层平均"
+        }
+      ]
+    },
+    "天津": {
+      "tier": "新一线",
+      "population_wan": 1363.0,
+      "confidence": "high",
+      "rent": {
+        "p50": 291.5,
+        "low": 283.6,
+        "high": 405.0,
+        "n_sources": 2,
+        "n_points": 3,
+        "spread_pct": 42.8
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 405.0,
+          "period": "2026Q1",
+          "scope": "优质购物中心首层平均（核心七大商圈）"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 291.5,
+          "period": "2025Q2",
+          "scope": "优质零售物业首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 283.6,
+          "period": "2025Q4",
+          "scope": "优质零售物业首层平均"
+        }
+      ]
+    },
+    "合肥": {
+      "tier": "新一线",
+      "population_wan": 1000.5,
+      "confidence": "low",
+      "rent": {
+        "p50": 615.0,
+        "low": 615.0,
+        "high": 615.0,
+        "n_sources": 1,
+        "n_points": 1,
+        "spread_pct": 0.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 615.0,
+          "period": "2024H1",
+          "scope": "中高端零售物业首层（区间130-1100取中值）"
+        }
+      ]
+    },
+    "青岛": {
+      "tier": "新一线",
+      "population_wan": 1051.55,
+      "confidence": "medium",
+      "rent": {
+        "p50": 298.5,
+        "low": 187.0,
+        "high": 410.0,
+        "n_sources": 2,
+        "n_points": 2,
+        "spread_pct": 119.3
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 410.0,
+          "period": "2026H1",
+          "scope": "核心商圈首层平均报价"
+        },
+        {
+          "org": "仲量联行",
+          "value": 187.0,
+          "period": "2025Q2",
+          "scope": "全市优质零售物业首层平均"
+        }
+      ]
+    },
+    "济南": {
+      "tier": "二线",
+      "population_wan": 961.6,
+      "confidence": "medium",
+      "rent": {
+        "p50": 470.5,
+        "low": 468.0,
+        "high": 473.0,
+        "n_sources": 1,
+        "n_points": 2,
+        "spread_pct": 1.1
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 468.0,
+          "period": "2025H2",
+          "scope": "核心商圈首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 473.0,
+          "period": "2025H1",
+          "scope": "核心商圈首层平均"
+        }
+      ]
+    },
+    "无锡": {
+      "tier": "二线",
+      "population_wan": 753.74,
+      "confidence": "low",
+      "rent": {
+        "p50": 592.0,
+        "low": 592.0,
+        "high": 592.0,
+        "n_sources": 1,
+        "n_points": 1,
+        "spread_pct": 0.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 592.0,
+          "period": "2019Q4",
+          "scope": "优质零售物业全市平均（首层报价均值）"
+        }
+      ]
+    },
+    "沈阳": {
+      "tier": "二线",
+      "population_wan": 927.6,
+      "confidence": "medium",
+      "rent": {
+        "p50": 228.5,
+        "low": 225.0,
+        "high": 450.0,
+        "n_sources": 2,
+        "n_points": 4,
+        "spread_pct": 100.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 225.0,
+          "period": "2026Q2",
+          "scope": "核心商圈首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 227.0,
+          "period": "2025Q4",
+          "scope": "核心商圈首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 230.0,
+          "period": "2025Q3",
+          "scope": "核心商圈首层平均"
+        },
+        {
+          "org": "世邦魏理仕",
+          "value": 450.0,
+          "period": "2018Q2",
+          "scope": "购物中心首层平均"
+        }
+      ]
+    },
+    "昆明": {
+      "tier": "二线",
+      "population_wan": 874.4,
+      "confidence": "medium",
+      "rent": {
+        "p50": 359.9,
+        "low": 333.0,
+        "high": 427.86,
+        "n_sources": 3,
+        "n_points": 3,
+        "spread_pct": 28.5
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 427.86,
+          "period": "2023",
+          "scope": "优质零售物业全市平均"
+        },
+        {
+          "org": "仲量联行",
+          "value": 359.9,
+          "period": "2023",
+          "scope": "购物中心首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 333.0,
+          "period": "2021",
+          "scope": "购物中心首层平均"
+        }
+      ]
+    },
+    "福州": {
+      "tier": "二线",
+      "population_wan": 852.1,
+      "confidence": "low",
+      "rent": {
+        "p50": 460.0,
+        "low": 416.7,
+        "high": 503.3,
+        "n_sources": 1,
+        "n_points": 2,
+        "spread_pct": 20.8
+      },
+      "sources": [
+        {
+          "org": "第一太平戴维斯",
+          "value": 416.7,
+          "period": "2023",
+          "scope": "优质零售物业全市平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 503.3,
+          "period": "2019H1",
+          "scope": "优质零售物业全市平均"
+        }
+      ]
+    },
+    "厦门": {
+      "tier": "二线",
+      "population_wan": 536.5,
+      "confidence": "high",
+      "rent": {
+        "p50": 413.3,
+        "low": 383.8,
+        "high": 418.6,
+        "n_sources": 2,
+        "n_points": 3,
+        "spread_pct": 9.1
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 413.3,
+          "period": "2026Q2",
+          "scope": "优质购物中心最优层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 418.6,
+          "period": "2025Q4",
+          "scope": "优质购物中心最优层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 383.8,
+          "period": "2023",
+          "scope": "优质零售物业全市"
+        }
+      ]
+    },
+    "温州": {
+      "tier": "二线",
+      "population_wan": 990.2,
+      "confidence": "low",
+      "rent": {
+        "p50": 400.0,
+        "low": 400.0,
+        "high": 400.0,
+        "n_sources": 1,
+        "n_points": 1,
+        "spread_pct": 0.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 400.0,
+          "period": "2017Q4",
+          "scope": "优质零售物业首层平均（区间300-500取中值）"
+        }
+      ]
+    },
+    "石家庄": {
+      "tier": "二线",
+      "population_wan": 1124.69,
+      "confidence": "low",
+      "rent": null,
+      "sources": [],
+      "note": "无任何机构发布购物中心首层租金；已排除商业用房成交价、整栋招租、社区底商挂牌三类伪数据"
+    },
+    "大连": {
+      "tier": "二线",
+      "population_wan": 755.7,
+      "confidence": "medium",
+      "rent": {
+        "p50": 610.0,
+        "low": 409.0,
+        "high": 610.2,
+        "n_sources": 2,
+        "n_points": 3,
+        "spread_pct": 49.2
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 610.0,
+          "period": "2026Q2",
+          "scope": "核心商圈优质购物中心首层平均"
+        },
+        {
+          "org": "戴德梁行",
+          "value": 610.2,
+          "period": "2025Q4",
+          "scope": "核心商圈优质购物中心首层平均"
+        },
+        {
+          "org": "第一太平戴维斯",
+          "value": 409.0,
+          "period": "2018H2",
+          "scope": "中高端购物中心首层（历史值）"
+        }
+      ]
+    },
+    "哈尔滨": {
+      "tier": "二线",
+      "population_wan": 988.7,
+      "confidence": "low",
+      "rent": {
+        "p50": 300.0,
+        "low": 300.0,
+        "high": 300.0,
+        "n_sources": 1,
+        "n_points": 1,
+        "spread_pct": 0.0
+      },
+      "sources": [
+        {
+          "org": "戴德梁行",
+          "value": 300.0,
+          "period": "2025Q4",
+          "scope": "重点商圈首层平均（区间100-500取中值）"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,2800 @@
+{
+  "_doc": "各业态公开数据采集结果（仅供人工参考，不参与任何计算）",
+  "_collected": "2026-12-03 多源 web_search",
+  "_note": "这些值仅作交叉验证参考。space-presets.json 的生效值不受影响。 2026-12-03：已剔除 high_chinese（高端中餐酒楼，业态定位模糊）。",
+  "formats": {
+    "fmt_benbang": {
+      "label": "本帮正餐",
+      "sources": {
+        "turn": {
+          "manual": 2.2,
+          "public": [
+            {
+              "value": 2.5,
+              "org": "行业正餐基准",
+              "period": "2025",
+              "scope": "正餐2-3取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 80,
+          "public": [
+            {
+              "value": 120,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "本帮菜人均"
+            }
+          ]
+        }
+      }
+    },
+    "traditional_chinese": {
+      "label": "传统中餐（家常菜）",
+      "sources": {
+        "turn": {
+          "manual": 1.7,
+          "public": [
+            {
+              "value": 2.9,
+              "org": "绿茶集团2025年报",
+              "period": "2025",
+              "scope": "整体翻台率"
+            },
+            {
+              "value": 2.4,
+              "org": "九毛九品牌2025年报",
+              "period": "2025",
+              "scope": "翻台率"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 56,
+          "public": [
+            {
+              "value": 54.6,
+              "org": "绿茶集团2025年报",
+              "period": "2025",
+              "scope": "人均消费"
+            },
+            {
+              "value": 57,
+              "org": "九毛九品牌2025年报",
+              "period": "2025",
+              "scope": "人均消费"
+            },
+            {
+              "value": 56.1,
+              "org": "小菜园2025年报",
+              "period": "2025",
+              "scope": "堂食人均消费"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 612,
+          "public": [
+            {
+              "value": 1868,
+              "org": "绿茶集团2025上半年坪效",
+              "period": "2026",
+              "scope": "整体月坪效（元/㎡/月）"
+            },
+            {
+              "value": 1759,
+              "org": "绿茶一线城市坪效",
+              "period": "2026",
+              "scope": "一线城市月坪效"
+            },
+            {
+              "value": 2028,
+              "org": "绿茶三线城市坪效",
+              "period": "2026",
+              "scope": "三线城市月坪效"
+            }
+          ]
+        }
+      }
+    },
+    "large_banquet": {
+      "label": "大型酒楼/宴会",
+      "sources": {
+        "turn": {
+          "manual": 1.2,
+          "public": [
+            {
+              "value": 1.2,
+              "org": "行业酒楼基准",
+              "period": "2025",
+              "scope": "宴会型酒楼翻台"
+            },
+            {
+              "value": 2,
+              "org": "西贝门店运营目标",
+              "period": "2025",
+              "scope": "午2.0晚2.5的目标值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 150,
+          "public": [
+            {
+              "value": 150,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "宴会人均"
+            }
+          ]
+        }
+      }
+    },
+    "tea_house": {
+      "label": "粤式茶楼早茶",
+      "sources": {
+        "turn": {
+          "manual": 2.5,
+          "public": [
+            {
+              "value": 2,
+              "org": "茶楼行业基准",
+              "period": "2025",
+              "scope": "早茶翻台"
+            },
+            {
+              "value": 2.5,
+              "org": "24h茶楼",
+              "period": "2025",
+              "scope": "全天翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 60,
+          "public": [
+            {
+              "value": 96,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "茶楼人均"
+            }
+          ]
+        }
+      }
+    },
+    "hotpot_sichuan": {
+      "label": "川渝火锅",
+      "sources": {
+        "turn": {
+          "manual": 3.2,
+          "public": [
+            {
+              "value": 2.8,
+              "org": "呷哺呷哺2025年报",
+              "period": "2025",
+              "scope": "翻座率"
+            },
+            {
+              "value": 1.4,
+              "org": "凑凑2025年报",
+              "period": "2025",
+              "scope": "翻台率（高端）"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 60,
+          "public": [
+            {
+              "value": 51.5,
+              "org": "呷哺呷哺2025年报",
+              "period": "2025",
+              "scope": "顾客人均消费"
+            },
+            {
+              "value": 148.8,
+              "org": "凑凑2025年报",
+              "period": "2025",
+              "scope": "顾客人均消费"
+            }
+          ]
+        }
+      }
+    },
+    "hotpot_small": {
+      "label": "市井小火锅",
+      "sources": {
+        "turn": {
+          "manual": 3.5,
+          "public": [
+            {
+              "value": 2.8,
+              "org": "呷哺呷哺2025年报",
+              "period": "2025",
+              "scope": "翻座率"
+            },
+            {
+              "value": 2.4,
+              "org": "九毛九品牌翻台率",
+              "period": "2025",
+              "scope": "同类可比"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 75,
+          "public": [
+            {
+              "value": 51.5,
+              "org": "呷哺呷哺2025年报",
+              "period": "2025",
+              "scope": "人均消费"
+            }
+          ]
+        }
+      }
+    },
+    "chuanchuan": {
+      "label": "串串/冒菜",
+      "sources": {
+        "rps": {
+          "manual": 1402,
+          "public": [
+            {
+              "value": 1402,
+              "org": "行业同类反推",
+              "period": "2025",
+              "scope": "参考市井小火锅"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 41,
+          "public": [
+            {
+              "value": 60,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "串串人均"
+            }
+          ]
+        }
+      }
+    },
+    "korean_bbq": {
+      "label": "韩式/炭火烤肉",
+      "sources": {
+        "turn": {
+          "manual": 2.9,
+          "public": [
+            {
+              "value": 2.5,
+              "org": "烤肉行业基准",
+              "period": "2025",
+              "scope": "烤肉翻台2-3取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 90,
+          "public": [
+            {
+              "value": 100,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "韩式烤肉人均"
+            }
+          ]
+        }
+      }
+    },
+    "chinese_fastfood": {
+      "label": "中式快餐（现炒）",
+      "sources": {
+        "rps": {
+          "manual": 1920,
+          "public": [
+            {
+              "value": 2673,
+              "org": "老乡鸡招股书2026-01",
+              "period": "2025",
+              "scope": "每单位面积日销售额89.1元×30"
+            },
+            {
+              "value": 2445,
+              "org": "老乡鸡招股书2025-01",
+              "period": "2024",
+              "scope": "81.5元/㎡/日×30"
+            },
+            {
+              "value": 2340,
+              "org": "老乡鸡招股书2026-01",
+              "period": "2025",
+              "scope": "加盟店78元/㎡/日×30"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 580,
+              "org": "老乡鸡招股书反算",
+              "period": "2025",
+              "scope": "15959.8÷人均27.5"
+            },
+            {
+              "value": 455,
+              "org": "老乡鸡招股书反算",
+              "period": "2025",
+              "scope": "加盟店12480.4÷28.4"
+            }
+          ]
+        },
+        "turn": {
+          "manual": 4.5,
+          "public": [
+            {
+              "value": 4.75,
+              "org": "老乡鸡招股书",
+              "period": "2025",
+              "scope": "直营店翻座率2023-2024中值"
+            },
+            {
+              "value": 3.5,
+              "org": "老乡鸡招股书",
+              "period": "2025",
+              "scope": "加盟店翻座率"
+            }
+          ]
+        },
+        "seat": {
+          "manual": 1.3,
+          "public": [
+            {
+              "value": 0.98,
+              "org": "乔杉杉快餐创始人崔文龙口述",
+              "period": "2025-04",
+              "scope": "50㎡装51座，效率极限样本"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 19,
+          "public": [
+            {
+              "value": 27.5,
+              "org": "老乡鸡招股书反算",
+              "period": "2025",
+              "scope": "直营店人均消费"
+            },
+            {
+              "value": 28.4,
+              "org": "老乡鸡招股书反算",
+              "period": "2025",
+              "scope": "加盟店人均消费"
+            }
+          ]
+        }
+      }
+    },
+    "noodle": {
+      "label": "面馆/粉面",
+      "sources": {
+        "rps": {
+          "manual": 1396,
+          "public": [
+            {
+              "value": 2976,
+              "org": "遇见小面招股书",
+              "period": "2025",
+              "scope": "125㎡门店总面积，日均12402元"
+            },
+            {
+              "value": 3500,
+              "org": "牛企老板俱乐部",
+              "period": "2026-10",
+              "scope": "实际营业面积口径2500-4500取中值",
+              "basis": "营业面积口径（不含后厨）",
+              "mismatch": true
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 386,
+              "org": "遇见小面招股书",
+              "period": "2025",
+              "scope": "直营店2024年日均386单"
+            },
+            {
+              "value": 145,
+              "org": "自媒体门店复盘",
+              "period": "2026-07",
+              "scope": "60㎡社区面馆日145碗"
+            }
+          ]
+        },
+        "turn": {
+          "manual": 5,
+          "public": [
+            {
+              "value": 3.8,
+              "org": "遇见小面招股书",
+              "period": "2025",
+              "scope": "客位翻台率2024年"
+            },
+            {
+              "value": 4.25,
+              "org": "自媒体门店复盘",
+              "period": "2026-07",
+              "scope": "60㎡32座反推"
+            }
+          ]
+        },
+        "seat": {
+          "manual": 1.3,
+          "public": [
+            {
+              "value": 1.88,
+              "org": "《守店全景图》",
+              "period": "2026-09",
+              "scope": "60㎡前厅32人，建筑面积口径"
+            },
+            {
+              "value": 1.67,
+              "org": "巴中本地论坛",
+              "period": "2026-11",
+              "scope": "60㎡36座"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.27,
+          "public": [
+            {
+              "value": 0.225,
+              "org": "巴中本地论坛",
+              "period": "2026-11",
+              "scope": "60㎡店后厨12-15㎡"
+            },
+            {
+              "value": 0.33,
+              "org": "牛企老板俱乐部",
+              "period": "2026-10",
+              "scope": "180㎡店后厨60㎡"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 16,
+          "public": [
+            {
+              "value": 14,
+              "org": "《守店全景图》",
+              "period": "2026-09",
+              "scope": "社区面馆面食均价"
+            },
+            {
+              "value": 31.35,
+              "org": "遇见小面招股书",
+              "period": "2025",
+              "scope": "订单平均消费额2024-2025"
+            }
+          ]
+        }
+      }
+    },
+    "high_japanese": {
+      "label": "高端日料/Omakase",
+      "sources": {
+        "turn": {
+          "manual": 2.3,
+          "public": [
+            {
+              "value": 1.3,
+              "org": "日本餐饮业态统计",
+              "period": "2026",
+              "scope": "高单価寿司回転率1.3-2.0"
+            },
+            {
+              "value": 2,
+              "org": "同上",
+              "period": "2026",
+              "scope": "高端上限"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 375,
+          "public": [
+            {
+              "value": 500,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "高端日料人均"
+            }
+          ]
+        }
+      }
+    },
+    "cake_dessert": {
+      "label": "蛋糕/甜品专门店",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 8000,
+              "org": "奥派老古《蛋糕店为何是幽灵外卖重灾区》",
+              "period": "2026-04",
+              "scope": "30㎡日营收8000"
+            },
+            {
+              "value": 5000,
+              "org": "餐饮空间智囊",
+              "period": "2025-05",
+              "scope": "客单30元老牌烘焙上界"
+            },
+            {
+              "value": 9000,
+              "org": "《烘焙门店经营》三个皮匠整理",
+              "period": "2026",
+              "scope": "红星前进8000-10000取中值"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 50,
+          "public": [
+            {
+              "value": 300,
+              "org": "餐企老板内参",
+              "period": "2026-11",
+              "scope": "南京工厂店日客流300+",
+              "semantics": "日客流"
+            },
+            {
+              "value": 344,
+              "org": "粮食网《糕点店是个好生意》",
+              "period": "2022",
+              "scope": "40㎡店日单量344",
+              "semantics": "日单量（1单可含多件）"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.35,
+          "public": [
+            {
+              "value": 0.25,
+              "org": "花尚烘焙西点培训",
+              "period": "2025",
+              "scope": "20%-30%取中值"
+            },
+            {
+              "value": 0.2,
+              "org": "奥派老古",
+              "period": "2026",
+              "scope": "中央厨房模式压到20%"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 34,
+          "public": [
+            {
+              "value": 24.66,
+              "org": "中国饭店协会《2026中国餐饮业年度报告》",
+              "period": "2026",
+              "scope": "烘焙饮品客单"
+            },
+            {
+              "value": 30,
+              "org": "奥派老古",
+              "period": "2026",
+              "scope": "切块蛋糕25-35取中值"
+            }
+          ]
+        }
+      }
+    },
+    "duck_snack": {
+      "label": "鸭脖卤味(绝味/周黑鸭档口)",
+      "sources": {
+        "rps": {
+          "manual": 6120,
+          "public": [
+            {
+              "value": 3675,
+              "org": "绝味食品年报",
+              "period": "2026",
+              "scope": "日销2450×30÷20㎡"
+            },
+            {
+              "value": 4428,
+              "org": "紫燕百味鸡年报",
+              "period": "2026",
+              "scope": "日销2850×30÷25㎡"
+            },
+            {
+              "value": 3780,
+              "org": "周黑鸭年报",
+              "period": "2026",
+              "scope": "日销3150×30÷25㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 75,
+              "org": "绝味食品年报",
+              "period": "2026",
+              "scope": "日均订单量"
+            },
+            {
+              "value": 65,
+              "org": "周黑鸭年报",
+              "period": "2026",
+              "scope": "日均订单量"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 22,
+          "public": [
+            {
+              "value": 32.5,
+              "org": "绝味食品年报",
+              "period": "2026",
+              "scope": "客单价"
+            },
+            {
+              "value": 48.5,
+              "org": "周黑鸭年报",
+              "period": "2026",
+              "scope": "客单价"
+            },
+            {
+              "value": 42,
+              "org": "紫燕百味鸡年报",
+              "period": "2026",
+              "scope": "客单价"
+            }
+          ]
+        }
+      }
+    },
+    "tea_budget": {
+      "label": "平价茶饮(蜜雪冰城型)",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 4833,
+              "org": "东北证券《蜜雪集团》2025-03-27",
+              "period": "2025-03",
+              "scope": "建筑面积口径 25㎡，年终端销售额143.8万"
+            },
+            {
+              "value": 4250,
+              "org": "东吴证券 现制茶饮行业报告",
+              "period": "2025",
+              "scope": "建筑面积口径 25㎡，坪效5.1万/年/㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 300,
+          "public": [
+            {
+              "value": 367,
+              "org": "蜜雪冰城招股书+财联社",
+              "period": "2025-03",
+              "scope": "订单量口径（非杯量）",
+              "semantics": "订单量"
+            },
+            {
+              "value": 500,
+              "org": "东吴证券 单店模型",
+              "period": "2025",
+              "scope": "券商模型假设值",
+              "semantics": "订单量"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.185,
+          "public": [
+            {
+              "value": 0.2,
+              "org": "《餐饮业店铺设计05—平面最佳面积配比》",
+              "period": "2025",
+              "scope": "饮品店厨房15%-25%取中值"
+            },
+            {
+              "value": 0.35,
+              "org": "《奶茶店装修建议指南》",
+              "period": "2025",
+              "scope": "后厨30%-40%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 8,
+          "public": [
+            {
+              "value": 6.4,
+              "org": "蜜雪冰城招股书",
+              "period": "2023",
+              "scope": "杯单价6.4元"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 13,
+          "public": [
+            {
+              "value": 11.4,
+              "org": "蜜雪冰城招股书反算",
+              "period": "2024",
+              "scope": "单均11.4元（一单约1.7杯）"
+            }
+          ]
+        }
+      }
+    },
+    "tea_premium": {
+      "label": "高端直营茶饮(奈雪型)",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 1925,
+              "org": "奈雪的茶2025年报反算",
+              "period": "2025",
+              "scope": "建筑面积120㎡，日均销售7700元"
+            },
+            {
+              "value": 3750,
+              "org": "券商研报《什么是PRO店》",
+              "period": "2022",
+              "scope": "标准店坪效4.5万/㎡/年"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 300,
+          "public": [
+            {
+              "value": 313,
+              "org": "奈雪的茶2025年报",
+              "period": "2025",
+              "scope": "日均订单313单"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.185,
+          "public": [
+            {
+              "value": 0.2,
+              "org": "《餐饮业店铺设计05》",
+              "period": "2025",
+              "scope": "15%-25%取中值"
+            },
+            {
+              "value": 0.35,
+              "org": "《奶茶店装修建议指南》",
+              "period": "2025",
+              "scope": "30%-40%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 26,
+          "public": [
+            {
+              "value": 24.4,
+              "org": "奈雪的茶2025年报",
+              "period": "2025",
+              "scope": "每笔订单平均销售价值"
+            }
+          ]
+        }
+      }
+    },
+    "tea_drink": {
+      "label": "鲜果茶饮",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 4680,
+              "org": "古茗2025年度业绩公告+东吴证券模型",
+              "period": "2025",
+              "scope": "建筑面积50㎡，日均GMV7800"
+            },
+            {
+              "value": 4132,
+              "org": "茶百道招股书",
+              "period": "2023",
+              "scope": "建筑面积50㎡，单店年零售238.8万"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 170,
+          "public": [
+            {
+              "value": 456,
+              "org": "古茗2025年度业绩公告",
+              "period": "2025",
+              "scope": "出杯量456杯/日",
+              "semantics": "出杯量"
+            },
+            {
+              "value": 393,
+              "org": "茶百道招股书",
+              "period": "2023",
+              "scope": "出杯量393杯/日",
+              "semantics": "出杯量"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.185,
+          "public": [
+            {
+              "value": 0.2,
+              "org": "《餐饮业店铺设计05》",
+              "period": "2025",
+              "scope": "15%-25%取中值"
+            },
+            {
+              "value": 0.35,
+              "org": "《奶茶店装修建议指南》",
+              "period": "2025",
+              "scope": "30%-40%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 14,
+          "public": [
+            {
+              "value": 17.1,
+              "org": "古茗2025业绩公告反算",
+              "period": "2025",
+              "scope": "GMV7800÷456杯=17.1元/杯"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 23,
+          "public": [
+            {
+              "value": 27.4,
+              "org": "茶百道招股书",
+              "period": "2023",
+              "scope": "单均27.4元（订单口径）"
+            }
+          ]
+        }
+      }
+    },
+    "specialty_coffee": {
+      "label": "独立精品咖啡（堂食）",
+      "sources": {
+        "rps": {
+          "manual": 1547,
+          "public": [
+            {
+              "value": 4000,
+              "org": "德勤《中国咖啡行业报告》",
+              "period": "2022",
+              "scope": "慢咖啡堂食型 0.3-0.5万/㎡/月"
+            },
+            {
+              "value": 7000,
+              "org": "《主城区咖啡厅行业调研报告2025》",
+              "period": "2025",
+              "scope": "独立特色店6000-8000"
+            },
+            {
+              "value": 1528,
+              "org": "星巴克中国2025财年年报反算",
+              "period": "2025",
+              "scope": "标准店100-200㎡",
+              "derived": true,
+              "basis": "反推值：年报营收÷门店数÷假设面积100-200㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 225,
+              "org": "指印咖啡学院",
+              "period": "2026",
+              "scope": "精品咖啡健康盈利线"
+            },
+            {
+              "value": 142,
+              "org": "拾九客栈蹲守实测",
+              "period": "2025",
+              "scope": "星巴克120㎡店实测"
+            }
+          ]
+        },
+        "turn": {
+          "manual": 2.6,
+          "public": [
+            {
+              "value": 4.2,
+              "org": "中时财经引窄门餐眼",
+              "period": "2026-11",
+              "scope": "星巴克单座日订单数（含外带）"
+            }
+          ]
+        },
+        "seat": {
+          "manual": 2.1,
+          "public": [
+            {
+              "value": 1.75,
+              "org": "HJSJ-2020 餐饮空间尺寸标准化",
+              "period": "2020",
+              "scope": "咖啡烘焙每座1.5-2.0"
+            },
+            {
+              "value": 2.25,
+              "org": "《餐厅面积与餐座设计》",
+              "period": "2026",
+              "scope": "特色休闲餐2.0-2.5"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.14,
+          "public": [
+            {
+              "value": 0.275,
+              "org": "上合设计《开餐厅后厨占多大》",
+              "period": "2026",
+              "scope": "茶饮简餐烘焙25%-30%"
+            },
+            {
+              "value": 0.2,
+              "org": "canaeru《飲食店最適席数》",
+              "period": "2025",
+              "scope": "咖啡店厨房率约20%"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 26,
+          "public": [
+            {
+              "value": 25,
+              "org": "《中国咖啡产业报告2025》",
+              "period": "2025",
+              "scope": "连锁咖啡客单价"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 43,
+          "public": [
+            {
+              "value": 36.07,
+              "org": "窄门餐眼星巴克客单价",
+              "period": "2026",
+              "scope": "星巴克中国客单价"
+            }
+          ]
+        }
+      }
+    },
+    "bakery": {
+      "label": "现场烘焙面包",
+      "sources": {
+        "rps": {
+          "manual": 1103,
+          "public": [
+            {
+              "value": 9000,
+              "org": "红星前进面包牛奶公司",
+              "period": "2026",
+              "scope": "坪效8000-10000取中值"
+            },
+            {
+              "value": 1500,
+              "org": "烘焙连锁报告",
+              "period": "2026",
+              "scope": "一线核心商圈日销1.5万÷30÷100㎡"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 26,
+          "public": [
+            {
+              "value": 35,
+              "org": "鲍师傅客单",
+              "period": "2026",
+              "scope": "肉松小贝客单"
+            },
+            {
+              "value": 60,
+              "org": "行业区间",
+              "period": "2026",
+              "scope": "烘焙人均上限"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.32,
+          "public": [
+            {
+              "value": 0.32,
+              "org": "烘焙门店经营报告",
+              "period": "2026",
+              "scope": "前店后厂模式"
+            }
+          ]
+        }
+      }
+    },
+    "japanese": {
+      "label": "日料寿司",
+      "sources": {
+        "turn": {
+          "manual": 2.3,
+          "public": [
+            {
+              "value": 2,
+              "org": "日本餐饮业态统计",
+              "period": "2026",
+              "scope": "寿司回転率2回転"
+            },
+            {
+              "value": 2.5,
+              "org": "国内日料行业",
+              "period": "2026",
+              "scope": "中端日料翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 112,
+          "public": [
+            {
+              "value": 73,
+              "org": "大赞寿司人均",
+              "period": "2025",
+              "scope": "中华寿司人均"
+            },
+            {
+              "value": 80,
+              "org": "滨寿司人均",
+              "period": "2025",
+              "scope": "效率型寿司人均"
+            }
+          ]
+        }
+      }
+    },
+    "western": {
+      "label": "西式简餐/牛排",
+      "sources": {
+        "turn": {
+          "manual": 2.4,
+          "public": [
+            {
+              "value": 5.5,
+              "org": "萨莉亚中国区",
+              "period": "2025",
+              "scope": "翻台率稳定5.5次/天"
+            },
+            {
+              "value": 2.5,
+              "org": "行业西餐基准",
+              "period": "2025",
+              "scope": "普通西餐翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 150,
+          "public": [
+            {
+              "value": 30,
+              "org": "萨莉亚价格带",
+              "period": "2025",
+              "scope": "人均30-60元下沿"
+            },
+            {
+              "value": 80,
+              "org": "豪客来价格带",
+              "period": "2025",
+              "scope": "大众正餐人均80元"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 1008,
+          "public": [
+            {
+              "value": 1008,
+              "org": "行业反推",
+              "period": "2025",
+              "scope": "西餐坪效"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.25,
+          "public": [
+            {
+              "value": 0.3,
+              "org": "萨莉亚厨房设计",
+              "period": "2025",
+              "scope": "厨房占餐厅总面积30%左右"
+            }
+          ]
+        }
+      }
+    },
+    "braised_snack": {
+      "label": "现卤熟食",
+      "sources": {
+        "rps": {
+          "manual": 4488,
+          "public": [
+            {
+              "value": 4428,
+              "org": "紫燕百味鸡年报",
+              "period": "2026",
+              "scope": "日销2850×30÷25㎡"
+            },
+            {
+              "value": 4488,
+              "org": "行业反推",
+              "period": "2025",
+              "scope": "现卤熟食坪效"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 26,
+          "public": [
+            {
+              "value": 42,
+              "org": "紫燕百味鸡年报",
+              "period": "2026",
+              "scope": "客单价"
+            }
+          ]
+        }
+      }
+    },
+    "takeaway_only": {
+      "label": "纯外卖店",
+      "sources": {
+        "rps": {
+          "manual": 2550,
+          "public": [
+            {
+              "value": 2550,
+              "org": "太二卫星店数据",
+              "period": "2025",
+              "scope": "月收入15-20万÷60㎡"
+            },
+            {
+              "value": 1500,
+              "org": "行业反推",
+              "period": "2025",
+              "scope": "纯外卖坪效下沿"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 100,
+              "org": "太二卫星店",
+              "period": "2025",
+              "scope": "日均订单100+"
+            },
+            {
+              "value": 1200,
+              "org": "老乡鸡卫星店",
+              "period": "2025",
+              "scope": "单日可交付1000-1500单"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 19,
+          "public": [
+            {
+              "value": 45,
+              "org": "太二卫星店",
+              "period": "2025",
+              "scope": "客单价40-50元"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": null,
+          "public": [
+            {
+              "value": 0.42,
+              "org": "牛企老板俱乐部",
+              "period": "2026-10",
+              "scope": "60㎡纯外卖店有效面积仅25㎡"
+            }
+          ]
+        }
+      }
+    },
+    "canteen": {
+      "label": "企业/学校食堂",
+      "sources": {
+        "turn": {
+          "manual": 5.2,
+          "public": [
+            {
+              "value": 5,
+              "org": "食堂承包实测",
+              "period": "2026",
+              "scope": "三餐制翻台"
+            },
+            {
+              "value": 6,
+              "org": "食堂承包实测",
+              "period": "2026",
+              "scope": "高峰翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 15,
+          "public": [
+            {
+              "value": 10,
+              "org": "食堂承包信息汇总",
+              "period": "2026",
+              "scope": "一餐10-15元"
+            },
+            {
+              "value": 20,
+              "org": "食堂承包信息汇总",
+              "period": "2026",
+              "scope": "一餐15-20元"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 608,
+          "public": [
+            {
+              "value": 608,
+              "org": "团餐行业基准",
+              "period": "2025",
+              "scope": "食堂坪效"
+            }
+          ]
+        }
+      }
+    },
+    "convenience": {
+      "label": "便利店",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 1653,
+              "org": "CCFA×毕马威《2026中国便利店发展报告》",
+              "period": "2025",
+              "scope": "营业面积口径，日坪效55.1元"
+            },
+            {
+              "value": 1677,
+              "org": "CCFA×毕马威《2025报告》",
+              "period": "2024",
+              "scope": "营业面积口径，55.9元/日"
+            },
+            {
+              "value": 1776,
+              "org": "CCFA×毕马威《2024报告》",
+              "period": "2023",
+              "scope": "营业面积口径，59.2元/日"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 284.4,
+              "org": "CCFA×毕马威《2026报告》",
+              "period": "2025",
+              "scope": "日均来客数284.4"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 8,
+          "public": [
+            {
+              "value": 20.35,
+              "org": "CCFA×毕马威《2026报告》",
+              "period": "2025",
+              "scope": "客单价20.35元"
+            }
+          ],
+          "_manual_note": "注意：现有 tmin=8 疑似「单件商品价格」而非客单价区间下限；CCFA 客单价 20.35 才是真客单。建议人工确认"
+        }
+      }
+    },
+    "breakfast_baozi": {
+      "label": "早餐包子铺档口",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 4688,
+              "org": "天风证券《巴比食品》单店模型",
+              "period": "2025",
+              "scope": "日销中值2500×30÷16㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 180,
+          "public": [
+            {
+              "value": 417,
+              "org": "巴比食品招股书反算",
+              "period": "2025",
+              "scope": "日销2500÷客单6元"
+            },
+            {
+              "value": 100,
+              "org": "社区早餐档口实测账本",
+              "period": "2026",
+              "scope": "早市4小时约100人"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 9,
+          "public": [
+            {
+              "value": 6,
+              "org": "巴比食品研报假设",
+              "period": "2025",
+              "scope": "客单5-6元取下沿"
+            },
+            {
+              "value": 12,
+              "org": "社区早餐档口实拍",
+              "period": "2026",
+              "scope": "含组合消费"
+            }
+          ]
+        }
+      }
+    },
+    "huntun": {
+      "label": "馄饨店",
+      "sources": {
+        "baseline_cups_per_day": {
+          "manual": 137,
+          "public": [
+            {
+              "value": 165,
+              "org": "如意馄饨商丘店反算",
+              "period": "2026",
+              "scope": "日均3300÷客单20"
+            },
+            {
+              "value": 43,
+              "org": "吉祥馄饨公开口径",
+              "period": "2025",
+              "scope": "15万÷3500家"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.333,
+              "org": "吉祥馄饨单店资料",
+              "period": "2025",
+              "scope": "30㎡含厨房10㎡"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 10,
+          "public": [
+            {
+              "value": 20,
+              "org": "吉祥馄饨品牌口径",
+              "period": "2025",
+              "scope": "客单18-25取下沿"
+            },
+            {
+              "value": 21.5,
+              "org": "吉祥馄饨品牌口径",
+              "period": "2025",
+              "scope": "客单18-25取中值"
+            }
+          ]
+        }
+      }
+    },
+    "luosifen": {
+      "label": "螺蛳粉专门店",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 2400,
+              "org": "螺蛳粉加盟费用测算模型",
+              "period": "2026-10",
+              "scope": "日营业额4000×30÷50㎡"
+            },
+            {
+              "value": 1725,
+              "org": "碧螺香柳州螺蛳粉加盟页面",
+              "period": "2026-06",
+              "scope": "日单115×20元×30÷40㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 180,
+          "public": [
+            {
+              "value": 200,
+              "org": "品牌费用测算模型",
+              "period": "2026",
+              "scope": "日销200碗"
+            },
+            {
+              "value": 115,
+              "org": "碧螺香加盟口径",
+              "period": "2026",
+              "scope": "日均80-150单取中值"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.32,
+          "public": [
+            {
+              "value": 0.286,
+              "org": "餐饮服务提供者场所布局要求",
+              "period": "2025",
+              "scope": "≤50㎡时1:2.5"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 15,
+          "public": [
+            {
+              "value": 18,
+              "org": "碧螺香加盟口径",
+              "period": "2026",
+              "scope": "区间下限"
+            },
+            {
+              "value": 20,
+              "org": "品牌费用测算模型",
+              "period": "2026",
+              "scope": "客单18-22取中值"
+            }
+          ]
+        }
+      }
+    },
+    "wuhan_reganmian": {
+      "label": "武汉热干面",
+      "sources": {
+        "rps": {
+          "manual": 1263,
+          "public": [
+            {
+              "value": 4500,
+              "org": "自媒体夫妻店账本",
+              "period": "2026-08",
+              "scope": "20㎡日销500碗×6元"
+            },
+            {
+              "value": 1800,
+              "org": "同上按常态单量重算",
+              "period": "2026-08",
+              "scope": "20㎡日销200碗"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 500,
+              "org": "自媒体夫妻店账本",
+              "period": "2026-08",
+              "scope": "极限店日销500碗"
+            },
+            {
+              "value": 250,
+              "org": "同上",
+              "period": "2026-08",
+              "scope": "常态红火店200-300取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 11,
+          "public": [
+            {
+              "value": 6,
+              "org": "自媒体夫妻店账本",
+              "period": "2026-08",
+              "scope": "六块钱一碗"
+            },
+            {
+              "value": 6.5,
+              "org": "零售商业财经",
+              "period": "2026-08",
+              "scope": "5-8元取中值"
+            }
+          ]
+        }
+      }
+    },
+    "coffee_stall": {
+      "label": "精品咖啡档口",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 15000,
+              "org": "浙商证券 Manner单店测算",
+              "period": "2025",
+              "scope": "建筑面积15㎡，日营收7500元"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 200,
+          "public": [
+            {
+              "value": 375,
+              "org": "浙商证券 Manner",
+              "period": "2025",
+              "scope": "日出杯350-400"
+            },
+            {
+              "value": 225,
+              "org": "指印咖啡学院",
+              "period": "2026",
+              "scope": "健康盈利线200-250杯"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.15,
+          "public": [
+            {
+              "value": 0.2,
+              "org": "《餐饮业店铺设计05》",
+              "period": "2025",
+              "scope": "15%-25%取中值"
+            },
+            {
+              "value": 0.35,
+              "org": "《奶茶店装修建议指南》",
+              "period": "2025",
+              "scope": "30%-40%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 15,
+          "public": [
+            {
+              "value": 20,
+              "org": "浙商证券 Manner",
+              "period": "2025",
+              "scope": "客单价约20元"
+            }
+          ]
+        }
+      }
+    },
+    "jianbing_stall": {
+      "label": "煎饼/手抓饼/臭豆腐档口",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 9000,
+              "org": "煎饼王加盟口径",
+              "period": "2019-05",
+              "scope": "5㎡日销1500"
+            },
+            {
+              "value": 6750,
+              "org": "煎饼王加盟口径",
+              "period": "2019-05",
+              "scope": "10㎡日销2250"
+            },
+            {
+              "value": 4500,
+              "org": "煎饼王加盟口径",
+              "period": "2019-05",
+              "scope": "20㎡日销3000"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 150,
+          "public": [
+            {
+              "value": 100,
+              "org": "煎饼王加盟口径",
+              "period": "2019",
+              "scope": "5㎡店日均100人"
+            },
+            {
+              "value": 500,
+              "org": "5㎡街边档口实拍测算",
+              "period": "2026",
+              "scope": "日均450-550人次"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 8,
+          "public": [
+            {
+              "value": 9,
+              "org": "小吃档口实拍",
+              "period": "2026",
+              "scope": "客单8-10取中值"
+            },
+            {
+              "value": 15,
+              "org": "煎饼王加盟口径",
+              "period": "2019",
+              "scope": "含加料加蛋"
+            }
+          ]
+        }
+      }
+    },
+    "fried_chicken": {
+      "label": "炸鸡汉堡(华莱士式)",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 1688,
+              "org": "华莱士加盟条件",
+              "period": "2026-07",
+              "scope": "日销4500×30÷80㎡"
+            },
+            {
+              "value": 1042,
+              "org": "华莱士公开经营数据综述",
+              "period": "2025-05",
+              "scope": "年营收100万÷80㎡"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 180,
+          "public": [
+            {
+              "value": 200,
+              "org": "华莱士公开口径",
+              "period": "2025",
+              "scope": "日均400万人次÷2万家"
+            },
+            {
+              "value": 180,
+              "org": "华莱士加盟条件反算",
+              "period": "2026",
+              "scope": "日销4500÷客单25"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.25,
+              "org": "餐饮服务提供者场所布局要求",
+              "period": "2025",
+              "scope": ">50㎡时1:3.0"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 19,
+          "public": [
+            {
+              "value": 18.9,
+              "org": "极海品牌监测",
+              "period": "2026-03",
+              "scope": "一线/新一线实际客单"
+            },
+            {
+              "value": 25,
+              "org": "华莱士品牌公开信息",
+              "period": "2025",
+              "scope": "20-30取中值"
+            }
+          ]
+        }
+      }
+    },
+    "coffee_chain": {
+      "label": "瑞幸/库迪咖啡联营",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 3729,
+              "org": "瑞幸2025年报反算",
+              "period": "2025",
+              "scope": "建筑面积40㎡，单店年179.1万"
+            },
+            {
+              "value": 3333,
+              "org": "民生证券《瑞幸单店模型》",
+              "period": "2026",
+              "scope": "坪效4-7万/㎡/年取下沿"
+            },
+            {
+              "value": 2450,
+              "org": "JMCY《瑞幸2026深度尽调》",
+              "period": "2026",
+              "scope": "三线城市60㎡店"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 280,
+          "public": [
+            {
+              "value": 545,
+              "org": "民生证券",
+              "period": "2023",
+              "scope": "日均545件"
+            },
+            {
+              "value": 341,
+              "org": "瑞幸2025年报反算",
+              "period": "2025",
+              "scope": "日均341杯"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.2,
+              "org": "《餐饮业店铺设计05》",
+              "period": "2025",
+              "scope": "15%-25%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 11,
+          "public": [
+            {
+              "value": 12,
+              "org": "红餐网库迪蹲店实测",
+              "period": "2026-07",
+              "scope": "单杯均价12元"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 19,
+          "public": [
+            {
+              "value": 17.5,
+              "org": "JMCY尽调",
+              "period": "2026",
+              "scope": "三线城市标准店客单"
+            }
+          ]
+        }
+      }
+    },
+    "hotpot_big": {
+      "label": "海底捞式大火锅",
+      "sources": {
+        "turn": {
+          "manual": 3.2,
+          "public": [
+            {
+              "value": 3.9,
+              "org": "海底捞2025年报",
+              "period": "2025",
+              "scope": "自营餐厅整体翻台率"
+            },
+            {
+              "value": 3.6,
+              "org": "巴奴2025前三季度数据",
+              "period": "2025",
+              "scope": "整体翻台率"
+            }
+          ]
+        },
+        "cap": {
+          "manual": 4,
+          "public": [
+            {
+              "value": 4.2,
+              "org": "巴奴一线城市翻台率",
+              "period": "2025",
+              "scope": "一线城市峰值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 82,
+          "public": [
+            {
+              "value": 97.7,
+              "org": "海底捞2025年报",
+              "period": "2025",
+              "scope": "顾客人均消费"
+            },
+            {
+              "value": 100,
+              "org": "怂火锅2025年报",
+              "period": "2025",
+              "scope": "人均消费"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 1402,
+          "public": [
+            {
+              "value": 2700,
+              "org": "海底捞1000㎡档反算",
+              "period": "2025",
+              "scope": "日900人×100元×30÷1000㎡"
+            }
+          ]
+        }
+      }
+    },
+    "coconut_chicken": {
+      "label": "椰子鸡/粤式打边炉",
+      "sources": {
+        "turn": {
+          "manual": 3.2,
+          "public": [
+            {
+              "value": 2.5,
+              "org": "行业正餐基准",
+              "period": "2025",
+              "scope": "正餐2-3次/天取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 68,
+          "public": [
+            {
+              "value": 100,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "椰子鸡人均"
+            }
+          ]
+        }
+      }
+    },
+    "bbq_dinein": {
+      "label": "烧烤堂食店",
+      "sources": {
+        "turn": {
+          "manual": 2.9,
+          "public": [
+            {
+              "value": 2.5,
+              "org": "烧烤店实测账本",
+              "period": "2023-04",
+              "scope": "15桌店五一期间翻台2.5"
+            },
+            {
+              "value": 3,
+              "org": "同上",
+              "period": "2023",
+              "scope": "部分桌次超3次"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 60,
+          "public": [
+            {
+              "value": 60,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "烧烤人均下沿"
+            },
+            {
+              "value": 100,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "烧烤人均上沿"
+            }
+          ]
+        }
+      }
+    },
+    "crayfish": {
+      "label": "小龙虾夜宵店",
+      "sources": {
+        "turn": {
+          "manual": 2.9,
+          "public": [
+            {
+              "value": 2,
+              "org": "行业夜宵基准",
+              "period": "2025",
+              "scope": "夜宵业态翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 82,
+          "public": [
+            {
+              "value": 80,
+              "org": "南昌夜宵市场调研",
+              "period": "2026",
+              "scope": "人均夜宵消费上限"
+            }
+          ]
+        }
+      }
+    },
+    "shunde": {
+      "label": "顺德私房菜",
+      "sources": {
+        "turn": {
+          "manual": 1.7,
+          "public": [
+            {
+              "value": 2,
+              "org": "行业正餐基准",
+              "period": "2025",
+              "scope": "正餐取下沿"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 90,
+          "public": [
+            {
+              "value": 144,
+              "org": "ticket-reference反推",
+              "period": "2025",
+              "scope": "顺德菜人均"
+            }
+          ]
+        }
+      }
+    },
+    "pizza": {
+      "label": "比萨快餐(达美乐式)",
+      "sources": {
+        "turn": {
+          "manual": 4.5,
+          "public": [
+            {
+              "value": 4,
+              "org": "比萨快餐基准",
+              "period": "2025",
+              "scope": "快餐翻台3-5取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 52,
+          "public": [
+            {
+              "value": 60,
+              "org": "达美乐价格带",
+              "period": "2025",
+              "scope": "比萨人均"
+            }
+          ]
+        }
+      }
+    },
+    "izakaya": {
+      "label": "居酒屋",
+      "sources": {
+        "turn": {
+          "manual": 2.3,
+          "public": [
+            {
+              "value": 1.8,
+              "org": "日本餐饮业态统计",
+              "period": "2026",
+              "scope": "居酒屋回転率1.8"
+            },
+            {
+              "value": 2.2,
+              "org": "国内居酒屋",
+              "period": "2026",
+              "scope": "平价居酒屋翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 112,
+          "public": [
+            {
+              "value": 100,
+              "org": "哥哥的深夜食堂人均",
+              "period": "2025",
+              "scope": "平价居酒屋人均"
+            },
+            {
+              "value": 180,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "居酒屋人均"
+            }
+          ]
+        }
+      }
+    },
+    "light_food": {
+      "label": "轻食/沙拉健康餐",
+      "sources": {
+        "turn": {
+          "manual": 2.6,
+          "public": [
+            {
+              "value": 3,
+              "org": "轻食行业白皮书",
+              "period": "2026",
+              "scope": "档口小店翻台"
+            },
+            {
+              "value": 4,
+              "org": "轻食行业白皮书",
+              "period": "2026",
+              "scope": "午市高峰翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 30,
+          "public": [
+            {
+              "value": 24.6,
+              "org": "轻食行业白皮书",
+              "period": "2026",
+              "scope": "客单价24.6元"
+            },
+            {
+              "value": 40,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "轻食人均上限"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 1088,
+          "public": [
+            {
+              "value": 1088,
+              "org": "行业反推",
+              "period": "2025",
+              "scope": "轻食坪效"
+            }
+          ]
+        }
+      }
+    },
+    "buffet": {
+      "label": "自助餐",
+      "sources": {
+        "turn": {
+          "manual": 1.7,
+          "public": [
+            {
+              "value": 1.5,
+              "org": "行业自助餐基准",
+              "period": "2025",
+              "scope": "自助餐翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 98,
+          "public": [
+            {
+              "value": 98,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "自助餐人均下沿"
+            },
+            {
+              "value": 157,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "自助餐人均上沿"
+            }
+          ]
+        }
+      }
+    },
+    "bar": {
+      "label": "酒吧/清吧/Livehouse",
+      "sources": {
+        "turn": {
+          "manual": 2.6,
+          "public": [
+            {
+              "value": 1.5,
+              "org": "行业酒吧基准",
+              "period": "2025",
+              "scope": "酒吧翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 90,
+          "public": [
+            {
+              "value": 144,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "酒吧人均"
+            }
+          ]
+        }
+      }
+    },
+    "suancai_fish": {
+      "label": "酸菜鱼专门店(太二型)",
+      "sources": {
+        "turn": {
+          "manual": 1.7,
+          "public": [
+            {
+              "value": 3.1,
+              "org": "太二2025年报",
+              "period": "2025",
+              "scope": "直营门店翻台率"
+            },
+            {
+              "value": 3.5,
+              "org": "太二新模型门店",
+              "period": "2025",
+              "scope": "新模型翻台3.5+"
+            }
+          ]
+        },
+        "cap": {
+          "manual": 2.2,
+          "public": [
+            {
+              "value": 4,
+              "org": "太二优质店",
+              "period": "2025",
+              "scope": "优质店达4.0+"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 49,
+          "public": [
+            {
+              "value": 74,
+              "org": "太二2025年报",
+              "period": "2025",
+              "scope": "客单价"
+            },
+            {
+              "value": 80,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "酸菜鱼人均上限"
+            }
+          ]
+        }
+      }
+    },
+    "grilled_fish": {
+      "label": "烤鱼店(探鱼/江边城外)",
+      "sources": {
+        "turn": {
+          "manual": 1.7,
+          "public": [
+            {
+              "value": 2.5,
+              "org": "烤鱼行业报告2025",
+              "period": "2025",
+              "scope": "头部品牌平均翻台"
+            },
+            {
+              "value": 4.2,
+              "org": "技术赋能后标杆",
+              "period": "2025",
+              "scope": "引入智能系统后4.2次/天"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 60,
+          "public": [
+            {
+              "value": 80,
+              "org": "烤鱼行业报告2025",
+              "period": "2025",
+              "scope": "一二线中端客单下沿"
+            },
+            {
+              "value": 120,
+              "org": "烤鱼行业报告2025",
+              "period": "2025",
+              "scope": "一二线中端客单上沿"
+            }
+          ]
+        },
+        "rps": {
+          "manual": 973,
+          "public": [
+            {
+              "value": 4800,
+              "org": "探鱼行业报告",
+              "period": "2025",
+              "scope": "单店坪效维持4800元/㎡（月）"
+            }
+          ]
+        }
+      }
+    },
+    "rice_noodle": {
+      "label": "肠粉店/粥铺早市",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 7500,
+              "org": "《肠粉暗战》行业分析",
+              "period": "2026-01",
+              "scope": "20㎡月流水15万"
+            },
+            {
+              "value": 4500,
+              "org": "东莞常平肠粉老店观察",
+              "period": "2020-06",
+              "scope": "20㎡日营收3000"
+            },
+            {
+              "value": 2250,
+              "org": "赣州40㎡品牌粥铺转让实测",
+              "period": "2026-11",
+              "scope": "日均3000"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 160,
+          "public": [
+            {
+              "value": 500,
+              "org": "辉记肠粉",
+              "period": "2026",
+              "scope": "每日500+份"
+            },
+            {
+              "value": 650,
+              "org": "东莞常平肠粉老店",
+              "period": "2020",
+              "scope": "4小时600-700份"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.286,
+              "org": "餐饮服务提供者场所布局要求",
+              "period": "2025",
+              "scope": "≤50㎡时1:2.5"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 11,
+          "public": [
+            {
+              "value": 10,
+              "org": "粥铺经营口径",
+              "period": "2025",
+              "scope": "早餐8-12取中值"
+            },
+            {
+              "value": 20,
+              "org": "肠粉店盈亏测算",
+              "period": "2025",
+              "scope": "堂食18/外卖22取中值"
+            }
+          ]
+        }
+      }
+    },
+    "rice_plate": {
+      "label": "隆江猪脚饭/海南鸡饭",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 900,
+              "org": "深圳龙华60㎡猪脚饭转让实测",
+              "period": "2026-11",
+              "scope": "日营业额1800"
+            },
+            {
+              "value": 6840,
+              "org": "《财经》隆江猪脚饭报道",
+              "period": "2022-05",
+              "scope": "10㎡纯外卖档口"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 150,
+          "public": [
+            {
+              "value": 100,
+              "org": "猪脚饭外卖门店调研",
+              "period": "2022",
+              "scope": "日均外卖100单"
+            },
+            {
+              "value": 82,
+              "org": "深圳龙华店反算",
+              "period": "2026",
+              "scope": "日1800÷客单22"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.25,
+              "org": "餐饮服务提供者场所布局要求",
+              "period": "2025",
+              "scope": ">50㎡时1:3.0"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 16,
+          "public": [
+            {
+              "value": 22,
+              "org": "《财经》半熟财经",
+              "period": "2022",
+              "scope": "外卖价20-27取中值"
+            },
+            {
+              "value": 30,
+              "org": "聚颜味海南鸡饭加盟口径",
+              "period": "2026",
+              "scope": "客单22-38取中值"
+            }
+          ]
+        }
+      }
+    },
+    "roast_meat": {
+      "label": "烧腊店/烧鹅饭",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 5833,
+              "org": "新零售智库《新玖记港式烧腊》",
+              "period": "2018-04",
+              "scope": "30㎡档口年坪效7万折月"
+            },
+            {
+              "value": 6667,
+              "org": "同上",
+              "period": "2018",
+              "scope": "30㎡月均20多万"
+            },
+            {
+              "value": 2250,
+              "org": "钱江晚报《皓烧记》店主口述",
+              "period": "2026-11",
+              "scope": "60㎡保本线日4500"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 130,
+          "public": [
+            {
+              "value": 450,
+              "org": "钱江晚报皓烧记",
+              "period": "2026-11",
+              "scope": "外卖日四五百单"
+            },
+            {
+              "value": 100,
+              "org": "FoodIntelAI 烧腊创业母卡",
+              "period": "2026",
+              "scope": "外带窗口日75-125取中值"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.5,
+              "org": "钱江晚报皓烧记",
+              "period": "2026-11",
+              "scope": "后厨约30㎡占店面一半"
+            },
+            {
+              "value": 0.4,
+              "org": "搜狐《广式烧腊快餐店设计》",
+              "period": "2025-09",
+              "scope": "三分法后厨40%"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 22,
+          "public": [
+            {
+              "value": 17.5,
+              "org": "煌旗小吃培训",
+              "period": "2020",
+              "scope": "烧鸭饭15/烧鹅饭20取中值"
+            },
+            {
+              "value": 20,
+              "org": "钱江晚报皓烧记",
+              "period": "2026-11",
+              "scope": "一单客单20元"
+            }
+          ]
+        }
+      }
+    },
+    "dessert": {
+      "label": "广式糖水铺",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 3000,
+              "org": "刀法研究所《麦记牛奶公司》",
+              "period": "2026-03",
+              "scope": "品牌方口径日销1万，100㎡"
+            },
+            {
+              "value": 2000,
+              "org": "Tech星球/界面",
+              "period": "2026-01",
+              "scope": "一线商场100㎡加盟店月均20万"
+            },
+            {
+              "value": 500,
+              "org": "格隆汇《麦记加盟商亏本维权》",
+              "period": "2026",
+              "scope": "加盟商实况日销千元"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 100,
+          "public": [
+            {
+              "value": 20,
+              "org": "CBNData",
+              "period": "2026-01",
+              "scope": "长沙店主：日均客流20人"
+            },
+            {
+              "value": 15,
+              "org": "CBNData",
+              "period": "2026-01",
+              "scope": "日营业额不足300元折"
+            }
+          ]
+        },
+        "kitchen": {
+          "manual": 0.3,
+          "public": [
+            {
+              "value": 0.25,
+              "org": "花尚烘焙西点培训",
+              "period": "2025",
+              "scope": "20%-30%取中值"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 14,
+          "public": [
+            {
+              "value": 20,
+              "org": "沥金《旺季来了糖水凉了》",
+              "period": "2026-07",
+              "scope": "客单15-25取中值"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 23,
+          "public": [
+            {
+              "value": 24,
+              "org": "CBNData",
+              "period": "2026-01",
+              "scope": "客单20-28取中值"
+            }
+          ]
+        }
+      }
+    },
+    "ice_cream": {
+      "label": "冰淇淋/酸奶专门店",
+      "sources": {
+        "rps": {
+          "manual": null,
+          "public": [
+            {
+              "value": 7000,
+              "org": "糖烟酒周刊+大数跨境",
+              "period": "2025",
+              "scope": "野人先生50㎡标准店坪效"
+            },
+            {
+              "value": 7500,
+              "org": "今日头条《河南杀出冰淇淋大王》",
+              "period": "2026-04",
+              "scope": "年8-10万/㎡折月"
+            },
+            {
+              "value": 4200,
+              "org": "大数跨境《DQ》",
+              "period": "2025",
+              "scope": "二线城市50㎡标准店"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": 100,
+          "public": [
+            {
+              "value": 200,
+              "org": "大数跨境《DQ》",
+              "period": "2025",
+              "scope": "日均客流200人"
+            },
+            {
+              "value": 150,
+              "org": "三个皮匠《现制酸奶》",
+              "period": "2026-11",
+              "scope": "稳定日均150单"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 19,
+          "public": [
+            {
+              "value": 19.5,
+              "org": "三个皮匠《现制酸奶》",
+              "period": "2026-10",
+              "scope": "手作酸奶13-26取中值"
+            },
+            {
+              "value": 33,
+              "org": "创业最前线《DQ增长焦虑》",
+              "period": "2026-11",
+              "scope": "暴风雪29-38取中值"
+            }
+          ]
+        }
+      }
+    },
+    "vietnamese": {
+      "label": "越南河粉PHO/东南亚餐",
+      "sources": {
+        "turn": {
+          "manual": 2.3,
+          "public": [
+            {
+              "value": 2.3,
+              "org": "行业异域餐饮基准",
+              "period": "2025",
+              "scope": "异域正餐翻台"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 68,
+          "public": [
+            {
+              "value": 108,
+              "org": "ticket-reference",
+              "period": "2025",
+              "scope": "越南菜人均"
+            }
+          ]
+        }
+      }
+    },
+    "premade": {
+      "label": "预制菜体验店",
+      "sources": {
+        "rps": {
+          "manual": 1088,
+          "public": [
+            {
+              "value": 1088,
+              "org": "行业反推",
+              "period": "2025",
+              "scope": "预制菜体验店坪效"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 60,
+          "public": [
+            {
+              "value": 60,
+              "org": "行业区间",
+              "period": "2025",
+              "scope": "预制菜体验店人均"
+            }
+          ]
+        }
+      }
+    },
+    "xiaolongbao": {
+      "label": "小笼包/汤包",
+      "sources": {
+        "rps": {
+          "manual": 1530,
+          "public": [
+            {
+              "value": 6316,
+              "org": "方正证券《巴比食品堂食门店调研》",
+              "period": "2026-08",
+              "scope": "38㎡日营收8000"
+            },
+            {
+              "value": 4174,
+              "org": "财通证券《巴比食品小笼包新店型》",
+              "period": "2026-08",
+              "scope": "57.5㎡日营收8000"
+            },
+            {
+              "value": 2667,
+              "org": "红餐网 24h小笼包店",
+              "period": "2025-07",
+              "scope": "37.5㎡月销10万"
+            }
+          ]
+        },
+        "baseline_cups_per_day": {
+          "manual": null,
+          "public": [
+            {
+              "value": 233,
+              "org": "红餐网 24h小笼包",
+              "period": "2025-07",
+              "scope": "外卖月7000单÷30"
+            },
+            {
+              "value": 800,
+              "org": "筷玩思维 凤起小笼",
+              "period": "2021-04",
+              "scope": "北京店日销800单"
+            }
+          ]
+        },
+        "seat": {
+          "manual": 1.4,
+          "public": [
+            {
+              "value": 4.1,
+              "org": "财通证券",
+              "period": "2026-08",
+              "scope": "35-80㎡配8-20座，建筑面积口径"
+            }
+          ]
+        },
+        "tmin": {
+          "manual": 18,
+          "public": [
+            {
+              "value": 12.5,
+              "org": "方正证券深圳店",
+              "period": "2026-08",
+              "scope": "客单10-15取中值"
+            },
+            {
+              "value": 15,
+              "org": "红餐网",
+              "period": "2025-07",
+              "scope": "人均10-20取中值"
+            }
+          ]
+        },
+        "tmax": {
+          "manual": 30,
+          "public": [
+            {
+              "value": 17.5,
+              "org": "红餐网 凤起小笼",
+              "period": "2021-05",
+              "scope": "人均15-20取中值"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

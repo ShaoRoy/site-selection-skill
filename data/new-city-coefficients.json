@@ -1,0 +1,181 @@
+{
+  "_doc": "新增 29 城的投资系数定档（按 GDP 分档映射到现有城市系数）",
+  "_basis": "GDP 来自各市 2025 年政府工作报告/统计公报；系数按 GDP 区间映射现有城市",
+  "cities": {
+    "济南": {
+      "gdp": 13527,
+      "pop": 961.6,
+      "note": "山东省会，强二线",
+      "coef_investment": 0.7
+    },
+    "无锡": {
+      "gdp": 16263,
+      "pop": 753.7,
+      "note": "江苏经济强市，人均GDP高",
+      "coef_investment": 0.75
+    },
+    "沈阳": {
+      "gdp": 9027,
+      "pop": 927.6,
+      "note": "东北中心，人口外流",
+      "coef_investment": 0.62
+    },
+    "福州": {
+      "gdp": 14236,
+      "pop": 852.1,
+      "note": "福建省会",
+      "coef_investment": 0.7
+    },
+    "厦门": {
+      "gdp": 8200,
+      "pop": 536.5,
+      "note": "计划单列市，人均高",
+      "coef_investment": 0.62
+    },
+    "温州": {
+      "gdp": 9700,
+      "pop": 990.2,
+      "note": "民营经济强",
+      "coef_investment": 0.62
+    },
+    "石家庄": {
+      "gdp": 8200,
+      "pop": 1124.7,
+      "note": "河北省会",
+      "coef_investment": 0.62
+    },
+    "大连": {
+      "gdp": 9517,
+      "pop": 755.7,
+      "note": "计划单列市",
+      "coef_investment": 0.62
+    },
+    "哈尔滨": {
+      "gdp": 6300,
+      "pop": 988.7,
+      "note": "黑龙江省会，人口外流",
+      "coef_investment": 0.58
+    },
+    "金华": {
+      "gdp": 7200,
+      "pop": 726.9,
+      "note": "义乌小商品，商贸强",
+      "coef_investment": 0.58
+    },
+    "泉州": {
+      "gdp": 12900,
+      "pop": 890.0,
+      "note": "福建经济第一市",
+      "coef_investment": 0.7
+    },
+    "南宁": {
+      "gdp": 5700,
+      "pop": 901.7,
+      "note": "广西省会",
+      "coef_investment": 0.55
+    },
+    "长春": {
+      "gdp": 7100,
+      "pop": 910.5,
+      "note": "吉林省会，汽车城",
+      "coef_investment": 0.58
+    },
+    "常州": {
+      "gdp": 10800,
+      "pop": 541.5,
+      "note": "江苏，新能源强",
+      "coef_investment": 0.65
+    },
+    "南昌": {
+      "gdp": 7800,
+      "pop": 665.2,
+      "note": "江西省会",
+      "coef_investment": 0.58
+    },
+    "南通": {
+      "gdp": 12300,
+      "pop": 771.1,
+      "note": "江苏沿江",
+      "coef_investment": 0.7
+    },
+    "贵阳": {
+      "gdp": 5300,
+      "pop": 666.9,
+      "note": "贵州省会，大数据",
+      "coef_investment": 0.55
+    },
+    "嘉兴": {
+      "gdp": 7200,
+      "pop": 561.3,
+      "note": "浙江接沪",
+      "coef_investment": 0.58
+    },
+    "徐州": {
+      "gdp": 9500,
+      "pop": 896.7,
+      "note": "苏北中心",
+      "coef_investment": 0.62
+    },
+    "惠州": {
+      "gdp": 6200,
+      "pop": 619.3,
+      "note": "珠三角，临深",
+      "coef_investment": 0.58
+    },
+    "太原": {
+      "gdp": 5800,
+      "pop": 552.6,
+      "note": "山西省会",
+      "coef_investment": 0.55
+    },
+    "烟台": {
+      "gdp": 10500,
+      "pop": 700.1,
+      "note": "山东沿海",
+      "coef_investment": 0.65
+    },
+    "临沂": {
+      "gdp": 6200,
+      "pop": 1076.0,
+      "note": "山东人口大市，商贸物流",
+      "coef_investment": 0.58
+    },
+    "保定": {
+      "gdp": 4500,
+      "pop": 900.1,
+      "note": "河北，雄安邻近",
+      "coef_investment": 0.55
+    },
+    "台州": {
+      "gdp": 6300,
+      "pop": 676.0,
+      "note": "浙江制造",
+      "coef_investment": 0.58
+    },
+    "绍兴": {
+      "gdp": 8000,
+      "pop": 544.3,
+      "note": "浙江，接杭甬",
+      "coef_investment": 0.62
+    },
+    "珠海": {
+      "gdp": 4400,
+      "pop": 254.3,
+      "note": "珠三角，人均极高",
+      "coef_investment": 0.62,
+      "_adjust": "GDP 4400 亿偏低，但人均 17.3 万、横琴粤澳深度合作区带动，餐饮消费力高于多数二线，故不按 GDP 下沿取值"
+    },
+    "洛阳": {
+      "gdp": 5800,
+      "pop": 708.3,
+      "note": "河南副中心",
+      "coef_investment": 0.55
+    },
+    "潍坊": {
+      "gdp": 8200,
+      "pop": 927.1,
+      "note": "山东，农业+制造",
+      "coef_investment": 0.62
+    }
+  }
+}

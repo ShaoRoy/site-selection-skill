@@ -186,6 +186,10 @@ const BAD_POI_TYPES = ['公交地铁站点', '地铁站', '道路', '村庄', '�
 let center = null
 let centerVia = ''
 let centerName = ''
+// 地址解析出的 POI 原始 type（如「购物服务;商场;购物中心」）。
+// 用于判断本次是商场铺还是街铺——见 run-site.mjs 的 resolvePropertyType()。
+// 用户判据（2026-12-03）：地图能标出商场就一定是商场；标不出就只能是街铺。
+let centerPoiType = ''
 
 try {
   const ps = await getJson(
@@ -200,6 +204,7 @@ try {
     center = { lat: Number(latS), lng: Number(lngS) }
     centerVia = `POI:${t.split(';').pop() || t}`
     centerName = p.name ?? ''
+    centerPoiType = t
     break
   }
 } catch { /* 落到下面的 geocode */ }
@@ -779,6 +784,10 @@ writeFileSync(
       address,
       center,
       scan_radius: radius,
+      // 地址解析出的 POI 原始 type（如「购物服务;商场;购物中心」）。
+      // 用于判断本次是商场铺还是街铺——见 run-site.mjs 的 resolvePropertyType()。
+      center_poi_type: centerPoiType,
+      center_poi_name: centerName,
       isochrone_notice: isochroneNotice,
       coverage: { amap: Number(amapCoverage.toFixed(1)), tencent: Number(tencentCoverage.toFixed(1)), tencent_ok: tencentOk, source_mode: DUAL_SOURCE ? 'dual' : 'single' },
       dedupe: {

@@ -5,7 +5,8 @@
  */
 
 export const BENCH_FORMAT_MAP = Object.freeze({
-  large_yuecai: '高端中餐酒楼',
+  // 2026-12-03：原指向「高端中餐酒楼」（已剔除，定位模糊非常态业态）
+  large_yuecai: '大型酒楼/宴会',
   tea_house: '粤式茶楼早茶',
   mid_dining: '中式正餐(川湘粤家常)',
   fast_food: '中式快餐档口(黄焖鸡/沙县)',

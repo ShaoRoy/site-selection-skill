@@ -162,6 +162,38 @@ function readSurvey(path) {
   return { fields: parsed.fields, params: parsed.params, meta: parsed.meta }
 }
 
+/**
+ * 从地址解析出的 POI type 判断铺面类型。
+ *
+ * 用户判据（2026-12-03）：「判断不了，一律按街边铺。因为商场高德、腾讯，
+ * 不可能分辨不出。分辨不出只有街边铺。」
+ *
+ * 判据：
+ *   · type 含「商场」或「购物中心」 → mall（高德/腾讯能标出来就一定是）
+ *   · type 含「写字楼」「楼宇」「商务」 → mall（楼内铺位有公摊）
+ *   · 其他一切（无结果、道路名、住宅、地铁站、学校…）→ street
+ *
+ * 为什么这样分：商场是有明确 POI 类型的地物，地图数据商不可能漏标；
+ * 反过来只要没标成商场，那这铺子就在街上——临街门面，没有中庭扶梯公摊。
+ */
+function resolvePropertyType(poiType, poiName, surveyType) {
+  // 1. 调研表显式填了，以用户为准
+  if (surveyType === 'mall' || surveyType === 'street') return { type: surveyType, via: '调研表' }
+
+  const t = String(poiType || '')
+  const n = String(poiName || '')
+
+  // 2. POI type 判定
+  if (/商场|购物中心|百货/.test(t)) return { type: 'mall', via: `POI类型「${t}」` }
+  // 注意：不能用「商务住宅」——高德把住宅小区也归在这个大类下
+  // （「商务住宅;住宅区;住宅小区」），匹配了会把小区误判成商场。
+  if (/写字楼|楼宇|产业园区|商业综合体/.test(t)) return { type: 'mall', via: `POI类型「${t}」` }
+
+  // 3. 判断不了 → 街铺
+  const why = t ? `POI类型「${t}」不是商场` : '地图未识别为商场'
+  return { type: 'street', via: why }
+}
+
 async function runOne(address, surveyPath) {
   // 调研表必须先读：第 2 筛的双源校验由「带租金」触发，
   // 而采集在第 190 行就要决定单源还是双源，不能等读到 L337 才判。
@@ -494,11 +526,18 @@ async function runOne(address, surveyPath) {
           }
           const KNOWN_CITIES = ['北京', '上海', '广州', '深圳', '佛山', '重庆', '成都', '杭州', '武汉', '苏州', '西安', '南京', '长沙', '天津', '青岛', '宁波', '东莞', '郑州', '合肥', '昆明']
           const city = survey.meta.city ?? KNOWN_CITIES.find((c) => String(data.address ?? '').includes(c)) ?? ''
-          const propertyType = String(
-            survey.meta.property_type
-            ?? survey.fields?.property_type?.value
-            ?? (/商场|广场|购物中心|mall/i.test(String(data.address ?? '')) ? 'mall' : ''),
-          ).toLowerCase()
+
+    // 铺面类型：调研表 > 地址解析出的 POI type > 默认街铺
+    // 判据（用户 2026-12-03）：地图能标出商场就一定是商场；标不出就只能是街铺。
+    // 注意：本作用域的采集结果变量叫 data（不是 probe）——2026-12-03 曾写成 probe
+    // 导致 ReferenceError 被 catch 吞掉，表现为「财务段整段消失且只有一行告警」。
+    const _surveyPt = String(
+      survey.meta.property_type ?? survey.fields?.property_type?.value ?? '',
+    ).trim().toLowerCase()
+    const _pt = resolvePropertyType(data.center_poi_type, data.center_poi_name, _surveyPt)
+    const propertyType = _pt.type
+    const _ptLabel = propertyType === 'mall' ? '商场铺（实用率 0.57）' : '街铺 / 社区铺（实用率 0.80）'
+    console.log(`铺面类型：${_ptLabel}　依据：${_pt.via}`)
           const marketContext = buildMarketContext(MARKET.records, {
             city,
             formatCode,

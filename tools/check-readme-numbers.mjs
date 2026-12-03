@@ -88,7 +88,10 @@ const MEASURE = {
   },
 
   parityItems() {
-    return num(run('node', ['tools/test-parity.mjs']).match(/(\d+)\/\1/)?.[1])
+    const out = run('node', ['tools/test-parity.mjs'])
+    // 输出形如「parity: 400/400 PASS」或「136/136」
+    const m = out.match(/parity:\s*(\d+)\/(\d+)/) || out.match(/(\d+)\/(\d+)\s*PASS/) || out.match(/(\d+)\/\1/)
+    return m ? Number(m[1]) : NaN
   },
 
   selftestCases() {
@@ -130,18 +133,22 @@ const MEASURE = {
     return num(out)
   },
 
-  /** 实用率分档（_area_basis.util_rate_tiers）：le_60 / le_150 / gt_150 */
-  utilRateTiers() {
+  /**
+   * 实用率（_area_basis.util_rate_by_property）：mall / street
+   *
+   * 2026-12-03 改：原来按面积分档（le_60 / le_150 / gt_150），
+   * 现按铺面类型（商场铺 0.57 / 街铺 0.80）。门禁跟着改。
+   */
+  utilRateByProperty() {
     const out = run('python', ['-c',
       'import json;d=json.load(open("data/space-presets.json",encoding="utf-8-sig"));' +
-      't=d["_area_basis"]["util_rate_tiers"];' +
-      'print(t["le_60"],t["le_150"],t["gt_150"])'])
+      't=d["_area_basis"]["util_rate_by_property"];' +
+      'print(t["mall"],t["street"])'])
     return out.trim().split(/\s+/).map(Number)
   },
 
-  utilRateSmall() { return this.utilRateTiers()[0] },
-  utilRateMid() { return this.utilRateTiers()[1] },
-  utilRateLarge() { return this.utilRateTiers()[2] },
+  utilRateMall() { return this.utilRateByProperty()[0] },
+  utilRateStreet() { return this.utilRateByProperty()[1] },
 
   docsFiles() {
     return readdirSync(join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).length
@@ -195,10 +202,9 @@ const CHECKS = [
   { name: '空间参数门禁（表内）', find: /\| 空间参数门禁 \|[^|]*\|\s*(\d+)\s*\|/g, expect: 'spaceParamRules' },
   { name: '空间参数规则数（正文）', find: /(\d+)\s*条业态预设的值域/g, expect: 'spaceParamRules' },
   { name: '业态预设条数（口径段）', find: /（(\d+) 条业态预设全过才放行）/g, expect: 'capacityModesTotal' },
-  // 实用率三档（口径段）——曾全局 0.641，改成分档后正文必须同步
-  { name: '实用率小店', find: /小店\s+(\d\.\d+)\s*\/\s*中店/g, expect: 'utilRateSmall' },
-  { name: '实用率中店', find: /中店\s+(\d\.\d+)\s*\/\s*大店/g, expect: 'utilRateMid' },
-  { name: '实用率大店', find: /大店\s+(\d\.\d+)/g, expect: 'utilRateLarge' },
+  // 实用率两档（口径段）——曾全局 0.641 → 按面积分档 → 现按铺面类型
+  { name: '实用率商场铺', find: /商场铺\s+(\d\.\d+)\s*\/\s*街铺/g, expect: 'utilRateMall' },
+  { name: '实用率街铺', find: /街铺\s+(\d\.\d+)/g, expect: 'utilRateStreet' },
   // 产能模型说明是否提到了 none 模式。这不是数字比对，而是一条**内容断言**：
   // 本项目最容易犯的错不是数字写错，而是整类业态被描述漏掉
   // （曾把「三种产能模型」写成「分两类」，漏掉茶饮/咖啡/包子铺所在的 none）。

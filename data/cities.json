@@ -6,7 +6,7 @@
     ],
     [
       "城市分级",
-      "上海/广州/深圳=一线；佛山/重庆=新一线(二线代表)"
+      "一线=北京/上海/广州/深圳；新一线15城=成都/杭州/重庆/武汉/苏州/西安/南京/长沙/郑州/天津/合肥/青岛/东莞/宁波/佛山；二线30城见 meta「二线城市清单」。（原写「佛山/重庆=新一线(二线代表)」，写法与四级标准不一致，已统一）"
     ],
     [
       "租金口径",
@@ -75,6 +75,18 @@
     [
       "客单价口径校正 2026-12-03",
       "原 avg_ticket 为拍脑袋值（北京37/上海33.2），与红餐大数据 45 城口径差 -70%/-54%。本次按「单次外出就餐人均」重建：北京124.3 上海72.06 深圳53.6 南京52.2（红餐原值），武汉47.0 长沙46.0 重庆45.8 青岛45.8 昆明44.8 西安44.2 郑州41.1（红餐原值），天津/东莞/合肥40.6 佛山38.9（红餐原值）；广州43.2 成都42.8 苏州59.7 杭州52.8 宁波50.5 为「年人均餐饮 ÷ 年就餐次数」反推（交叉验证：上海108次、北京48.8次、重庆169次、武汉84.6次，与报道的「北京低频高额、重庆高频中额」一致）。"
+    ],
+    [
+      "分层标准",
+      "第一财经·新一线城市研究所《城市商业魅力排行榜》2026；本轮只维护一线/新一线/二线共 49 城，三线及以下暂不纳入"
+    ],
+    [
+      "二线城市清单",
+      "济南 无锡 沈阳 昆明 福州 厦门 温州 石家庄 大连 哈尔滨 金华 泉州 南宁 长春 常州 南昌 南通 贵阳 嘉兴 徐州 惠州 太原 烟台 临沂 保定 台州 绍兴 珠海 洛阳 潍坊（30 城）"
+    ],
+    [
+      "本轮扩充 2026-12-03",
+      "城市从 20 扩到 49（一线 4 + 新一线 14 + 二线 31）。新增 29 城，其租金/客单按城市投资系数推算（有公开实测的已标注），人口来自各市 2025 年统计公报。佛山按用户要求归二线（第一财经标准为新一线）。"
     ]
   ],
   "cities": [
@@ -127,8 +139,20 @@
       "source": "深圳之窗2026.5；36氪2025.7"
     },
     {
+      "city": "东莞",
+      "city_level": "新一线",
+      "population_wan": 1047.0,
+      "restaurant_count_raw": "约8万家",
+      "mall_gf_rent_per_sqm": 300.0,
+      "street_shop_rent_per_sqm_day": 5.0,
+      "avg_ticket": 40.6,
+      "growth_2025": "+2%",
+      "key_districts": "南城汇一城/东城万达/国贸",
+      "source": "美团2025"
+    },
+    {
       "city": "佛山",
-      "city_level": "二线(新一线)",
+      "city_level": "新一线",
       "population_wan": 955.0,
       "restaurant_count_raw": "顺德区餐饮企业超3万家(全市估8-10万家)",
       "mall_gf_rent_per_sqm": 280.0,
@@ -139,16 +163,52 @@
       "source": "顺德区政府2025.12；顺德五经普；58同城商铺数据"
     },
     {
-      "city": "重庆",
-      "city_level": "二线(新一线)",
-      "population_wan": 3191.0,
-      "restaurant_count_raw": "约12万家(其中火锅3.96万家)",
-      "mall_gf_rent_per_sqm": 320.0,
+      "city": "南京",
+      "city_level": "新一线",
+      "population_wan": 954.0,
+      "restaurant_count_raw": "约8万家",
+      "mall_gf_rent_per_sqm": 420.0,
+      "street_shop_rent_per_sqm_day": 8.0,
+      "avg_ticket": 52.2,
+      "growth_2025": "+2%",
+      "key_districts": "新街口/夫子庙/河西/百家湖",
+      "source": "戴德梁行南京2025"
+    },
+    {
+      "city": "合肥",
+      "city_level": "新一线",
+      "population_wan": 963.0,
+      "restaurant_count_raw": "约6万家",
+      "mall_gf_rent_per_sqm": 300.0,
+      "street_shop_rent_per_sqm_day": 5.0,
+      "avg_ticket": 40.6,
+      "growth_2025": "+4%",
+      "key_districts": "包河万达/政务区/1912街区",
+      "source": "美团2025"
+    },
+    {
+      "city": "天津",
+      "city_level": "新一线",
+      "population_wan": 1364.0,
+      "restaurant_count_raw": "约9万家",
+      "mall_gf_rent_per_sqm": 340.0,
       "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 45.8,
-      "growth_2025": "+5%以上",
-      "key_districts": "解放碑/观音桥/南滨路/龙湖时代天街",
-      "source": "新华网重庆2026.10；重庆商务委2025"
+      "avg_ticket": 40.6,
+      "growth_2025": "持平",
+      "key_districts": "和平路/滨江道/南开奥城",
+      "source": "美团2025"
+    },
+    {
+      "city": "宁波",
+      "city_level": "新一线",
+      "population_wan": 969.0,
+      "restaurant_count_raw": "约6万家",
+      "mall_gf_rent_per_sqm": 370.0,
+      "street_shop_rent_per_sqm_day": 7.0,
+      "avg_ticket": 50.5,
+      "growth_2025": "+3%",
+      "key_districts": "天一广场/鄞州万达/东部新城",
+      "source": "美团2025"
     },
     {
       "city": "成都",
@@ -211,16 +271,28 @@
       "source": "美团2025；西安商务局"
     },
     {
-      "city": "南京",
+      "city": "郑州",
       "city_level": "新一线",
-      "population_wan": 954.0,
-      "restaurant_count_raw": "约8万家",
-      "mall_gf_rent_per_sqm": 420.0,
-      "street_shop_rent_per_sqm_day": 8.0,
-      "avg_ticket": 52.2,
-      "growth_2025": "+2%",
-      "key_districts": "新街口/夫子庙/河西/百家湖",
-      "source": "戴德梁行南京2025"
+      "population_wan": 1300.0,
+      "restaurant_count_raw": "约9万家",
+      "mall_gf_rent_per_sqm": 290.0,
+      "street_shop_rent_per_sqm_day": 5.0,
+      "avg_ticket": 41.1,
+      "growth_2025": "+3%",
+      "key_districts": "二七广场/郑东新区/国贸360",
+      "source": "美团2025"
+    },
+    {
+      "city": "重庆",
+      "city_level": "新一线",
+      "population_wan": 3191.0,
+      "restaurant_count_raw": "约12万家(其中火锅3.96万家)",
+      "mall_gf_rent_per_sqm": 320.0,
+      "street_shop_rent_per_sqm_day": 6.0,
+      "avg_ticket": 45.8,
+      "growth_2025": "+5%以上",
+      "key_districts": "解放碑/观音桥/南滨路/龙湖时代天街",
+      "source": "新华网重庆2026.10；重庆商务委2025"
     },
     {
       "city": "长沙",
@@ -235,18 +307,6 @@
       "source": "美团2025；红餐网2025"
     },
     {
-      "city": "天津",
-      "city_level": "新一线",
-      "population_wan": 1364.0,
-      "restaurant_count_raw": "约9万家",
-      "mall_gf_rent_per_sqm": 340.0,
-      "street_shop_rent_per_sqm_day": 6.0,
-      "avg_ticket": 40.6,
-      "growth_2025": "持平",
-      "key_districts": "和平路/滨江道/南开奥城",
-      "source": "美团2025"
-    },
-    {
       "city": "青岛",
       "city_level": "新一线",
       "population_wan": 1037.0,
@@ -259,56 +319,188 @@
       "source": "美团2025"
     },
     {
-      "city": "宁波",
-      "city_level": "新一线",
-      "population_wan": 969.0,
-      "restaurant_count_raw": "约6万家",
-      "mall_gf_rent_per_sqm": 370.0,
-      "street_shop_rent_per_sqm_day": 7.0,
-      "avg_ticket": 50.5,
-      "growth_2025": "+3%",
-      "key_districts": "天一广场/鄞州万达/东部新城",
-      "source": "美团2025"
+      "city": "临沂",
+      "city_level": "二线",
+      "population_wan": 1075.96,
+      "restaurant_count_raw": "约59180家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
     },
     {
-      "city": "东莞",
-      "city_level": "新一线",
-      "population_wan": 1047.0,
-      "restaurant_count_raw": "约8万家",
+      "city": "保定",
+      "city_level": "二线",
+      "population_wan": 900.07,
+      "restaurant_count_raw": "约49500家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 275.0,
+      "street_shop_rent_per_sqm_day": 7.6,
+      "avg_ticket": 32.4,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.55（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "南宁",
+      "city_level": "二线",
+      "population_wan": 901.66,
+      "restaurant_count_raw": "约49590家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 275.0,
+      "street_shop_rent_per_sqm_day": 7.6,
+      "avg_ticket": 32.4,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.55（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "南昌",
+      "city_level": "二线",
+      "population_wan": 665.2,
+      "restaurant_count_raw": "约36590家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "南通",
+      "city_level": "二线",
+      "population_wan": 771.1,
+      "restaurant_count_raw": "约42410家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 357.5,
+      "street_shop_rent_per_sqm_day": 9.9,
+      "avg_ticket": 34.56,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.7（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "厦门",
+      "city_level": "二线",
+      "population_wan": 536.5,
+      "restaurant_count_raw": "约29510家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 413.3,
+      "street_shop_rent_per_sqm_day": 11.5,
+      "avg_ticket": 50.0,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金为公开实测）（客单为公开实测）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "台州",
+      "city_level": "二线",
+      "population_wan": 676.0,
+      "restaurant_count_raw": "约37180家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "哈尔滨",
+      "city_level": "二线",
+      "population_wan": 988.7,
+      "restaurant_count_raw": "约54380家（按人口密度推算）",
       "mall_gf_rent_per_sqm": 300.0,
-      "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 40.6,
-      "growth_2025": "+2%",
-      "key_districts": "南城汇一城/东城万达/国贸",
-      "source": "美团2025"
+      "street_shop_rent_per_sqm_day": 8.3,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金为公开实测）（客单按系数推算）；人口来自 2025 年统计公报"
     },
     {
-      "city": "郑州",
-      "city_level": "新一线",
-      "population_wan": 1300.0,
-      "restaurant_count_raw": "约9万家",
-      "mall_gf_rent_per_sqm": 290.0,
-      "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 41.1,
-      "growth_2025": "+3%",
-      "key_districts": "二七广场/郑东新区/国贸360",
-      "source": "美团2025"
+      "city": "嘉兴",
+      "city_level": "二线",
+      "population_wan": 561.3,
+      "restaurant_count_raw": "约30870家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
     },
     {
-      "city": "合肥",
-      "city_level": "新一线",
-      "population_wan": 963.0,
-      "restaurant_count_raw": "约6万家",
-      "mall_gf_rent_per_sqm": 300.0,
-      "street_shop_rent_per_sqm_day": 5.0,
-      "avg_ticket": 40.6,
-      "growth_2025": "+4%",
-      "key_districts": "包河万达/政务区/1912街区",
-      "source": "美团2025"
+      "city": "大连",
+      "city_level": "二线",
+      "population_wan": 755.7,
+      "restaurant_count_raw": "约41560家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 610.0,
+      "street_shop_rent_per_sqm_day": 16.9,
+      "avg_ticket": 48.0,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金为公开实测）（客单为公开实测）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "太原",
+      "city_level": "二线",
+      "population_wan": 552.61,
+      "restaurant_count_raw": "约30390家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 275.0,
+      "street_shop_rent_per_sqm_day": 7.6,
+      "avg_ticket": 32.4,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.55（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "常州",
+      "city_level": "二线",
+      "population_wan": 541.54,
+      "restaurant_count_raw": "约29780家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 330.0,
+      "street_shop_rent_per_sqm_day": 9.2,
+      "avg_ticket": 34.56,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.65（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "徐州",
+      "city_level": "二线",
+      "population_wan": 896.71,
+      "restaurant_count_raw": "约49320家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 319.0,
+      "street_shop_rent_per_sqm_day": 8.9,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "惠州",
+      "city_level": "二线",
+      "population_wan": 619.3,
+      "restaurant_count_raw": "约34060家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "无锡",
+      "city_level": "二线",
+      "population_wan": 753.74,
+      "restaurant_count_raw": "约41460家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 592.0,
+      "street_shop_rent_per_sqm_day": 16.4,
+      "avg_ticket": 36.72,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.75（租金为公开实测）（客单按系数推算）；人口来自 2025 年统计公报"
     },
     {
       "city": "昆明",
-      "city_level": "新一线",
+      "city_level": "二线",
       "population_wan": 860.0,
       "restaurant_count_raw": "约5万家(米线/鲜花餐)",
       "mall_gf_rent_per_sqm": 260.0,
@@ -317,6 +509,174 @@
       "growth_2025": "+3%",
       "key_districts": "南屏街/顺城公园/同德昆明广场",
       "source": "美团2025"
+    },
+    {
+      "city": "沈阳",
+      "city_level": "二线",
+      "population_wan": 927.6,
+      "restaurant_count_raw": "约51020家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 480.0,
+      "street_shop_rent_per_sqm_day": 13.3,
+      "avg_ticket": 42.0,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 修正：购物中心首层 480 元/㎡/月（中街/太原街核心商圈区间 400~600 取中位）。原值 228.5 是全市均值（含远郊），项目做核心商圈点位，应按核心圈取。"
+    },
+    {
+      "city": "泉州",
+      "city_level": "二线",
+      "population_wan": 890.0,
+      "restaurant_count_raw": "约48950家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 357.5,
+      "street_shop_rent_per_sqm_day": 9.9,
+      "avg_ticket": 34.56,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.7（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "洛阳",
+      "city_level": "二线",
+      "population_wan": 708.3,
+      "restaurant_count_raw": "约38960家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 275.0,
+      "street_shop_rent_per_sqm_day": 7.6,
+      "avg_ticket": 32.4,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.55（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "济南",
+      "city_level": "二线",
+      "population_wan": 961.6,
+      "restaurant_count_raw": "约52890家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 470.5,
+      "street_shop_rent_per_sqm_day": 13.1,
+      "avg_ticket": 45.0,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.7（租金为公开实测）（客单为公开实测）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "温州",
+      "city_level": "二线",
+      "population_wan": 990.2,
+      "restaurant_count_raw": "约54460家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 400.0,
+      "street_shop_rent_per_sqm_day": 11.1,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金为公开实测）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "潍坊",
+      "city_level": "二线",
+      "population_wan": 927.12,
+      "restaurant_count_raw": "约50990家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 319.0,
+      "street_shop_rent_per_sqm_day": 8.9,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "烟台",
+      "city_level": "二线",
+      "population_wan": 700.05,
+      "restaurant_count_raw": "约38500家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 330.0,
+      "street_shop_rent_per_sqm_day": 9.2,
+      "avg_ticket": 34.56,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.65（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "珠海",
+      "city_level": "二线",
+      "population_wan": 254.31,
+      "restaurant_count_raw": "约13990家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 319.0,
+      "street_shop_rent_per_sqm_day": 8.9,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "石家庄",
+      "city_level": "二线",
+      "population_wan": 1124.69,
+      "restaurant_count_raw": "约61860家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 319.0,
+      "street_shop_rent_per_sqm_day": 8.9,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "福州",
+      "city_level": "二线",
+      "population_wan": 852.1,
+      "restaurant_count_raw": "约46870家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 460.0,
+      "street_shop_rent_per_sqm_day": 12.8,
+      "avg_ticket": 48.0,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.7（租金为公开实测）（客单为公开实测）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "绍兴",
+      "city_level": "二线",
+      "population_wan": 544.3,
+      "restaurant_count_raw": "约29940家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 319.0,
+      "street_shop_rent_per_sqm_day": 8.9,
+      "avg_ticket": 33.7,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.62（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "贵阳",
+      "city_level": "二线",
+      "population_wan": 666.89,
+      "restaurant_count_raw": "约36680家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 275.0,
+      "street_shop_rent_per_sqm_day": 7.6,
+      "avg_ticket": 32.4,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.55（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "金华",
+      "city_level": "二线",
+      "population_wan": 726.9,
+      "restaurant_count_raw": "约39980家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
+    },
+    {
+      "city": "长春",
+      "city_level": "二线",
+      "population_wan": 910.5,
+      "restaurant_count_raw": "约50080家（按人口密度推算）",
+      "mall_gf_rent_per_sqm": 291.5,
+      "street_shop_rent_per_sqm_day": 8.1,
+      "avg_ticket": 32.83,
+      "growth_2025": "待补（无公开分城市餐饮增速）",
+      "key_districts": "待补",
+      "source": "2026-12-03 按城市系数推算：投资系数 0.58（租金按系数推算）（客单按系数推算）；人口来自 2025 年统计公报"
     }
   ]
 }

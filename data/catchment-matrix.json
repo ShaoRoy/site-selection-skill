@@ -2663,62 +2663,6 @@
       ]
     },
     {
-      "format": "高端中餐酒楼",
-      "key": "high_chinese",
-      "mode": "seat_turnover",
-      "baseline_revenue_daily": 16000.0,
-      "baseline_rent_monthly": 12.0,
-      "rent_ratio_healthy": 0.12,
-      "rent_ratio_warning": 0.18,
-      "levels": [
-        {
-          "level": "L1",
-          "label": "顶级截流（千分点）",
-          "multiplier": 1.3,
-          "revenue_daily": 20800.0,
-          "rent_monthly": 13.682,
-          "rent_ratio": 0.2193,
-          "state": "unfit"
-        },
-        {
-          "level": "L2",
-          "label": "强截流（A 类点）",
-          "multiplier": 1.1,
-          "revenue_daily": 17600.0,
-          "rent_monthly": 12.586,
-          "rent_ratio": 0.2384,
-          "state": "unfit"
-        },
-        {
-          "level": "L3",
-          "label": "中等截流（B 类点·行业基准）",
-          "multiplier": 1.0,
-          "revenue_daily": 16000.0,
-          "rent_monthly": 12.0,
-          "rent_ratio": 0.25,
-          "state": "unfit"
-        },
-        {
-          "level": "L4",
-          "label": "弱截流（C 类点）",
-          "multiplier": 0.65,
-          "revenue_daily": 10400.0,
-          "rent_monthly": 9.675,
-          "rent_ratio": 0.3101,
-          "state": "unfit"
-        },
-        {
-          "level": "L5",
-          "label": "极低截流（D 类点）",
-          "multiplier": 0.15,
-          "revenue_daily": 2400.0,
-          "rent_monthly": 4.648,
-          "rent_ratio": 0.6455,
-          "state": "unfit"
-        }
-      ]
-    },
-    {
       "format": "高端日料/Omakase",
       "key": "high_japanese",
       "mode": "seat_turnover",
@@ -2886,5 +2830,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_removed_20261203": "删除 high_chinese（高端中餐酒楼）—— 业态已剔除"
 }

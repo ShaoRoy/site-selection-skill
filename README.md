@@ -123,12 +123,12 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 > 餐饮堂食走 `seat_turnover`（座位 × 翻台）；卤味、便利店等走 `per_sqm`（只做坪效对账）；
 > **茶饮 / 咖啡 / 包子铺 / 馄饨等档口走 `none`**——5㎡ 卡地铁口能日销上万、100㎡ 在死胡同只有几千，
 > 坪效与翻台的分母都是伪变量，改按出杯（出单）能力算，**不产出座位数、翻台率与产能校验**。
-> （走 `none` 的业态共 16 个，占 53 条业态预设的三分之一。）
+> （走 `none` 的业态共 16 个，占 52 条业态预设的三分之一。）
 >
 > **面积口径链**：建筑面积 → 套内 → 后厨 → 前厅 → 座位，四步分开算，报告里每一步都标口径。
-> 实用率按面积分档（小店 0.70 / 中店 0.78 / 大店 0.85），不再全局套一个数；
+> 实用率按**铺面类型**取（商场铺 0.57 / 街铺 0.80，由地址解析出的 POI 类型自动判定），不再按面积猜；
 > 公式、参数依据与证据链见 [`docs/area-basis-trace.md`](https://github.com/ShaoRoy/site-selection-skill/blob/main/docs/area-basis-trace.md)，
-> 参数自洽由 `tools/check-space-params.py` 强制把关（53 条业态预设全过才放行）。
+> 参数自洽由 `tools/check-space-params.py` 强制把关（52 条业态预设全过才放行）。
 >
 > **报告里的「坪效」只有一个方向：反推门槛，不预测营业额。**
 > `保本坪效` = 不亏本必须做到的每㎡月营业额；`目标坪效` = 按目标回本期需要做到的水平。
@@ -510,7 +510,7 @@ python scripts/site_core.py finance \
 
 ```bash
 # ── 先自检：引擎能不能跑（零网络、零 Key）─────────────────────────
-python scripts/site_core.py selftest          # 86 条断言
+python scripts/site_core.py selftest          # 88 条断言
 
 # ── 判断该进哪一筛：从口语里识别月租金 ────────────────────────────
 python scripts/site_core.py rent --text "租金2万一个月"
@@ -608,7 +608,7 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 
 | 层 | 内容 | 条数 |
 |---|---|---|
-| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型（分流 · 门槛线 · 套内口径链 · 翻台分级 · 堂食/外带拆分） | 86 |
+| 核心计算 | `site_core.py selftest`：营收 / 毛利 / 现金净流 / 会计净利 / 双口径回本 / 极限租金 / 座位模型（分流 · 门槛线 · 套内口径链 · 翻台分级 · 堂食/外带拆分） | 88 |
 | 网格评分 | `grid-scan.py --self-test` 纯函数断言，加「夹具 → 打分 → 链路」端到端（**0 次接口调用**） | 17 + 30 |
 | 网格注册表 | `grid-registry.py --self-test`：状态机、编号唯一性、枚举完整性 | 12 |
 | 调研表解析 | `test-survey-csv.mjs`：千分位、引号、空尾列、年份开头等边界——锁死一次真实的「12750 → NaN → 默认值」误判 | 12 |
@@ -619,11 +619,11 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 | 端到端 | `test-integration.mjs`：真引擎输出驱动报告，锁「估算不判红 / 缺客单不谎报 / 非餐饮只出坪效 / 别名路由 / 报告署名位置」 | 16 |
 | 财务口径回归 | `ci-finance-regression.py`：一组固定参数锁死营收 / 净利 / 双口径回本 / 极限租金 / 锚点 / 座位数——**改物理锚必须同步这里的期望值** | 11 |
 | 多城市支持 | `ci-multicity.py`：有基准的城市可对标、无基准的城市必须明确报错，不得静默套用其他城市 | 3 |
-| 空间参数门禁 | `check-space-params.py --enforce`：53 条业态预设的值域与自洽性（座位面积 / 后厨比 / 翻台带上限 / 租售比健康线），A~H 八类校验 | 53 |
+| 空间参数门禁 | `check-space-params.py --enforce`：52 条业态预设的值域与自洽性（座位面积 / 后厨比 / 翻台带上限 / 租售比健康线），A~H 八类校验 | 52 |
 | 本地市场事实 | `test-market.mjs`：A 级市场事实进入覆盖、Web 补参取值、月租禁止自动补齐 | 30 |
 
 - **这些数字口径不同，不相加**：`核心计算 / 网格 / 渲染链 / 等时圈 / 端到端 / 财务口径回归 / 多城市 / 本地市场事实` 是**断言条数**；`跨引擎契约` 是**逐字段比对次数**；`空间参数门禁` 是**被检查的规则条数**；`调研表解析` 是**用例数**（每个用例内含多条断言）。强行求和会得到一个没有意义的数。
-- **统计口径以各组脚本的实际输出为准**（`selftest` 报 `86/86 通过`、`check-space-params` 报 `合计 53 条规则`）。任一组数字变了但本表没改，`check-readme-numbers.mjs` 会报错。
+- **统计口径以各组脚本的实际输出为准**（`selftest` 报 `88/88 通过`、`check-space-params` 报 `合计 52 条规则`）。任一组数字变了但本表没改，`check-readme-numbers.mjs` 会报错。
 
 ### CI 流程
 
@@ -689,7 +689,7 @@ site-selection-skill/
 │   ├── cities.json          # 20 城系数（投资/租金/客单/客流）
 │   ├── cities_all.json      # 扩展城市表
 │   ├── formats.json         # 业态别名与规则覆盖（优先于内置）
-│   ├── space-presets.json   # 空间物理锚 53 条（座位/后厨/翻台/租售比健康线）
+│   ├── space-presets.json   # 空间物理锚 52 条（座位/后厨/翻台/租售比健康线）
 │   ├── catchment-matrix.json # 业态 × 截流等级 适配矩阵
 │   ├── ticket-reference.json # 各城各业态参考客单价
 │   └── site-criteria.json   # 商圈侧参考带（只对照，不输出判词）
@@ -705,7 +705,7 @@ site-selection-skill/
 │   ├── audit-formulas.mjs   # 93 项公式独立反算
 │   ├── ci-*.py              # CI 内联断言（与 ci.yml 共用同一份）
 │   └── test-*.mjs / check-*.mjs / check-*.py
-├── docs/                 # 文档（18 篇）
+├── docs/                 # 文档（19 篇）
 │   ├── FEATURES.md
 │   ├── GRID.md
 │   ├── COMPLIANCE-CHECKLIST.md

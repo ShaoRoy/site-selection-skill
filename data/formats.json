@@ -60,7 +60,7 @@
       "space": {
         "kitchen_ratio": 0.32,
         "seat_area_sqm": 2.6,
-        "normal_turnover": 2.2,
+        "normal_turnover": 2.5,
         "turnover_cap": 3.2,
         "tmin": 80,
         "tmax": 260
@@ -89,8 +89,9 @@
     {
       "pattern": "^large_yuecai$",
       "label": "large_yuecai",
-      "benchmark_format": "高端中餐酒楼",
-      "_note": "内置业态码 → 基准库业态名，供 benchmark 对标使用"
+      "benchmark_format": "大型酒楼/宴会",
+      "_note": "内置业态码 → 基准库业态名，供 benchmark 对标使用",
+      "_benchmark_note": "2026-12-03 改：原指向「高端中餐酒楼」，该业态因定位模糊已剔除。改指向「大型酒楼/宴会」（625㎡ / 坪效 900 / 净利率 6.3% / 回本 56.5 月），与大型粤菜 1000-2000㎡ 的规模匹配。"
     },
     {
       "pattern": "^tea_house$",

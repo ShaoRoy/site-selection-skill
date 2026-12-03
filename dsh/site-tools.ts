@@ -1460,25 +1460,41 @@ const SPACE_DEFAULTS_FALLBACK = {
  * 本来就不依赖面积，所以这类业态给财务结论是可靠的，不需要编造产能指标。
  */
 /**
- * 实用率缺省值：按建筑面积分档（2026-12-02）。
+ * 按铺面类型给实用率缺省：商场铺 0.57 / 街铺 0.80（2026-12-03）。
  *
- * 原来一律用 `SPACE_PRESETS.util_rate_default = 0.641`，那是"广州商场铺 12 样本"的中位。
- * 但基准库里 400㎡ 粤式茶楼、500㎡ 酒楼、150㎡ 烧烤店实体多为**街铺或独立楼**，
- * 实用率 0.80~0.90。一律套 0.641 会把座位低估约 30%，进而算出不可能的翻台率
- * （面馆 7.6 次、粤式茶楼需要 dine_in_share > 1 才装得下）。
+ * 为什么不用面积：原来按建筑面积分档（≤60→0.70 / ≤150→0.78 / >150→0.85），
+ * 隐含假设「面积大就是街铺」。但 200㎡ 的商场铺与街铺拿到同一个 0.78，
+ * 实际差 27% 座位（0.57 → 29 座，0.78 → 40 座）。
+ *
+ * 实用率由铺面形态决定：商场铺含中庭、扶梯、公共走道公摊（0.50~0.64），
+ * 街铺基本无公摊（0.75~0.85）。
  *
  * 调用方实测值仍优先——本函数只在"没给 util_rate"时兜底。
  */
-export function utilRateForArea(areaSqm: number | undefined): number {
-  const fallback = (SPACE_PRESETS as unknown as { util_rate_default?: number }).util_rate_default ?? 0.641
-  const tiers = (SPACE_PRESETS as unknown as {
-    _area_basis?: { util_rate_tiers?: { le_60?: number; le_150?: number; gt_150?: number } }
-  })._area_basis?.util_rate_tiers
-  if (areaSqm === undefined || !Number.isFinite(areaSqm) || areaSqm <= 0) return fallback
-  if (!tiers) return fallback
-  if (areaSqm <= 60) return tiers.le_60 ?? fallback
-  if (areaSqm <= 150) return tiers.le_150 ?? fallback
-  return tiers.gt_150 ?? fallback
+export function utilRateForProperty(propertyType?: string): number {
+  const cfg = (SPACE_PRESETS as unknown as {
+    _area_basis?: { util_rate_by_property?: { mall?: number; street?: number } }
+    util_rate_default?: number
+  })
+  const t = cfg._area_basis?.util_rate_by_property
+  const floor = cfg.util_rate_default ?? 0.57
+  const mall = t?.mall ?? floor
+  const street = t?.street ?? 0.80
+  const pt = (propertyType ?? '').trim().toLowerCase()
+  if (['street', 'street_shop', '街铺', '临街'].includes(pt)) return street
+  if (['mall', 'shopping_mall', '商场', '商场铺'].includes(pt)) return mall
+  // 未指定 → 商场铺中位
+  return mall
+}
+
+/**
+ * 兼容别名（2026-12-03 起改为按铺面类型）。
+ * 保留此函数名是因为调用点与外部脚本可能仍在用。
+ * 内部转调 utilRateForProperty：给了 propertyType 就按类型，
+ * 没给就返回商场铺缺省——**不再按面积猜**。
+ */
+export function utilRateForArea(_areaSqm?: number, propertyType?: string): number {
+  return utilRateForProperty(propertyType)
 }
 
 /** 客单价校验容差：假设客单 ÷ 同城参考客单 落在 [1−T, 1+T] 内视为在参考带内。 */
@@ -1735,6 +1751,7 @@ function buildSpaceModel(
   catchmentCode?: string,
   revenueBasis: 'input' | 'benchmark_estimate' = 'input',
   city?: string,
+  propertyType?: string,
 ): SpaceModel {
   const readNum = (key: string): number | undefined => {
     const entry = spaceRaw?.[key]
@@ -1810,7 +1827,7 @@ function buildSpaceModel(
 
   // 实用率：调用方显式给 > overrides > 按面积分档的缺省（小店 0.70 / 中型 0.78 / 大店 0.85）
   const utilRatePerSqm = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
-    ?? utilRateForArea(area)
+    ?? utilRateForProperty(propertyType)
 
   if (area === undefined || area <= 0) {
     // 缺面积时也要说清「本来该走哪条模型」，与 Python 引擎同一句文案。
@@ -2000,7 +2017,7 @@ function buildSpaceModel(
   //   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
   // 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
   const utilRate = readNum('util_rate') ?? overrideNumber(overridesRaw, 'util_rate')
-    ?? utilRateForArea(area)
+    ?? utilRateForProperty(propertyType)
   // 先按 2 位小数落定（= 报告/JSON 里印出来的数），再往下一律用落定值推算，
   // 否则「客户拿报告里的 663 ÷ 2.6」算出 255，引擎内部用 663.0000000000001 算出 254。
   const indoorArea = roundTo(area * utilRate, 2)
@@ -2724,6 +2741,7 @@ function runFinancials(
     catchmentLevel,
     revenueBasis,
     city,
+    propertyType,
   )
 
   const appliedOverrides = overridesRaw === undefined

@@ -620,53 +620,66 @@ def ticket_check(code, ticket, city, tmin=None, tmax=None):
     return ok, note
 
 
-def _util_rate_tiers():
-    """读参数源里按面积分档的实用率（2026-12-02）。缺省回落到 0.641。"""
+def _util_rate_by_property():
+    """读参数源里按铺面类型的实用率（2026-12-03）。
+
+    商场铺 0.57（区间 0.50~0.64）、街铺 0.80（区间 0.75~0.85）。
+    缺省回落到 0.57（商场铺中位）。
+    """
     try:
         with open(SPACE_PRESETS_FILE, encoding="utf-8-sig") as fh:
             d = json.load(fh)
-        t = (d.get("_area_basis") or {}).get("util_rate_tiers") or {}
-        return (
-            float(t.get("le_60") or _UTIL_RATE_DEFAULT),
-            float(t.get("le_150") or _UTIL_RATE_DEFAULT),
-            float(t.get("gt_150") or _UTIL_RATE_DEFAULT),
-        )
+        t = (d.get("_area_basis") or {}).get("util_rate_by_property") or {}
+        mall = float(t.get("mall") or 0.57)
+        street = float(t.get("street") or 0.80)
+        return mall, street
     except (OSError, ValueError, TypeError):
-        return (_UTIL_RATE_DEFAULT, _UTIL_RATE_DEFAULT, _UTIL_RATE_DEFAULT)
+        return (0.57, 0.80)
 
 
-def util_rate_for_area(area_sqm):
-    """按建筑面积给实用率缺省：小店 0.70 / 中型 0.78 / 大店 0.85。
+def util_rate_for_property(property_type=None):
+    """按铺面类型给实用率缺省：商场铺 0.57 / 街铺 0.80。
 
-    原来一律 0.641（广州商场铺样本），但 400㎡ 茶楼、500㎡ 酒楼多是街铺/独立楼，
-    实用率 0.80~0.90；一律套 0.641 会把座位低估约 30%，进而算出不可能的翻台率。
+    为什么不用面积：原来按建筑面积分档（≤60→0.70 / ≤150→0.78 / >150→0.85），
+    隐含假设「面积大就是街铺」。但 200㎡ 的商场铺与街铺拿到同一个 0.78，
+    实际差 27% 座位（0.57 → 29 座，0.78 → 40 座）。
+
+    实用率由铺面形态决定：商场铺含中庭、扶梯、公共走道公摊（0.50~0.64），
+    街铺基本无公摊（0.75~0.85）。
     """
-    try:
-        a = float(area_sqm or 0)
-    except (TypeError, ValueError):
-        return _UTIL_RATE_DEFAULT
-    if a <= 0:
-        return _UTIL_RATE_DEFAULT
-    le60, le150, gt150 = _util_rate_tiers()
-    if a <= 60:
-        return le60
-    if a <= 150:
-        return le150
-    return gt150
+    mall, street = _util_rate_by_property()
+    pt = (property_type or "").strip().lower()
+    if pt in ("street", "street_shop", "街铺", "临街"):
+        return street
+    if pt in ("mall", "shopping_mall", "商场", "商场铺"):
+        return mall
+    # 未指定 → 商场铺中位（现有历史数据都落在商场铺区间）
+    return mall
 
 
-def _util_rate_for(space, overrides, area_sqm=None):
+def util_rate_for_area(area_sqm, property_type=None):
+    """兼容别名（2026-12-03 起改为按铺面类型）。
+
+    保留此函数名是因为两处调用点与外部脚本可能仍在用。
+    内部转调 util_rate_for_property：给了 property_type 就按类型，
+    没给就返回商场铺缺省——**不再按面积猜**。
+    """
+    return util_rate_for_property(property_type)
+
+
+def _util_rate_for(space, overrides, area_sqm=None, property_type=None):
+
     """实用率：调用方显式给 > overrides > 按面积分档的缺省。"""
     u = (space or {}).get("util_rate")
     if u is None:
         u = (overrides or {}).get("util_rate")
     if u is None:
-        u = util_rate_for_area(area_sqm)
+        u = util_rate_for_property(property_type)
     try:
         u = float(u)
     except (TypeError, ValueError):
-        u = util_rate_for_area(area_sqm)
-    return u if 0 < u <= 1 else util_rate_for_area(area_sqm)
+        u = util_rate_for_property(property_type)
+    return u if 0 < u <= 1 else util_rate_for_property(property_type)
 
 
 # ── 翻台风险分级（v2.10.67）────────────────────────────────────────────
@@ -744,7 +757,7 @@ def grade_turnover_risk(turnover, normal_turnover, turnover_cap, label):
 
 
 def build_space(p, code, area, space, be_daily, target, overrides, catchment=None,
-                 revenue_basis="input", city=None):
+                 revenue_basis="input", city=None, property_type=None):
     _profile, capacity_mode, _has_rps = space_profile(code)
     # 兜底/未建模披露：报告据此提示「用了通用参数，不是专属业态」
     _aliases_hit = bool(_profile and any(
@@ -798,7 +811,7 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
         return {"available": False, "capacity_mode": capacity_mode,
                 "note": ("未提供建筑面积，无法计算坪效与单方造价" if capacity_mode == "per_sqm"
                          else "未提供建筑面积，空间容量未计算"),
-                "util_rate": r2(_util_rate_for(space, overrides, area)),
+                "util_rate": r2(_util_rate_for(space, overrides, area, property_type)),
                 "dine_in_share": (0.0 if capacity_mode == "per_sqm" else 1.0),
                 "dine_in_revenue_daily": 0.0, "takeaway_revenue_daily": 0.0, "dine_in_customers": -1,
                 "breakeven_revenue_monthly": (r2(be_daily * 30) if be_daily > 0 else -1), "turnover_per_day": -1}
@@ -894,7 +907,7 @@ def build_space(p, code, area, space, be_daily, target, overrides, catchment=Non
     #   建筑面积 area --×util_rate--> 套内 indoor --> 前厅 operating（前厅 = 套内 − 后厨）
     #   后厨 = 套内 × kitchen（kitchen 是「占套内」比，不再是「占建筑面积」）
     # 座位 = 前厅 ÷ 前厅单座面积（seat 是前厅口径的每座面积，物理锚）
-    util_rate = _util_rate_for(space, overrides, area)
+    util_rate = _util_rate_for(space, overrides, area, property_type)
     # 先按 2 位小数落定（= 报告/JSON 里印出来的数），再往下一律用落定值推算，
     # 否则「客户拿报告里的 663 ÷ 2.6」算出 255，引擎内部用 663.0000000000001 算出 254。
     indoor = r2(area * util_rate)
@@ -1227,7 +1240,7 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
     cur_ratio = p["monthly_rent"] / base["revenue"] if base["revenue"] > 0 else 0
     verdict = "healthy" if cur_ratio <= h else ("watch" if cur_ratio <= w else "breach")
 
-    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment, revenue_basis=revenue_basis, city=city)
+    space_model = build_space(p, code or "mid_dining", area, space, base["breakeven_revenue_daily"], target, overrides, catchment, revenue_basis=revenue_basis, city=city, property_type=(space or {}).get("property_type"))
     lease_model = simulate_lease(p, area, lease, target, code, target is not None)
     checks = build_ratio_checks(p, code, area, overrides)
 
@@ -1672,27 +1685,37 @@ def selftest():
     chk("锚点取基准档 290361.11", abs(r["recommendation"]["target_rent"] - 290361.11) < 1)
     chk("距锚点为负（无需降）", r["recommendation"]["gap_to_target"] < 0)
     # 面积口径链：1200㎡ 建筑 × 实用率 → 套内 → 后厨（占套内 32%）→ 前厅 → ÷2.6 每座。
-    # 2026-12-02 起实用率按面积分档（>150㎡ → 0.85，原来一律 0.641 会把座位低估约 30%）：
-    # 1200 × 0.85 = 1020 套内 → 后厨 326.4 → 前厅 693.6 → ÷2.6 = 266 座。
-    # 2026-12-03：后厨比 0.35 → 0.32（JGJ 64-2017 表4.1.4 大型餐馆厨房+库房 ≈28.6% 全店口径折算）。
-    chk("套内面积 1020（1200 × 大店实用率 0.85）",
-        abs(r["space_model"]["indoor_area_sqm"] - 1020.0) < 0.5)
-    chk("后厨 326.4（占套内 32%，不再是占建筑）",
-        abs(r["space_model"]["kitchen_area_sqm"] - 326.4) < 0.5)
-    chk("后厨折全店 27.2%（32% × 实用率 0.85）",
-        abs(r["space_model"]["kitchen_area_sqm"] / 1200 - 0.272) < 0.002)
-    chk("座位数 =266（前厅 693.6 ÷ 每座 2.6）",
-        r["space_model"]["seats"] == 266)
-    chk("翻台与座位同源（堂食客流 ÷ 266 座）",
+    # 2026-12-03：实用率改为按【铺面类型】取值（原来按面积分档，隐含「面积大就是街铺」）。
+    #   商场铺 0.50~0.64（中位 0.57，含中庭扶梯公摊）；街铺 0.75~0.85（中位 0.80）。
+    #   未指定 property_type → 按商场铺 0.57。
+    # 本用例（1200㎡ 未指定铺面类型）：
+    #   1200 × 0.57 = 684 套内 → 后厨 218.88 → 前厅 465.12 → ÷2.6 = 178 座。
+    # 对照（显式 property_type='street'）：1200 × 0.80 = 960 → 前厅 652.8 → 251 座。
+    chk("套内面积 684（1200 × 商场铺实用率 0.57）",
+        abs(r["space_model"]["indoor_area_sqm"] - 684.0) < 0.5)
+    chk("后厨 218.88（占套内 32%，不再是占建筑）",
+        abs(r["space_model"]["kitchen_area_sqm"] - 218.88) < 0.5)
+    chk("后厨折全店 18.2%（32% × 商场铺实用率 0.57）",
+        abs(r["space_model"]["kitchen_area_sqm"] / 1200 - 0.1824) < 0.002)
+    chk("座位数 =178（前厅 465.12 ÷ 每座 2.6）",
+        r["space_model"]["seats"] == 178)
+    chk("翻台与座位同源（堂食客流 ÷ 178 座）",
         abs(r["space_model"]["turnover_per_day"]
-            - r["space_model"]["dine_in_customers"] / 266) < 0.02)
+            - r["space_model"]["dine_in_customers"] / 178) < 0.02)
     chk("面积产能校验通过（营收/常规产能 0.57 在正常区间）",
         r["space_model"]["input_consistency"] == "ok")
-    chk("前厅面积 = 套内 − 后厨（500.0）",
+    chk("前厅面积 = 套内 − 后厨（465.12）",
         abs(r["space_model"]["operating_area_sqm"]
             - (r["space_model"]["indoor_area_sqm"] - r["space_model"]["kitchen_area_sqm"])) < 0.05)
-    chk("实用率按面积分档（1200㎡ → 0.85）",
-        abs(r["space_model"]["util_rate"] - 0.85) < 0.0001)
+    chk("实用率按铺面类型取（未指定 → 商场铺 0.57）",
+        abs(r["space_model"]["util_rate"] - 0.57) < 0.0001)
+    # 铺面类型切换必须真的改变结果（防止 property_type 被忽略的回归）
+    _rs = finance(P, area=1200, space={"avg_ticket": 230, "property_type": "street"},
+                  code="large_yuecai", catchment="L2")
+    chk("街铺实用率 0.80 → 套内 960",
+        abs(_rs["space_model"]["indoor_area_sqm"] - 960.0) < 0.5)
+    chk("街铺座位 251（比商场铺 178 多 41%）",
+        _rs["space_model"]["seats"] == 251)
     chk("翻台风险分级已产出（turnover_risk 非 unknown）",
         r["space_model"]["turnover_risk"] not in (None, "", "unknown"))
     chk("翻台五档基准已产出（alert_below ≤ normal_low ≤ normal_high ≤ max_real）",

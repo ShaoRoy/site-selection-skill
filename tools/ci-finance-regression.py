@@ -34,11 +34,13 @@ checks = [
     ("锚点（基准档） 290361.11", abs(r["recommendation"]["target_rent"] - 290361.11) < 1),
     ("保守档压力下限 186165.34", abs(r["recommendation"]["target_rent_conservative"] - 186165.34) < 1),
     ("保本红线（基准档） 379250", abs(r["recommendation"]["ceiling_rent"] - 379250) < 1),
-    # 座位由 data/space-presets.json 的 large_banquet 决定（seat=2.6 ㎡/座、kitchen=0.32）：
-    # 1200 × 实用率 → 套内 → ×(1−0.32) → 营业面积 → ÷2.6 = 266 座。
-    # v2.10.78：后厨比 0.35→0.32（行业基准校准），座位随之 192→266。
-    # 改物理锚必须同步这个期望值——v2.10.71~73 就因断言未同步连续三版 CI 红。
-    ("座位 266", r["space_model"]["seats"] == 266),
+    # 座位由 data/space-presets.json 的 large_yuecai 决定（seat=2.6 ㎡/座、kitchen=0.32）：
+    # 1200 × 商场铺实用率 0.57 → 套内 684 → ×(1−0.32) → 营业面积 465.12 → ÷2.6 = 178 座。
+    # 2026-12-03：实用率改为按【铺面类型】（商场铺 0.57 / 街铺 0.80），不再按面积分档。
+    #   未指定 property_type → 商场铺 0.57，座位从 266 变 178。
+    # 对照：property_type='street' 时 1200×0.80 → 251 座（同用例 selftest 里验证）。
+    # 改物理锚或实用率必须同步这个期望值——v2.10.71~73 就因断言未同步连续三版 CI 红。
+    ("座位 178（商场铺 0.57）", r["space_model"]["seats"] == 178),
 ]
 
 # 敏感度档位一致：四行 anchor_base 必须都等于 recommendation.target_rent（同走 base 档）。

@@ -434,10 +434,19 @@ function comparePerSqm(c, ts, py) {
     const bv = b[f] === null || b[f] === undefined ? 0 : b[f]
     record(`${c.name} · ${f}`, near(av, bv, tol), { ts: a[f], py: b[f] })
   }
-  // 基准哨兵统一为 null（缺失）而非 0；两侧都应不产出
-  record(`${c.name} · revenue_per_sqm_benchmark 均缺失`,
-    (a.revenue_per_sqm_benchmark ?? 0) === 0 && (b.revenue_per_sqm_benchmark ?? 0) === 0,
-    { ts: a.revenue_per_sqm_benchmark, py: b.revenue_per_sqm_benchmark })
+  // 坪效基准两侧必须一致（不是「必须都缺失」）。
+  //
+  // 2026-12-03 改：原来断言「两侧都不产出」（基准哨兵统一为 null）。
+  // 但便利店补了 rps=1322（CCFA 2026），CASE-C 现在两侧都产出 1322。
+  // 断言意图是「口径不许分叉」，所以改为比对值本身：
+  //   两侧都缺失 → PASS；两侧有值且相等 → PASS；一侧有一侧无或不等 → FAIL。
+  const tsRps = a.revenue_per_sqm_benchmark ?? null
+  const pyRps = b.revenue_per_sqm_benchmark ?? null
+  const rpsSame = (tsRps === null && pyRps === null)
+    || (typeof tsRps === 'number' && typeof pyRps === 'number' && near(tsRps, pyRps, 0.01))
+  record(`${c.name} · revenue_per_sqm_benchmark 两侧一致`,
+    rpsSame,
+    { ts: tsRps, py: pyRps })
 }
 
 {

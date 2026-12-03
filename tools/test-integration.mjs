@@ -99,10 +99,16 @@ check('HTML 报告不含抬头署名', !estReport.html.includes('Powered by site
     !convReport.md.includes('| 座位数 |') && !convReport.md.includes('| 翻台率 |'))
 
   // D. 别名路由：西餐厅不再被当中餐
+  //
+  // 2026-12-03：断言从「硬编码 turn===2.4 || cap===3.0」改成「按 space-presets 现值比对」。
+  // 翻台率本轮按行业基准平均数校正过（western 2.4→2.5、cap 3.0→3.2），
+  // 硬编码会让每次校准翻台率都红一次。
   const west = runFinance({ ...BASE, daily_revenue: 12000 }, '西餐厅', { space: { avg_ticket: 180 } })
+  const westRule = JSON.parse(readFileSync('data/space-presets.json', 'utf-8'))
+    .rules.find((r) => r.key === 'western')
   check('西餐厅命中西式简餐而非传统中餐',
-    west.space_model?.normal_turnover_per_day === 2.4
-    || west.space_model?.turnover_cap_per_day === 3.0)
+    west.space_model?.normal_turnover_per_day === westRule.turn
+    || west.space_model?.turnover_cap_per_day === westRule.cap)
   check('西餐厅回本目标 = presets 19（不是中餐 28）', west.lease_model?.target_months === 19
     || west.space_model?.target_payback_months === 19)
 } catch (e) {
