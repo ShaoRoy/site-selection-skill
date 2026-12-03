@@ -7,7 +7,7 @@ import {
 } from './local-data.mjs'
 import { buildMarketContext, defaultsFromMarketContext } from './market-defaults.mjs'
 import { BENCH_FORMAT_MAP, GUANGZHOU_CORE_FORMATS } from './market-config.mjs'
-import { deriveParams } from '../web/derive-params.mjs'
+import { deriveParams } from './derive-params.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const checks = []

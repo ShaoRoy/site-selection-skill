@@ -21,20 +21,19 @@ survey/
 # ── 运行产物（体积大、可重跑生成）──
 out/
 history/
-web/state/
-web/.cfhome/
-web/*.log
-web/_*.log
 release/
+
+# ── 对外 Web 服务（已移出本仓库）──
+# 2026-12-03：web 服务整体迁到 F:\Claude Roy\site-web\，独立部署。
+# 它通过 SITE_ENGINE_ROOT 指向本目录的 tools/ 与 data/，代码不回存。
+# 这条保留是为了防止有人把 web/ 再拷回来、被误提交上传。
+web/
 
 # ── 二进制工具与日志（不入库）──
 *.exe
 *.dll
 *.so
 *.dylib
-web/cloudflared.exe
-web/Shiply/
-web/UBALog/
 
 # ── 构建与发布产物 ──
 dist/

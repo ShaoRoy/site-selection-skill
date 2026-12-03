@@ -648,7 +648,7 @@ CI 共 25 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job）�
 
 > 下表是**源码仓库**的完整结构。「导入技能」包只带
 > `SKILL.md` / `INSTALL-CLAUDE.md` / `references/` / `scripts/` / `data/` / `params/` / `templates/`——
-> `dsh/`、`tools/`、`web/`、`docs/`、`assets/`、`install.ps1`、`PROMPT.md` 都不在技能包里。
+> `dsh/`、`tools/`、`docs/`、`assets/`、`install.ps1`、`PROMPT.md` 都不在技能包里。
 
 ```text
 site-selection-skill/
@@ -674,11 +674,6 @@ site-selection-skill/
 │   ├── market-data.ts       # A 级市场事实（由 local/*.json 生成）
 │   ├── space-presets.ts     # 空间参数常量（由 data/space-presets.json 生成）
 │   └── cordis.patch.yml
-├── web/                  # 对外 Web 服务（零依赖，Node 内置模块）
-│   ├── app.mjs              # HTTP 服务：表单 → run-site → 回报链接
-│   ├── derive-params.mjs    # 表单缺参时用 A 级市场事实补
-│   ├── rename-reports.mjs
-│   └── research-log.mjs
 ├── params/               # 可覆盖的经验系数（同名键优先于 space-presets）
 │   ├── README.md
 │   ├── _template.json
@@ -697,7 +692,7 @@ site-selection-skill/
 │   ├── README.md         # 字段说明与示例
 │   ├── _template.json    # 城市数据模板（不计入计算）
 │   └── guangzhou.json    # 示例城市（已脱敏，不参与计算）
-├── tools/                # 53 个 Node / Python 工具（采集、渲染、门禁、测试）
+├── tools/                # 54 个 Node / Python 工具（采集、渲染、门禁、测试）
 │   ├── report.mjs           # 唯一报告渲染器（MD + 自包含 HTML）
 │   ├── run-site.mjs         # 全流程编排器
 │   ├── guangzhou-probe.mjs  # 竞品采集（双源 + 缓存 + 等时圈）

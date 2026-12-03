@@ -1,11 +1,16 @@
 /**
- * Web 自动补参：A 级广州事实优先，缺口再走 B 级行业估算。
+ * 表单缺参自动补：A 级广州事实优先，缺口再走 B 级行业估算。
+ *
+ * 与 F:\Claude Roy\site-web\derive-params.mjs 是同一份逻辑的两个副本：
+ *   · 本文件（tools/）——引擎侧自包含，用同目录相对 import，供 test-market 护栏测试
+ *   · site-web/ 那份——独立部署的 web 服务用，通过 SITE_ENGINE_ROOT 动态加载
+ * 改逻辑时两处都要改；本文件的 market-* 依赖与 web 那份完全相同，行为一致。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BENCH_FORMAT_MAP } from '../tools/market-config.mjs'
-import { loadLocalData } from '../tools/local-data.mjs'
-import { buildMarketContext, defaultsFromMarketContext } from '../tools/market-defaults.mjs'
+import { BENCH_FORMAT_MAP } from './market-config.mjs'
+import { loadLocalData } from './local-data.mjs'
+import { buildMarketContext, defaultsFromMarketContext } from './market-defaults.mjs'
 
 const RATIO_BENCH = [
   [/tea_drink|milk_tea|奶茶|茶饮|咖啡/, [0.55, 0.72], [0.15, 0.25]],

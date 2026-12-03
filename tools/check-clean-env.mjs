@@ -3,12 +3,12 @@
  * check-clean-env.mjs —— 门禁必须在「干净检出」下也能通过
  *
  * 【为什么需要】
- * 本机工作区有大量未入库目录：out/（187 MB 运行产物）、web/state/（报告与日志）、
+ * 本机工作区有大量未入库目录：out/（运行产物）等、
  * .cache/、node_modules/、survey/、release/。本地跑门禁时这些都在，路径检查全过；
  * CI 只 checkout 仓库内容，这些目录**一个都没有**。
  *
  * 实测事故（2026-12-03）：新增的 check-dead-refs.mjs 本地报「453 处全有效」，
- * push 后 CI 立刻红——`web/app.mjs` 引用了 `web/state/config.json`，
+ * push 后 CI 立刻红——服务代码引用了运行时才生成的 state 配置，
  * 干净克隆里不存在。这类「本地绿、CI 红」会浪费一整轮等待。
  *
  * 【做法】
@@ -93,7 +93,7 @@ const TOP_RE = new RegExp(
  * 已知安全的「不入库路径」白名单。
  *
  * 【设计教训】最初想用正则自动判断上下文，结果每加一条豁免就冒出新的误报
- * （out/、survey/、web/state/ 下的示例路径成批出现），逐文件列白名单不可维护。
+ * （out/、survey/ 下的示例路径成批出现），逐文件列白名单不可维护。
  *
  * 【现在的规则】按**目录前缀**豁免：某些目录整个就是「产物/用户自备」性质，
  * 文档和示例里出现它们的路径是正常的，不需要逐条审。
@@ -102,7 +102,6 @@ const TOP_RE = new RegExp(
 const SAFE_PREFIXES = [
   { prefix: 'out/', why: '运行产物目录，.gitignore 已排除；示例里出现属正常' },
   { prefix: 'survey/', why: '调研表与采集结果，用户自备；.gitignore 已排除' },
-  { prefix: 'web/state/', why: 'Web 服务运行时状态（报告/日志/配置），自动生成' },
   { prefix: 'data/worldpop/', why: '人口栅格需自备，.gitignore 排 *.tif' },
   { prefix: 'release/', why: '发布产物目录' },
   { prefix: 'scripts/base-data/', why: 'import-benchmarks 的运行时产出' },
@@ -115,7 +114,7 @@ const safePrefixes = SAFE_PREFIXES.map((s) => s.prefix)
  * 判定一处引用是否「真实风险」。
  *
  * 只有一种情况算风险：**路径落在产物/自备目录之外，却又不入库**
- * ——那才是「本地有、干净克隆没有」的真陷阱（如 web/state/ 曾被误判过）。
+ * ——那才是「本地有、干净克隆没有」的真陷阱（历史上 web/state/ 曾被误判过，该目录已随 Web 服务独立出去）。
  */
 function isRisk(text, idx, p) {
   if (safePrefixes.some((pre) => p.startsWith(pre))) return false

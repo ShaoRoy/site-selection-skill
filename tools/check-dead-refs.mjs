@@ -40,9 +40,9 @@ const ROOT = join(HERE, '..')
 const RUNTIME_OK = [
   'out/', '.cache/', 'scripts/base-data/', 'release/', 'survey/', 'history/',
   'node_modules/', 'dist/',
-  // web/state/ 是 Web 服务的运行时状态目录（报告、调研日志、任务记录），
+  // 历史上 web/state/ 是 Web 服务的运行时状态目录（报告、调研日志、任务记录），
+// 2026-12-03 该服务已独立为 F:\Claude Roy\site-web\，本仓库不再有 web/。以下保留是因为旧报告里可能还有这类路径引用：
   // 已进 .gitignore 不入库。本地跑得通、CI 干净克隆必然报错——必须白名单。
-  'web/state/',
   // 用户按文档自建的文件：文档写它时本就不该存在
   'params/my_store.json',
   // 本机 DSH 安装副本：仓库里没有，但使用者机器上真实存在。
