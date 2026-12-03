@@ -9,6 +9,36 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+/** 本文件所在目录（tools/），用于定位同级的 data/ */
+const SELF_DIR = dirname(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1'))
+
+/**
+ * 基准库规模（城市数 × 业态数）——从 data/benchmarks.json 现算，不写死。
+ *
+ * 为什么动态：这两个数字历史上写死过「20 城 × 51 业态」，扩城到 49 城、
+ * 业态改到 63 个之后报告标题仍是旧值，用户看到的是过期信息（2026-12-03 修）。
+ * 读不到文件时回落成「行业基准库」不含数字，而不是印一个错数字。
+ */
+let _benchScaleCache = null
+function benchScale() {
+  if (_benchScaleCache !== null) return _benchScaleCache
+  try {
+    const p = join(SELF_DIR, '..', 'data', 'benchmarks.json')
+    const d = JSON.parse(readFileSync(p, 'utf-8'))
+    const rows = d.rows ?? []
+    const cities = new Set(rows.map((r) => r.city)).size
+    const formats = new Set(rows.map((r) => String(r.format).replace(/\(连锁\)$/, ''))).size
+    _benchScaleCache = {
+      cities, formats,
+      label: cities && formats ? `${cities} 城 × ${formats} 业态` : '行业基准库',
+    }
+  } catch {
+    _benchScaleCache = { cities: '', formats: '', label: '行业基准库' }
+  }
+  return _benchScaleCache
+}
+
 // 千分位只用于千以上的数，小数保持两位；避免 1035000 这种要数零的写法
 /**
  * 四舍五入到 n 位（round-half-up），与两个引擎的 `roundTo()` / `r2()` 同口径。
@@ -83,7 +113,7 @@ const DISCLAIMER_LINES = [
   '**性质**：本报告是基于**公开数据**（高德/腾讯 POI、WorldPop 人口栅格、公开行业基准）与**你录入的参数**'
     + '推算出的**估算结果**，不是实地调研，**不构成经营、投资、法律或税务建议**，也不构成任何形式的专业意见。',
   '**数据不担保**：数据源存在滞后、遗漏与错误（例：POI 含已闭店商家、人口栅格为 2020 年快照、'
-    + '行业基准是 20 城估算值而非实测）。本工具**不对结果的准确性、完整性、时效性作任何担保**。',
+    + `行业基准是 ${benchScale().cities} 城估算值而非实测）。本工具**不对结果的准确性、完整性、时效性作任何担保**。`,
   '**决策责任**：你基于本报告任何内容做出的商业决策及其后果，**由你自行承担**。'
     + '租金、客流、证照、消防、排烟、电量等关键事实，**必须现场核实**并以合同与实测为准。',
   '**第三方数据**：POI 与路网数据来自高德、腾讯等第三方服务，其使用受各自服务条款约束；'
@@ -704,8 +734,8 @@ function financeSection(md) {
         // 「差 0.6 倍」语义含糊（10.8/19），改成「目标是中位的 X 倍、比常态多要 Y%」。
         const extraPct = Math.round((tgt / bmMed - 1) * 100)
         out.push(`> 📐 **两套标尺**：本报告用的「目标回本 ${tgt} 个月」来自业态参数库；`
-          + `行业基准库里「**${bmk.matched_format ?? '该业态'}**」的 20 城回本中位是 **${bmMed} 个月**`
-          + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，20 城估算值）` : '（20 城估算值）')
+          + `行业基准库里「**${bmk.matched_format ?? '该业态'}**」的 ${benchScale().cities} 城回本中位是 **${bmMed} 个月**`
+          + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，${benchScale().cities} 城估算值）` : '（${benchScale().cities} 城估算值）')
           + `。目标是中位的 **${ratioTxt} 倍**（比行业常态多要 **${extraPct}%** 的月数）`
           + `——**${tgt} 个月不是行业常态，是偏紧的要求**。`, '')
       }
@@ -1228,7 +1258,7 @@ export function buildReport(data, profile) {
       [spq.capacity_mode === 'per_sqm'
         ? '业态基准值（坪效、租售比）'
         : '业态基准值（翻台、每座面积、坪效、租售比）',
-      '行业平均（20 城 × 51 业态；部分为按样本系数缩放推得）', '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
+      `行业平均（${benchScale().label}；部分为按样本系数缩放推得）`, '行业基准，不是本城本店实测；只用来判断「离不离谱」'],
       ['日 / 月营业额', revSrc, revKind],
       ['保本业绩（每日 / 每月最低）', beSrc, '**估算**：是门槛不是预测，没开业也能算'],
       ['回本周期 / 极限租金 / 敏感度', '由上面几项推算', '推算值：输入一变结论就变，「会翻转」的那几项必须先实测'],
@@ -1487,16 +1517,16 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
   for (const r of estimateRows) md.push(`| ${r[0]} | ${r[1]} | ${r[2]} |`)
   md.push('')
 
-  // 行业基准对标（20 城 × 51 业态库）
+  // 行业基准对标（规模动态读自 benchmarks.json）
   const bm = data.benchmark
   if (bm && bm.matched) {
-    md.push('**行业基准对标（20 城 × 51 业态库）**', '')
-  md.push('> ⚠️ **数据性质**：本库不是 20 城实测样本——同业态跨城的净利率、面积、备注完全相同，'
+    md.push(`**行业基准对标（${benchScale().label}库）**`, '')
+  md.push(`> ⚠️ **数据性质**：本库不是 ${benchScale().cities} 城实测样本——同业态跨城的净利率、面积、备注完全相同，`
     + '实质是「1 列行业基数 × 城市系数缩放」的估算值。对标结论只能看**偏离方向**，'
     + '不能当作该城市实测水位（审计 E4）。', '')
     md.push(
       `对标业态：**${bm.matched_format}**（${bm.category}）｜样本 ${bm.sample_size} 城`
-      + `｜该业态 20 城中位回本 **${bm.payback_median}** 月（区间 ${bm.payback_min}~${bm.payback_max}）`,
+      + `｜该业态 ${benchScale().cities} 城中位回本 **${bm.payback_median}** 月（区间 ${bm.payback_min}~${bm.payback_max}）`,
       '',
     )
     md.push(
@@ -1545,7 +1575,7 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
     }
     if (Number(bm.benchmark?.payback_months) > 0) {
       md.push(`> 表内「会计口径回本」的基准取该业态**单行基准 ${bm.benchmark.payback_months} 月**；`
-        + `上面表头写的 ${bm.payback_median} 月是 20 城中位。两个数都披露，口径不同、不要混算。`, '')
+        + `上面表头写的 ${bm.payback_median} 月是 ${benchScale().cities} 城中位。两个数都披露，口径不同、不要混算。`, '')
     }
     const flagged = bm.compares.filter((c) => c.verdict !== 'ok')
     if (!bmIsEstimate && flagged.length > 0) {
@@ -1720,8 +1750,8 @@ ${(() => {
   const extraPctH = Math.round((tgt / bmMed - 1) * 100)
   return `<p style="color:var(--ink2);background:#f5f5f5;padding:8px 10px;border-left:3px solid #999;font-size:13px">`
     + `📐 <b>两套标尺</b>：本报告用的「目标回本 ${tgt} 个月」来自业态参数库；`
-    + `而行业基准库里「<b>${esc(bmkH.matched_format ?? '该业态')}</b>」的 20 城回本中位是 <b>${bmMed} 个月</b>`
-    + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，20 城估算值）` : '（20 城估算值）')
+    + `而行业基准库里「<b>${esc(bmkH.matched_format ?? '该业态')}</b>」的 ${benchScale().cities} 城回本中位是 <b>${bmMed} 个月</b>`
+    + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，${benchScale().cities} 城估算值）` : '（${benchScale().cities} 城估算值）')
     + `。目标是中位的 <b>${ratioTxt} 倍</b>（比行业常态多要 <b>${extraPctH}%</b> 的月数）`
     + `——<b>${tgt} 个月不是行业常态，是偏紧的要求</b>。</p>`
 })()}
@@ -2003,7 +2033,7 @@ ${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`
 
   const bmRows = data.benchmark?.matched ? data.benchmark : null
   // v2.10.73：与 MD 侧同口径——估算营收入口下不给偏离判定（P0-5），补租金单价（P1-4），
-  // 两个回本数（单行 10.4 / 20 城中位 10.8）都披露并注明口径（P1-1）。
+  // 两个回本数（单行 vs 多城中位）都披露并注明口径（P1-1）。
   const bmIsEstimateH = data.finance?.revenue_basis === 'benchmark_estimate'
   const bmAreaH = Number(data.finance?.space_model?.area_sqm)
   const bmBmAreaH = Number(bmRows?.benchmark?.area_sqm)
@@ -2035,13 +2065,13 @@ ${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`
 <b>拿到实测营业额后重跑，本段才会输出偏离判定。</b></p>`
         : ''
       const dualNote = Number(bmRows.benchmark?.payback_months) > 0
-        ? `<p style="color:var(--ink3);font-size:13px">表内「会计口径回本」的基准取该业态<b>单行基准 ${bmRows.benchmark.payback_months} 月</b>；上面写的 ${bmRows.payback_median} 月是 20 城中位。两个数口径不同，不要混算。</p>`
+        ? `<p style="color:var(--ink3);font-size:13px">表内「会计口径回本」的基准取该业态<b>单行基准 ${bmRows.benchmark.payback_months} 月</b>；上面写的 ${bmRows.payback_median} 月是 ${benchScale().cities} 城中位。两个数口径不同，不要混算。</p>`
         : ''
-      return `<h3 id="sec-bench">行业基准对标（20 城 × 51 业态库）</h3>
-<p class="ttline"><span class="tt" tabindex="0">⚠️ 数据性质<span class="tt-body"><b>数据性质</b>：本库不是 20 城实测样本——同业态跨城的净利率、面积、备注完全相同，实质是「1 列行业基数 × 城市系数缩放」的估算值。对标结论只能看<b>偏离方向</b>，不能当作该城市实测水位。</span></span></p>
+      return `<h3 id="sec-bench">行业基准对标（${benchScale().label}库）</h3>
+<p class="ttline"><span class="tt" tabindex="0">⚠️ 数据性质<span class="tt-body"><b>数据性质</b>：本库不是 ${benchScale().cities} 城实测样本——同业态跨城的净利率、面积、备注完全相同，实质是「1 列行业基数 × 城市系数缩放」的估算值。对标结论只能看<b>偏离方向</b>，不能当作该城市实测水位。</span></span></p>
 <p>数据来源：<b>${esc(bmRows.source_grade ?? 'B')} 级</b>｜${esc(bmRows.source_label ?? '行业基准估算库')}｜范围 ${esc(bmRows.scope ?? 'citywide')}${Number(bmRows.sample_n) > 0 ? `｜最大样本 n=${bmRows.sample_n}` : ''}${bmRows.as_of ? `｜数据期 ${esc(bmRows.as_of)}` : ''}</p>
 <p style="color:var(--ink3);font-size:13px">回落说明：${esc(bmRows.fallback_reason ?? '')}</p>
-<p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城｜该业态 20 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）</p>
+<p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城｜该业态 ${benchScale().cities} 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）</p>
 <table><tr><th>指标</th><th>本项目</th><th>行业基准</th><th>偏离</th><th>判定</th></tr>
 ${body}${unitRow}</table>
 ${estNote}${dualNote}
