@@ -6238,3 +6238,40 @@ export const CITY_BASELINES: readonly (readonly (string | number)[])[] = [
   ["金华", "二线", 726.9, 291.5, 8.1, 32.83],
   ["长春", "二线", 910.5, 291.5, 8.1, 32.83],
 ]
+
+/** 业态 → 基准来源分层（v2026-12-15 步骤 1）。
+ *  真相源 data/benchmark-provenance.json；与 benchmarks.json 行级 source_tier 同源。
+ *  source_tier: association | listed_company | broker_model | project_estimate
+ *  data_quality: base_ok | base_suspect | base_error
+ *  anchored: true=与外部锚点比对通过；false=无锚点；null=非 base_ok 不适用 */
+export interface BenchProvenance {
+  source_tier: string
+  source_ref: string
+  data_quality: string
+  anchored: boolean | null
+}
+export const BENCH_PROVENANCE: Readonly<Record<string, BenchProvenance>> = {
+  "中式正餐(川湘粤家常)": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数（净利率参照中国饭店协会 2026 抽样 3–8%）", "data_quality": "base_suspect", "anchored": null},
+  "中式正餐(川湘粤家常)(连锁)": {"source_tier": "project_estimate", "source_ref": "同上（连锁档）", "data_quality": "base_suspect", "anchored": null},
+  "便利店": {"source_tier": "association", "source_ref": "CCFA×毕马威《2026中国便利店发展报告》（坪效 55.1 元/㎡/天、房租 5.6%、净利率 2.7%、日均销售 4,453 元）", "data_quality": "base_ok", "anchored": true},
+  "便利店(连锁)": {"source_tier": "association", "source_ref": "同上（连锁品牌档）", "data_quality": "base_ok", "anchored": true},
+  "平价茶饮(蜜雪冰城型)": {"source_tier": "broker_model", "source_ref": "券商/第三方单店模型（蜜雪日均坪效 91 元/㎡/天）；payback 13–16 月为头部品牌口径", "data_quality": "base_ok", "anchored": true},
+  "平价茶饮(蜜雪冰城型)(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": true},
+  "新式茶饮(霸王茶姬/茶百道)": {"source_tier": "broker_model", "source_ref": "券商单店模型（茶百道日均坪效 132 元/㎡/天）", "data_quality": "base_ok", "anchored": true},
+  "新式茶饮(霸王茶姬/茶百道)(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": true},
+  "武汉热干面": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数（北京行为用户提供调研表实测，非缩放）", "data_quality": "base_error", "anchored": null},
+  "武汉热干面(连锁)": {"source_tier": "project_estimate", "source_ref": "同上（连锁档）", "data_quality": "base_error", "anchored": null},
+  "瑞幸/库迪咖啡联营": {"source_tier": "broker_model", "source_ref": "招商证券单店模型（投资回收期 9.3–11.2 月、纯租金占比 8.2%–8.5%）", "data_quality": "base_ok", "anchored": false},
+  "瑞幸/库迪咖啡联营(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": false},
+  "轻食/沙拉健康餐": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数", "data_quality": "base_error", "anchored": null},
+  "轻食/沙拉健康餐(连锁)": {"source_tier": "project_estimate", "source_ref": "同上（连锁档）", "data_quality": "base_error", "anchored": null},
+  "酸菜鱼专门店(太二型)": {"source_tier": "broker_model", "source_ref": "招商证券 2022 单店模型（太二 250㎡：日 354 人 × 客单 80 → 月营收 85 万 → 坪效 113 元/㎡/天）", "data_quality": "base_error", "anchored": null},
+  "酸菜鱼专门店(太二型)(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_error", "anchored": null},
+  "面馆/粉面": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数", "data_quality": "base_ok", "anchored": true},
+  "面馆/粉面(连锁)": {"source_tier": "project_estimate", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": true},
+  "高端直营茶饮(奈雪型)": {"source_tier": "broker_model", "source_ref": "券商单店模型（茶饮头部 91–132 元/㎡/天区间上沿）", "data_quality": "base_ok", "anchored": false},
+  "高端直营茶饮(奈雪型)(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": false},
+  "鲜果茶饮": {"source_tier": "broker_model", "source_ref": "券商单店模型（古茗日均坪效 114 元/㎡/天）", "data_quality": "base_ok", "anchored": true},
+  "鲜果茶饮(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": true},
+}
+export const BENCH_PROVENANCE_DEFAULT: BenchProvenance = {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数缩放", "data_quality": "base_ok", "anchored": false}

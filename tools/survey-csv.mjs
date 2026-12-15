@@ -148,6 +148,38 @@ export function parseSurveyText(text) {
     }
   }
 
+  /* ── 0 值 / 非正值的拦截 ──
+   * 为什么必须拦：用户填「0」往往表示「没这项」或「还没查」，
+   * 不是「成本精确为零」。放行会让财务段算出荒唐结论 ——
+   * 实测案例：monthly_other_fixed=0 + avg_ticket=0 的茶饮店，
+   * 营收 24 万、投入 10 万 → 回本 1 个月、年 ROI 1146%。
+   *
+   * 处理策略分两类：
+   *   ① 物理上不可能为 0 的（租金/投入/毛利率/客单价…）→ 当作「未提供」剔除，
+   *      让它走业态默认值或进 missing 告警，绝不带 0 进计算
+   *   ② 允许为 0 的（monthly_other_fixed 可能真的没有物业费）→ 保留，
+   *      但若它导致「固定成本合计异常低」会在下游另行披露
+   * 两种都记 warning，让报告能追溯「这个 0 被怎么处理了」。
+   */
+  const ZERO_INVALID = new Set([
+    'daily_revenue', 'monthly_rent', 'monthly_labor', 'initial_investment',
+    'gross_margin', 'avg_ticket', 'area_sqm', 'util_rate',
+  ])
+  for (const key of Object.keys(params)) {
+    const v = Number(params[key]?.value)
+    if (!Number.isFinite(v)) continue
+    if (ZERO_INVALID.has(key) && v <= 0) {
+      warnings.push(
+        `参数 ${key} 填了 ${params[key].value}（不可能为 0 或负）→ 已按「未提供」处理，`
+        + '改用业态默认值或进缺失清单。请核实后重填。')
+      delete params[key]
+    } else if (key === 'monthly_other_fixed' && v === 0) {
+      warnings.push(
+        '参数 monthly_other_fixed 填了 0 → 按「确无其他固定开支」保留。'
+        + '若实际有物业费/水电杂费，请补上，否则净利与回本会偏乐观。')
+    }
+  }
+
   // 缺必需财务参数时不能静默回落业态默认值——那会让「报告能生成但分母错」。
   // 例外：茶饮等流量驱动业态（capacity_mode='none'）的营业额由「常规日单量 × 截流乘数」
   // 推导，daily_revenue 不填是正常用法，不是缺项。业态码在 meta 里，读得到就跳过。

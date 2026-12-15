@@ -69,9 +69,15 @@ try {
   // v2.10.73：旧措辞含裁决语（讨论开不开店），已改为「不构成经营决策依据」
 check('md 结论标注为参考判断', md.includes('估算 · 仅供参考') && md.includes('不构成经营决策依据'))
   check('md 含竞品分布', md.includes('竞品分布'))
-  check('md 含势力份额榜', md.includes('势力份额'))
+  check('md 含覆盖范围占比榜', md.includes('覆盖范围占比'))
   check('html 非空且 > 10KB', html.length > 10240)
-  check('html 无未渲染模板占位', !html.includes('${') && !html.includes('undefined'))
+  /* 未渲染占位：必须先剥掉内联的第三方库脚本。
+     echarts.min.js 自己的代码里有大量 ${...} 模板字符串与 undefined 字样，
+     不剥会必然假失败。判据：本项目自己的可见文本不会出现在 <script> 里。 */
+  const htmlVisible = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  check('html 无未渲染模板占位', !htmlVisible.includes('${') && !htmlVisible.includes('undefined'))
   check('html 无外链资源（自包含）', !/(?:src|href)="https?:\/\//.test(html))
   check('html 含工具栏', html.includes('__saveHtml'))
 

@@ -1,7 +1,7 @@
 {
-  "param_version": "params-tea_drink-2026.12c",
-  "param_source": "空间参数来自项目内用户实操参数表；经营参数沿用新式茶饮行业估算，待广州 A 级一手数据校准",
-  "payback_months": 14.0,
+  "param_version": "params-tea_drink-2026.12d",
+  "param_source": "空间参数来自项目内用户实操参数表；经营参数沿用新式茶饮行业估算，待广州 A 级一手数据校准；回本周期为实际观测口径（非目标设定）；与 benchmarks.json 49 城中位逐业态对齐。它参与「投入 ÷ 回本月数 = 可承受租金」反推，所以必须是行业实际水位。",
+  "payback_months": 30.0,
   "rent_ratio_healthy_max": 0.15,
   "rent_ratio_warning_max": 0.2,
   "table_size": 2,
@@ -21,5 +21,6 @@
   "renovation_cycle_years": 5,
   "renovation_cost_ratio": 0.25,
   "_说明": "修复 tea 档案误用 tea_house 后缺失的新式茶饮参数档。",
-  "_physical_anchor": "物理锚已移出 params，由 data/space-presets.json 的同名预设提供（唯一真相源）"
+  "_physical_anchor": "物理锚已移出 params，由 data/space-presets.json 的同名预设提供（唯一真相源）",
+  "_payback_basis": "P2-B 校准 2026-12-15：原值 14.0 与 benchmarks.json 该业态 49 城中位不符（新式茶饮 30.5），按实际观测口径对齐。"
 }

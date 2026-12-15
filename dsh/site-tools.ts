@@ -14,7 +14,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
+import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_PROVENANCE, BENCH_PROVENANCE_DEFAULT, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
 import { MARKET_DATA_VERSION, MARKET_FACTS } from './market-data.ts'
 import { SPACE_PRESETS } from './space-presets.ts'
 
@@ -522,7 +522,14 @@ function catchmentOf(code: string | undefined): (typeof CATCHMENT_LEVELS)[number
   return CATCHMENT_LEVELS.find((item) => item.code === code.toUpperCase())
 }
 
-/** 极限租金反推的默认目标回本周期（月）；调用方可用 target_payback_months 覆盖。 */
+/**
+ * 极限租金反推用的兜底回本周期（月）；调用方可用 target_payback_months 覆盖。
+ *
+ * 语义（v2026-12-15 定）：这个月数是**行业实际观测中位**，不是筛选目标。
+ * 它参与「投入 ÷ 回本月数 = 可承受租金」的反推，如果填的是主观期望值，
+ * 反推出的租金上限就是设定的产物而不是有数据支撑的约束。
+ * 字段名保留 `target_payback_months` 是为了 API 契约稳定，语义见上。
+ */
 export const DEFAULT_TARGET_PAYBACK_MONTHS = 24
 
 /** 模型可调用的情景名，同时用于参数 schema 的 enum 与固定返回顺序。 */
@@ -600,7 +607,7 @@ interface ScenarioResult {
 export interface RentCeiling {
   /** 该汇总基于哪个情景 */
   scenario: string
-  /** 目标回本周期（月） */
+  /** 基准回本周期（月） */
   target_payback_months: number
   /** 净利 = 0 时的租金上限（元/月） */
   rent_ceiling_breakeven: number
@@ -616,10 +623,10 @@ export interface RentCeiling {
 
 /** 建议租金：**谈判锚点取基准档**（不是跨档最保守）；保本红线同取基准档（与锚点同口径）；保守档值单列作压力提示。 */
 export interface RentRecommendation {
-  /** 谈判锚点：**基准档**的目标回本租金上限（常规经营预期下可接受的价格上限） */
+  /** 谈判锚点：**基准档**的基准回本租金上限（常规经营预期下可接受的价格上限） */
   target_rent: number
   /**
-   * 压力测试下限：所有情景里最低的目标回本租金上限（保守档 = 营收↓15% 且 成本↑5%）。
+   * 压力测试下限：所有情景里最低的基准回本租金上限（保守档 = 营收↓15% 且 成本↑5%）。
    * 只作风险提示，不作为谈判出价——拿它出价等于按最坏情况要价，谈不成。
    */
   target_rent_conservative: number
@@ -655,7 +662,7 @@ export interface RentRecommendation {
   rent_ratio_hint: string
   /**
    * 锚点不可达：target_rent < 0 时为 true。
-   * 含义是「即便租金为零，也达不到目标回本周期」——问题不在租金，在营收或投入结构。
+   * 含义是「即便租金为零，也达不到基准回本周期」——问题不在租金，在营收或投入结构。
    * 此时 target_rent 不得当作谈判价使用。
    */
   anchor_unreachable: boolean
@@ -808,6 +815,27 @@ interface ResolvedParams {
   lowConfidence: string[]
 }
 
+/**
+ * 物理上不可能为 0 或负数的参数。
+ *
+ * 为什么需要：用户填「0」通常表示「没这项」或「还没查」，不是「成本精确为零」。
+ * 放行会让财务段算出荒唐结论——实测案例：茶饮店 monthly_other_fixed=0 +
+ * avg_ticket=0，营收 24 万、投入 10 万 → 回本 1 个月、年 ROI 1146%。
+ *
+ * 这些键遇到非正值时按「未提供」处理（回落到业态默认值并记入 defaulted），
+ * 报告会把「用了默认值」如实披露出来，而不是把 0 当真实成本算。
+ *
+ * monthly_other_fixed 不在这个集合里：物业费/水电杂费确实可能由房东承担、
+ * 精确为 0 是合法输入。它由调用侧（调研表解析）单独告警。
+ */
+const POSITIVE_ONLY_PARAMS: ReadonlySet<string> = new Set([
+  'daily_revenue',
+  'monthly_rent',
+  'monthly_labor',
+  'initial_investment',
+  'gross_margin',
+])
+
 /** 合并参数库与业态默认值，并记录缺省与低置信项。 */
 function resolveParams(formatCode: string, raw: Record<string, unknown>): ResolvedParams {
   const provided = normalizeParams(raw)
@@ -817,7 +845,10 @@ function resolveParams(formatCode: string, raw: Record<string, unknown>): Resolv
   for (const paramKey of PARAM_KEYS) {
     const entry = provided.get(paramKey)
     const numericValue = entry === undefined ? undefined : toFiniteNumber(entry.value)
-    if (numericValue === undefined) {
+    // 非正值对「必须为正」的参数等价于「未提供」：回落默认值并记入 defaulted，
+    // 让报告披露出来。绝不让 0 冒充真实成本/营收进计算。
+    if (numericValue === undefined
+      || (POSITIVE_ONLY_PARAMS.has(paramKey) && numericValue <= 0)) {
       defaulted.push(paramKey)
       continue
     }
@@ -937,39 +968,51 @@ function computeScenario(
  *   healthy_max —— 低于此值为健康
  *   warning_max —— 高于此值即「超红线」，中间区间为「偏高」
  */
-export const RENT_RATIO_BY_FORMAT: ReadonlyArray<{
-  match: RegExp
-  healthy_max: number
-  warning_max: number
-  label: string
-}> = [
-  { match: /tea_drink|milk_tea|奶茶|茶饮|咖啡|coffee/, healthy_max: 0.15, warning_max: 0.2, label: '茶饮/咖啡' },
-  { match: /convenience|便利店/, healthy_max: 0.12, warning_max: 0.18, label: '便利店' },
-  { match: /fast_food|fastfood|快餐|粉面|小吃/, healthy_max: 0.12, warning_max: 0.18, label: '快餐/粉面' },
-  { match: /tea_house|yumcha|早茶|茶楼|茶居|点心/, healthy_max: 0.1, warning_max: 0.15, label: '全天茶楼' },
-  { match: /large_dining|large_yuecai|large_|酒楼|正餐大店|宴会/, healthy_max: 0.1, warning_max: 0.15, label: '大型正餐' },
-  { match: /mid_dining|dinner|正餐|餐厅/, healthy_max: 0.12, warning_max: 0.18, label: '中型正餐' },
-]
-
 /** 未匹配业态时的兜底健康线。 */
 export const DEFAULT_RENT_RATIO_LINE = { healthy_max: 0.12, warning_max: 0.18, label: '通用' } as const
 
-/** 按业态取租售比经验线。 */
+/**
+ * 按业态取租售比经验线。
+ *
+ * **唯一真相源：SPACE_PRESETS.rules 的 rent_ratio_healthy / rent_ratio_warning**
+ * （v2026-12-15 统一）。
+ *
+ * 踩过的坑：TS 侧原先有一张硬编码表 RENT_RATIO_BY_FORMAT（0.10/0.15 等），
+ * Python 侧读 space-presets（同一批规则）。两套阈值分叉——2026-12-15 正餐档
+ * 上修到 0.15/0.20 后，TS 仍是 0.10/0.15，契约测试（test-parity）报 5 项不符：
+ *   recommendation.rent_ratio_healthy_max  TS 0.10 / PY 0.15
+ *   recommendation.rent_ratio_warning_max  TS 0.15 / PY 0.20
+ *   recommendation.rent_ratio_verdict      TS watch / PY healthy
+ * 现在改成与 Python 的 rent_line() 同逻辑：先 alias 命中，再 pattern 命中，
+ * 都没命中才用 DEFAULT_RENT_RATIO_LINE（0.12/0.18）。
+ */
 export function rentRatioLineFor(formatCode: string): {
   healthyMax: number
   warningMax: number
   label: string
   matched: boolean
 } {
-  const hit = RENT_RATIO_BY_FORMAT.find((item) => item.match.test(formatCode))
-  return hit === undefined
-    ? {
-        healthyMax: DEFAULT_RENT_RATIO_LINE.healthy_max,
-        warningMax: DEFAULT_RENT_RATIO_LINE.warning_max,
-        label: DEFAULT_RENT_RATIO_LINE.label,
-        matched: false,
-      }
-    : { healthyMax: hit.healthy_max, warningMax: hit.warning_max, label: hit.label, matched: true }
+  const rules = SPACE_PRESETS.rules as ReadonlyArray<{
+    pattern: string; aliases?: string; label?: string
+    rent_ratio_healthy?: number; rent_ratio_warning?: number
+  }>
+  // 与 Python rent_line() 一致：先 alias（别名）命中，再 pattern 命中
+  const aliasHit = rules.find((r) => r.aliases && new RegExp(r.aliases).test(formatCode))
+  const hit = aliasHit ?? rules.find((r) => new RegExp(r.pattern).test(formatCode))
+  if (hit !== undefined) {
+    return {
+      healthyMax: hit.rent_ratio_healthy ?? DEFAULT_RENT_RATIO_LINE.healthy_max,
+      warningMax: hit.rent_ratio_warning ?? DEFAULT_RENT_RATIO_LINE.warning_max,
+      label: hit.label ?? formatCode,
+      matched: true,
+    }
+  }
+  return {
+    healthyMax: DEFAULT_RENT_RATIO_LINE.healthy_max,
+    warningMax: DEFAULT_RENT_RATIO_LINE.warning_max,
+    label: DEFAULT_RENT_RATIO_LINE.label,
+    matched: false,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -994,24 +1037,26 @@ export const MIN_TERM_BY_AREA: ReadonlyArray<{ min_area: number; min_years: numb
 ]
 
 /**
- * 目标回本周期由**业态**决定，不由租期决定。
+ * 基准回本周期由**业态**决定，不由租期决定。
  *
  * 租期长 ≠ 可以慢回本：回本慢就是少赚钱，合同长只是「给得起这个时间」，
  * 不是「允许你更慢赚回来」。所以正确的关系是——
- *   ① 业态决定目标回本期 P；
+ *   ① 业态决定基准回本期 P；
  *   ② 租期负责容纳 P：合同至少要长到「回本之后还有等长的赚钱期」（见 TERM_CAPACITY_MULTIPLIER）。
  *
  * 表内为经验中位数，必须按客户实际业态校准。
  * 用户提供的锚点：茶饮/奶茶约 12 个月；全天茶楼 24~30 个月。
  */
-// v2.10.69：回本目标唯一真相源已迁到 data/space-presets.json 的 payback_months。
+// v2.10.69：回本基准唯一真相源已迁到 data/space-presets.json 的 payback_months。
 // 旧 PAYBACK_BY_FORMAT 硬编码表已删除；suggestTargetPayback() 改读参数源。
-/** 未匹配到业态时的兜底目标回本周期（月）。 */
-/** 未匹配业态时的兜底回本目标：与 DEFAULT_TARGET_PAYBACK_MONTHS 同值，
+// v2026-12-15：payback_months 语义定为「实际观测中位」（与 benchmarks.json 49 城中位
+// 逐业态对齐），不再表述为「目标」。头部品牌券商模型口径的极限值另存于
+// space-presets.json 的 `_payback_reference`，只作方向性参考，不参与反推。
+/** 未匹配业态时的兜底回本基准（月）：与 DEFAULT_TARGET_PAYBACK_MONTHS 同值，
  *  保留独立导出是为了让调用方语义清楚，但不再各自维护一个数字 */
 export const DEFAULT_TARGET_PAYBACK_MONTHS_FALLBACK = DEFAULT_TARGET_PAYBACK_MONTHS
 
-/** 按业态推荐目标回本周期（月）。 */
+/** 按业态推荐回本基准（月）。 */
 export function suggestTargetPayback(formatCode: string): { months: number; label: string; matched: boolean } {
   const rules = SPACE_PRESETS.rules as ReadonlyArray<{
     pattern: string; aliases?: string; label?: string; payback_months?: number
@@ -1034,7 +1079,7 @@ export function suggestTargetPayback(formatCode: string): { months: number; labe
 
 /**
  * 租期容纳系数：回本之后至少还要有等长的赚钱期，合同才算划算。
- * 例：目标回本 27 个月的茶楼，租期至少要 54 个月（4.5 年）才不至于「刚回本就要续约」。
+ * 例：基准回本 27 个月的茶楼，租期至少要 54 个月（4.5 年）才不至于「刚回本就要续约」。
  */
 export const TERM_CAPACITY_MULTIPLIER = 2
 
@@ -1075,7 +1120,7 @@ export interface LeaseModel {
   term_warning: string
   /** 本次新增的缺省项披露 */
   defaults_used: string[]
-  /** 该业态建议的目标回本周期（月） */
+  /** 该业态建议的基准回本周期（月） */
   suggested_target_payback_months: number
   /** 业态建议的来源说明 */
   suggested_target_label: string
@@ -1218,8 +1263,8 @@ function simulateLease(
   const targetNote = !mismatch
     ? ''
     : targetPaybackMonths > suggestion.months
-      ? `目标回本 ${targetPaybackMonths} 个月高于${suggestion.label}常规 ${suggestion.months} 个月：要求偏松，等于主动延长回本期`
-      : `目标回本 ${targetPaybackMonths} 个月低于${suggestion.label}常规 ${suggestion.months} 个月：要求偏紧，锚点会偏保守`
+      ? `基准回本 ${targetPaybackMonths} 个月高于${suggestion.label}常规 ${suggestion.months} 个月：要求偏松，等于主动延长回本期`
+      : `基准回本 ${targetPaybackMonths} 个月低于${suggestion.label}常规 ${suggestion.months} 个月：要求偏紧，锚点会偏保守`
 
   // 租期只负责「容纳」：回本之后至少还要有等长的赚钱期，否则等于刚回本就要续约
   const requiredTermYears = roundTo((targetPaybackMonths * TERM_CAPACITY_MULTIPLIER) / 12, 1)
@@ -1660,13 +1705,13 @@ export interface SpaceModel {
   turnover_per_day: number
   /** 保本所需翻台率（次/日）：低于它必亏；无法计算时为 -1 */
   breakeven_turnover_per_day: number
-  /** 达到目标回本周期所需翻台率（次/日）；无法计算时为 -1 */
+  /** 达到基准回本周期所需翻台率（次/日）；无法计算时为 -1 */
   target_turnover_per_day: number
-  /** 目标回本口径下所需的日营业额；无法计算时为 -1 */
+  /** 基准回本口径下所需的日营业额；无法计算时为 -1 */
   target_daily_revenue: number
   /** 目标翻台率是否超出该业态产能上限（超出=这个面积+租金组合做不出来） */
   target_within_capacity: boolean
-  /** 计算目标翻台率时使用的目标回本月数 */
+  /** 计算目标翻台率时使用的基准回本月数 */
   target_payback_months: number
   /** 该业态翻台上限（经验值） */
   turnover_cap_per_day: number
@@ -1704,9 +1749,9 @@ export interface SpaceModel {
   daily_customers_raw: number
   /** 计算客流时使用的点数截流乘数（1 = 未调整） */
   catchment_multiplier: number
-  /** 目标回本日营业额（现金流口径，不含摊销） */
+  /** 基准回本日营业额（现金流口径，不含摊销） */
   target_daily_revenue_cash: number
-  /** 目标回本所需翻台（现金流口径）；-1 表示无法计算 */
+  /** 基准回本所需翻台（现金流口径）；-1 表示无法计算 */
   target_turnover_cash_per_day: number
   /** 业态翻台风险分级：red 该组合现实可行性低 ｜ yellow 偏低 ｜ green 合理 ｜ high 偏高 */
   turnover_risk: TurnoverRisk
@@ -1726,7 +1771,7 @@ export interface SpaceModel {
   breakeven_revenue_monthly: number
   /** 保本坪效（元/㎡/月，按建筑面积计）：做不到这个数就是亏 */
   breakeven_revenue_per_sqm_month: number
-  /** 达标坪效（元/㎡/月，按建筑面积计）：目标回本期需要做到的坪效 */
+  /** 达标坪效（元/㎡/月，按建筑面积计）：基准回本期需要做到的坪效 */
   target_revenue_per_sqm_month: number
   /** 保本客单量（单/日）；无客单价时为 -1 */
   breakeven_customers_daily: number
@@ -2625,7 +2670,7 @@ function runFinancials(
   const requested = normalizeScenarios(scenarios)
   const targetExplicit =
     targetPaybackMonths !== undefined && Number.isFinite(targetPaybackMonths) && targetPaybackMonths > 0
-  // 目标回本周期：调用方显式指定 > 参数文件覆盖 > 业态内置默认
+  // 基准回本周期：调用方显式指定 > 参数文件覆盖 > 业态内置默认
   const overridePayback = overrideNumber(overridesRaw, 'payback_months')
   const target = targetExplicit
     ? targetPaybackMonths!
@@ -2802,7 +2847,7 @@ function runFinancials(
   if (!targetExplicit && overrideNumber(overridesRaw, 'payback_months') === undefined) {
     ledger.push({
       category: '口径',
-      item: '目标回本周期',
+      item: '基准回本周期',
       value: `${target} 个月`,
       source: '业态内置默认',
       action: '可按客户实际要求校准',
@@ -2954,8 +2999,8 @@ function runFinancials(
     { group: '财务', metric: '回本（会计口径·月）', formula: '初始投入 ÷ 月净利（含摊销；与行业基准表可比）', substituted: `${n2(values.initial_investment)} ÷ ${n2(baseScene.net_profit)}`, result: baseScene.accounting_payback_months > 0 ? n2(baseScene.accounting_payback_months) : '无法回本' },
     { group: '财务', metric: '年化 ROI', formula: '月净利 × 12 ÷ 初始投入', substituted: `${n2(baseScene.net_profit)} × 12 ÷ ${n2(values.initial_investment)}`, result: pc(baseScene.roi) },
     { group: '租金', metric: '极限租金·保本', formula: '(月毛利 − 税费) ÷ 成本因子 − 人力 − 其他固定', substituted: `(${n2(grossProfitV)} − ${n2(taxV)}) ÷ ${costF} − ${n2(values.monthly_labor)} − ${n2(values.monthly_other_fixed)}`, result: n2(baseScene.max_rent_breakeven) },
-    { group: '租金', metric: '极限租金·目标回本', formula: '(月毛利 − 税费 − 初始投入 ÷ 目标月数) ÷ 成本因子 − 人力 − 其他', substituted: `(${n2(grossProfitV)} − ${n2(taxV)} − ${n2(values.initial_investment)} ÷ ${target}) ÷ ${costF} − ${n2(values.monthly_labor)} − ${n2(values.monthly_other_fixed)}`, result: n2(baseScene.max_rent_target) },
-      { group: '租金', metric: '建议锚点', formula: '基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）', substituted: perScenario.base !== undefined ? `基准档 ${n2(perScenario.base.max_rent_target)}`  + (perScenario.pessimistic !== undefined     ? `；保守档 ${n2(perScenario.pessimistic.max_rent_target)} 仅作压力下限，不参与取值` : '') : '—', result: n2(recommendation.target_rent) },
+    { group: '租金', metric: '极限租金·基准回本', formula: '(月毛利 − 税费 − 初始投入 ÷ 目标月数) ÷ 成本因子 − 人力 − 其他', substituted: `(${n2(grossProfitV)} − ${n2(taxV)} − ${n2(values.initial_investment)} ÷ ${target}) ÷ ${costF} − ${n2(values.monthly_labor)} − ${n2(values.monthly_other_fixed)}`, result: n2(baseScene.max_rent_target) },
+      { group: '租金', metric: '建议锚点', formula: '基准档的极限租金·基准回本（保守档另列作压力下限，不参与取值）', substituted: perScenario.base !== undefined ? `基准档 ${n2(perScenario.base.max_rent_target)}`  + (perScenario.pessimistic !== undefined     ? `；保守档 ${n2(perScenario.pessimistic.max_rent_target)} 仅作压力下限，不参与取值` : '') : '—', result: n2(recommendation.target_rent) },
     { group: '租金', metric: '租售比', formula: '月租金 ÷ 月营业额', substituted: `${n2(values.monthly_rent)} ÷ ${n2(monthlyRevenueV)}`, result: pc(recommendation.current_rent_ratio) },
     { group: '租金', metric: '租期回本（月）', formula: '租金按年递增后，累计现金首次 ≥ 0 的月份', substituted: `租期 ${leaseModel.term_years} 年，年递增 ${pc(leaseModel.rent_escalation_pct)}，首次投入 −${n2(values.initial_investment)}`, result: leaseModel.payback_month > 0 ? `${leaseModel.payback_month}` : '租期内未回本' },
     { group: '比率', metric: '人力占营收', formula: '月人力 ÷ 月营业额', substituted: `${n2(values.monthly_labor)} ÷ ${n2(monthlyRevenueV)}`, result: pc(values.monthly_labor / (monthlyRevenueV || 1)) },
@@ -3105,9 +3150,9 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
   const ceiling = result.rent_ceiling
   const fmt = (n: number): string => n.toFixed(2)
   lines.push(
-    `极限租金（${ceiling.scenario} 档｜目标回本 ${ceiling.target_payback_months} 个月）：`
+    `极限租金（${ceiling.scenario} 档｜基准回本 ${ceiling.target_payback_months} 个月）：`
     + `净利=0 上限 ${fmt(ceiling.rent_ceiling_breakeven)} 元/月`
-    + `｜目标回本上限 ${fmt(ceiling.rent_ceiling_at_target)} 元/月`
+    + `｜基准回本上限 ${fmt(ceiling.rent_ceiling_at_target)} 元/月`
     + `｜当前租金 ${fmt(ceiling.current_rent)} 元/月`,
   )
   // 负值不能拼进「需降 X 元」——读者会以为要往下砍，实际是还有余量。
@@ -3115,7 +3160,7 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
     ? `需降 ${fmt(v)} 元/月`
     : `无需降，尚有余量 ${fmt(Math.abs(v))} 元/月`)
   lines.push(
-    `压价空间：按目标回本口径 ${gapWord(ceiling.above_ceiling_at_target)}`
+    `压价空间：按基准回本口径 ${gapWord(ceiling.above_ceiling_at_target)}`
     + `｜按保本口径 ${gapWord(ceiling.above_ceiling_at_breakeven)}`,
   )
 
@@ -3137,7 +3182,7 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
     + `警戒线 ${(rec.rent_ratio_warning_max * 100).toFixed(0)}%）`
     + `→ ${verdictLabel[rec.rent_ratio_verdict]}｜距谈判锚点 `
     + (rec.anchor_unreachable
-      ? '不可达（零租金也达不到目标回本）'
+      ? '不可达（零租金也达不到基准回本）'
       : gapWord(rec.gap_to_target)),
   )
   lines.push(`租售比判读：${rec.rent_ratio_hint}`)
@@ -3161,7 +3206,7 @@ function formatFinancialReport(header: FinancialHeader, result: FinancialCalcRes
     + `｜判定：${leaseVerdictLabel[lease.verdict]}`,
   )
   lines.push(
-    `目标回本：${ceiling.target_payback_months} 个月`
+    `基准回本：${ceiling.target_payback_months} 个月`
     + `（业态建议 ${lease.suggested_target_payback_months} 个月 · ${lease.suggested_target_label}`
     + `；${lease.target_explicit ? '本次为调用方指定' : '本次采用业态默认'}）`,
   )
@@ -3407,7 +3452,7 @@ export const financialCalcTool = defineTool({
     },
     target_payback_months: {
       type: 'number',
-      description: '极限租金反推用的目标回本周期（月），默认 24；用于算「回本 T 个月内最多能承受多少租金」',
+      description: '极限租金反推用的基准回本周期（月），默认 24；用于算「回本 T 个月内最多能承受多少租金」',
     },
     area_sqm: {
       type: 'number',
@@ -3459,7 +3504,7 @@ export const financialCalcTool = defineTool({
       description:
         '系数覆盖（可省略）。用于把「经验系数」从代码里移出来，允许按业态/城市/单店人工校准而不改代码。'
         + '优先级：本参数 > 内置默认。支持的键：'
-        + 'payback_months 目标回本（月）｜rent_ratio_healthy_max / rent_ratio_warning_max 租售比两条线｜'
+        + 'payback_months 基准回本（月）｜rent_ratio_healthy_max / rent_ratio_warning_max 租售比两条线｜'
         + 'kitchen_ratio / seat_area_sqm / normal_turnover / turnover_cap / table_size / revenue_per_sqm_benchmark / typical_ticket_min / typical_ticket_max 空间系数｜'
         + 'term_years / rent_escalation_pct / renovation_cycle_years / renovation_cost_ratio 租期系数｜'
         + 'param_version 参数版本号（报告须引用）｜param_source 依据说明。',
@@ -3507,7 +3552,7 @@ export const financialCalcTool = defineTool({
             + 'above_ceiling_* 为正数表示当前租金偏高、需压到这个幅度以下；为负数表示当前租金仍有余量。',
           properties: {
             scenario: { type: 'string', required: true, description: '所依据的情景' },
-            target_payback_months: { type: 'number', required: true, description: '目标回本周期（月）' },
+            target_payback_months: { type: 'number', required: true, description: '基准回本周期（月）' },
             rent_ceiling_breakeven: {
               type: 'number',
               required: true,
@@ -3540,11 +3585,11 @@ export const financialCalcTool = defineTool({
           properties: {
             target_rent: {
               type: 'number', required: true,
-              description: '谈判锚点（元/月）：基准档的目标回本租金上限，常规经营预期下可接受的价格上限',
+              description: '谈判锚点（元/月）：基准档的基准回本租金上限，常规经营预期下可接受的价格上限',
             },
             target_rent_conservative: {
               type: 'number', required: true,
-              description: '压力测试下限（元/月）：保守档（营收↓15% 且 成本↑5%）下的目标回本租金上限。只作风险提示，不作谈判出价',
+              description: '压力测试下限（元/月）：保守档（营收↓15% 且 成本↑5%）下的基准回本租金上限。只作风险提示，不作谈判出价',
             },
             conservative_scenario: {
               type: 'string', required: true,
@@ -3594,7 +3639,7 @@ export const financialCalcTool = defineTool({
             anchor_unreachable: {
               type: 'boolean',
               required: true,
-              description: 'true = 即便零租金也达不到目标回本周期；此时 target_rent 不可作为谈判价',
+              description: 'true = 即便零租金也达不到基准回本周期；此时 target_rent 不可作为谈判价',
             },
           },
         },
@@ -3634,7 +3679,7 @@ export const financialCalcTool = defineTool({
             suggested_target_payback_months: {
               type: 'number',
               required: true,
-              description: '该业态建议的目标回本周期（月）：茶饮约 12、全天茶楼约 27、大型正餐约 36、中型正餐约 24',
+              description: '该业态建议的基准回本周期（月）：茶饮约 12、全天茶楼约 27、大型正餐约 36、中型正餐约 24',
             },
             suggested_target_label: {
               type: 'string',
@@ -3644,12 +3689,12 @@ export const financialCalcTool = defineTool({
             target_explicit: {
               type: 'boolean',
               required: true,
-              description: '调用方是否显式指定了目标回本周期',
+              description: '调用方是否显式指定了基准回本周期',
             },
             target_payback_mismatch: {
               type: 'boolean',
               required: true,
-              description: '调用方传入的目标回本与业态建议偏离超过 25%',
+              description: '调用方传入的基准回本与业态建议偏离超过 25%',
             },
             target_payback_note: {
               type: 'string',
@@ -3721,12 +3766,12 @@ export const financialCalcTool = defineTool({
             target_turnover_per_day: {
               type: 'number',
               required: true,
-              description: '达到目标回本周期所需翻台率（次/日）；无法计算时为 -1',
+              description: '达到基准回本周期所需翻台率（次/日）；无法计算时为 -1',
             },
             target_daily_revenue: {
               type: 'number',
               required: true,
-              description: '目标回本口径所需日营业额（元）；无法计算时为 -1',
+              description: '基准回本口径所需日营业额（元）；无法计算时为 -1',
             },
             target_within_capacity: {
               type: 'boolean',
@@ -3817,7 +3862,7 @@ export const financialCalcTool = defineTool({
             target_revenue_per_sqm_month: {
               type: 'number',
               required: true,
-              description: '达标坪效（元/㎡/月，按建筑面积）：按目标回本期反推的门槛，与保本坪效同口径',
+              description: '达标坪效（元/㎡/月，按建筑面积）：按基准回本期反推的门槛，与保本坪效同口径',
             },
             breakeven_customers_daily: { type: 'number', required: true, description: '保本客单量（单/日）；无客单价时为 -1' },
             investment_per_sqm: { type: 'number', required: true, description: '单方造价（元/㎡）= 初始投入 ÷ 建筑面积' },
@@ -5451,6 +5496,14 @@ export interface BenchmarkResult {
   fallback_reason: string
   /** 市场数据版本。 */
   market_data_version: string
+  /** 基准来源分层（v2026-12-15 步骤 1）。来源：data/benchmark-provenance.json。
+   *  source_tier 答「这个数从哪来」，data_quality 答「量级对不对」——两者正交。
+   *  渲染层（report-dashboard/bench.mjs）读这三个字段决定措辞与结论许可，
+   *  不在模板里硬编码业态名判断。 */
+  source_tier?: string
+  source_ref?: string
+  data_quality?: string
+  anchored?: boolean | null
   note: string
 }
 
@@ -5803,6 +5856,17 @@ export function checkBenchmark(input: {
     as_of: asOf,
     fallback_reason: fallbackReason,
     market_data_version: MARKET_DATA_VERSION,
+    // 基准来源分层（步骤 1）：让渲染层能区分「可对标 / 仅自洽 / 不可靠」，
+    // 不必在模板里按业态名硬编码判断。
+    ...(() => {
+      const p = BENCH_PROVENANCE[hit.format] ?? BENCH_PROVENANCE_DEFAULT
+      return {
+        source_tier: p.source_tier,
+        source_ref: p.source_ref,
+        data_quality: p.data_quality,
+        anchored: p.anchored,
+      }
+    })(),
     note,
   }
 }

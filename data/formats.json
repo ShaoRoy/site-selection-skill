@@ -63,7 +63,10 @@
         "normal_turnover": 2.5,
         "turnover_cap": 3.2,
         "tmin": 80,
-        "tmax": 260
+        "tmax": 260,
+        "rent_ratio_healthy": 0.15,
+        "rent_ratio_warning": 0.2,
+        "rent_ratio_confidence": "medium"
       }
     },
     {

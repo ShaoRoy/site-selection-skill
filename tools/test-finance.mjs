@@ -69,7 +69,7 @@ check('保守档现金净流仍为正', base.per_scenario.pessimistic.monthly_ca
 
 // ── 2. 极限租金（现金口径）：保本 = 409200 − 29700 − 100000 = 279500
 check('极限租金·保本 = 279500', near(b.max_rent_breakeven, 279500, 0.5))
-// 目标回本 36 月：(409200 − 29700 − 3800000/36) − 100000 = 173944.44
+// 基准回本 36 月：(409200 − 29700 − 3800000/36) − 100000 = 173944.44
 check('极限租金·36月回本 = 173944.44', near(b.max_rent_target, 173944.44, 0.5))
 
 // 反算恒等式：把租金设为 max_rent_target，回本应精确回到 36 个月
@@ -144,7 +144,7 @@ check('租售比 22.7% 已破警戒线 15%', byItem('租售比').status === 'bre
 check('台账非空', base.assumption_ledger.length > 0)
 check('台账含租期缺省项', base.assumption_ledger.some((r) => r.category === '租期系数'))
 check('台账含空间系数', base.assumption_ledger.some((r) => r.category === '空间系数'))
-check('台账含目标回本口径', base.assumption_ledger.some((r) => r.item === '目标回本周期'))
+check('台账含基准回本口径', base.assumption_ledger.some((r) => r.item === '基准回本周期'))
 
 // ── 8. 敏感度：日营业额 ±20% 应翻转「租金偏高」的结论
 const sensRevenue = base.sensitivity.find((s) => s.param === '日营业额')
@@ -206,7 +206,7 @@ try {
 } catch (e) { noBenchMsg = String(e?.message ?? e) }
 check('非餐饮缺营业额且无基准 → missing_benchmark', noBenchMsg.includes('missing_benchmark'))
 
-// ── 12. 锚点不可达：人力抬到 30 万，零租金也达不到目标回本
+// ── 12. 锚点不可达：人力抬到 30 万，零租金也达不到基准回本
 const doomed = await tool.execute({
   store_id: 'T-006', format_code: 'large_yuecai',
   params: { ...P, monthly_labor: { value: 300000, source: '压力测试', confidence: 1 } },

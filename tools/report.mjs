@@ -7,6 +7,9 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { attachDashboard } from './report-dashboard/index.mjs'
+import { resolveProvenance } from './report-dashboard/provenance.mjs'
+import { CUISINE_LABEL, SCALE_LABEL } from './report-labels.mjs'
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
@@ -54,6 +57,56 @@ const roundHalfUp = (v, digits) => {
   const shifted = Math.abs(v) * 10 ** digits
   const snapped = Math.round(shifted + 1e-9 * Math.max(1, shifted))
   return sign * Number((snapped / 10 ** digits).toFixed(digits))
+}
+
+/**
+ * 「本次基准的可信度」块——从看板移到完整报告（v2026-12-16 用户要求）：
+ * 放在行业基准对标段内、与相关数据相邻，读者看偏离表时同一屏能看到来源与可信度。
+ *
+ * 样式按完整报告既有惯例（v2026-12-16 用户反馈「UI 风格与整体不一致」后重写）：
+ *   · 标题用 `<h3>`，不用带边框的 tip 卡片
+ *   · 判定/来源/影响范围用 `table.kv`（项值表），与「竞争集中度」同款
+ *   · 四档口径收进 `ttline` 悬停层（与「数据性质」同款，打印时展开）
+ *   · 判定值沿用报告里的 ✅ / ⚠️ / ⛔ 前缀，不用看板那套圆角 tag 胶囊
+ */
+function benchCredibility(bm, format) {
+  const pv = resolveProvenance(bm?.matched_format, bm)
+  const q = pv.quality
+  const icon = q.cls === 'ok' ? '✅' : q.cls === 'warn' ? '⚠️' : q.cls === 'bad' ? '⛔' : ''
+  const verdict = `${icon ? icon + ' ' : ''}${q.label}`
+  const FOUR_TIERS = '协会基数×城市系数——基数是协会年度调查（中国连锁经营协会、中国饭店协会），'
+    + '但报告里的数值仍按城市系数缩放，所以不叫「协会实测」。'
+    + '券商单模（方向参考）——招商证券等单店测算，方向可信、样本偏乐观（头部品牌理想条件），不作主基准。'
+    + '项目估算（只看方向）——1 列行业基数 × 城市系数缩放，无外部对照，不作绝对水位。'
+    + '基准不可靠——基数与外部实测差一个量级（如日客数差 11 倍），连偏离方向都不可信，该业态不输出对标结论。'
+  const COVERAGE = '外部锚点只覆盖 5 个业态（便利店、平价/新式/鲜果茶饮、面馆粉面）。'
+    + '其余 100+ 业态无外部锚点，其「仅内部自洽」判定只表示项目内部量级自洽（坪效 ≥ 20 元/㎡/天），'
+    + '**不是外部验证通过**。'
+  if (format === 'md') {
+    const lines = [
+      '### 本次基准的可信度', '',
+      '| 项 | 内容 |', '| --- | --- |',
+      `| 判定 | ${verdict}${pv.anchored === true ? '（已与外部锚点比对）' : ''} |`,
+      `| 来源层级 | ${pv.sourceColumn}｜${pv.sourceRef} |`,
+      `| 影响范围 | ${q.disclosure} |`,
+    ]
+    if (pv.anchorNote) lines.push(`| 锚点 | ${pv.anchorNote} |`)
+    lines.push('')
+    lines.push(`> **四档口径**：${FOUR_TIERS}`)
+    lines.push('')
+    lines.push(`> **覆盖率声明**：${COVERAGE}`)
+    lines.push('')
+    return lines.join('\n')
+  }
+  return `<h3 id="sec-bench-cred">本次基准的可信度</h3>
+<table class="kv">
+<tr><td>判定</td><td>${esc(verdict)}${pv.anchored === true ? '（已与外部锚点比对）' : ''}</td></tr>
+<tr><td>来源层级</td><td>${esc(pv.sourceColumn)}｜${esc(pv.sourceRef)}</td></tr>
+<tr><td>影响范围</td><td>${esc(q.disclosure)}</td></tr>
+${pv.anchorNote ? `<tr><td>锚点</td><td>${esc(pv.anchorNote)}</td></tr>` : ''}
+</table>
+<p class="ttline"><span class="tt" tabindex="0">四档口径<span class="tt-body"><b>四档口径</b>：${esc(FOUR_TIERS)}</span></span></p>
+<p style="color:var(--ink2);font-size:13px"><b>覆盖率声明</b>：${esc(COVERAGE).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`
 }
 
 /**
@@ -119,7 +172,8 @@ const DISCLAIMER_LINES = [
   '**第三方数据**：POI 与路网数据来自高德、腾讯等第三方服务，其使用受各自服务条款约束；'
     + '本工具仅作检索与计算，不转售、不再分发原始数据。',
   '**使用许可**：报告仅供**收到它的人自用**（含给你的合伙人、房东、投资人看）；'
-    + '不得转售、不得作为对外服务产品二次分发。' ,
+    + '不得转售、不得作为对外服务产品二次分发。',
+  '**口径**：本系统只陈述事实，不输出任何结论性判词——是否推进、如何签约由你决定。',
 ]
 
 const GLOSSARY = [
@@ -128,7 +182,7 @@ const GLOSSARY = [
   ['截流两轴', 'sec-capture|sec-2',
     '第一轴看**这个铺位本身**（位置显不显眼、好不好进、在几楼）；第二轴看**周围对手**（多少家在抢同一批人）。'
     + '一个管"人流进不进得来"，一个管"进来后会不会被抢走"，两回事'],
-  ['势力份额 / Voronoi 归属', 'sec-capture|sec-2',
+  ['覆盖范围占比 / Voronoi 归属', 'sec-capture|sec-2',
     '把这块地切成小格子，每格算给离它最近的那家店。某店分到的格子越多＝它的"地盘"越大。'
     + '**这不是营业额，也不是市占率**，只说明"谁离得近"'],
   ['Top3 集中度', 'sec-conc|sec-2',
@@ -140,11 +194,11 @@ const GLOSSARY = [
   ['翻台率', 'sec-space|sec-7',
     '一个座位一天被坐了几轮。约 2 次 ≈ 每座一天接待两拨客人。**座位翻台 ≠ 桌翻台**：一桌 4 人，空 1 个座就拉低座位翻台。外带业态按**堂食营收**算（占多少看报告「营收拆分」行），外带不占座位'],
   ['坪效', 'sec-space|sec-7',
-    '本报告只用**门槛口径**：把「必须做到多少营业额」摊到每平米。**保本坪效**＝不亏本的下限，**目标坪效**＝按目标回本期需要的水平；两个都由租金、人力、摊销反推，**不是本店营业额预测**'],
+    '本报告只用**门槛口径**：把「必须做到多少营业额」摊到每平米。**保本坪效**＝不亏本的下限，**目标坪效**＝按基准回本期需要的水平；两个都由租金、人力、摊销反推，**不是本店营业额预测**'],
   ['保本日营业额', 'sec-6|sec-space',
     '一天至少卖多少钱才不亏。低于这个数就是在赔钱'],
   ['极限租金', 'sec-rentcap|sec-6',
-    '**保本那档**＝租金再高一分钱就开始亏；**目标回本那档**＝租金到这个数，就没法在目标月数内回本'],
+    '**保本那档**＝租金再高一分钱就开始亏；**基准回本那档**＝租金到这个数，就没法在基准月数内回本'],
   ['谈判锚点', 'sec-rentcap|sec-6',
     '谈租金的参考上限，**不是"砍到这个价就签"**——高于它，按常规经营预期就回不了本（压力下限另列，不是出价依据）'],
   ['租售比', 'sec-6|sec-ratio',
@@ -279,8 +333,7 @@ function isoNoticeHtml(notice) {
 }
 
 /** 把分段 key（如 yuecai_large）翻译成人话 */
-const CUISINE_LABEL = { yuecai: '粤菜', chaoshan: '潮汕', other: '其他菜系', snack: '小吃' }
-const SCALE_LABEL = { small: '小吃快餐（人均<60）', mid: '中端（人均 60–120）', large: '高端（人均>120）' }
+// CUISINE_LABEL / SCALE_LABEL 已抽到 report-labels.mjs（与看板共用，避免两处译名漂移）
 /**
  * 段名的「人均区间」是**推定**，不是实测。
  * 该段全部无人均数据时（有价率 0%），不能写成断言式「人均>120」——
@@ -303,8 +356,8 @@ const LEDGER_GLOSSARY = {
   rent_escalation_pct:    ['年租金递增', '每年房租涨多少', '租期累计现金'],
   renovation_cycle_years: ['翻新周期', '几年翻新一次', '租期内是否要重复投入'],
   renovation_cost:        ['单次翻新投入', '每次翻新花多少', '租期累计现金'],
-  target_payback_months:  ['目标回本周期', '希望几个月回本', '「建议租金」的锚点'],
-  目标回本周期:            ['目标回本周期', '希望几个月回本', '「建议租金」的锚点'],
+  target_payback_months:  ['回本基准周期', '行业普遍几个月回本', '「建议租金」的锚点'],
+  基准回本周期:            ['回本基准周期', '行业普遍几个月回本', '「建议租金」的锚点'],
 }
 
 // 决策人能自己去核实的项（合同、报价单、收款记录上看得见）；
@@ -313,8 +366,8 @@ const LEDGER_USER_CHECKABLE = new Set([
   'monthly_rent', 'initial_rent', 'initial_investment',
   'daily_revenue', 'monthly_labor', 'monthly_other_fixed',
   'term_years', 'rent_escalation_pct',
-  // 「目标回本周期」是决策人自己的期望值，不是内部规则——放第一层让他能改
-  'target_payback_months', '目标回本周期',
+  // 「回本基准周期」是行业实际观测中位（非目标设定）——放第一层让决策人看到并对齐
+  'target_payback_months', '回本基准周期',
 ])
 
 const ledgerGloss = (item) => LEDGER_GLOSSARY[item] || [item, '', '']
@@ -350,7 +403,14 @@ const segLabel = (key) => {
 /** 一句话结论：专业表述 + 人话 */
 function verdict(data) {
   const inner = data.rings?.[0] ?? {}
-  const count = Number(inner.inside ?? 0)
+  // 圈内同段竞品数（v2026-12-16）：inner.inside 是等时圈内【全品类】POI 数，
+  // 不能拿来判「同段竞品密度」。旧版把 59 个全品类 POI 说成「同段竞品很多」，
+  // 实测该点 iso 内同段仅 19 家。优先用引擎新字段 inside_same_type；
+  // 老 probe 没有该字段时退回 same_type_count（全扫描范围同段），并在文案里不称「圈内」。
+  const sameInRing = Number(inner.inside_same_type)
+  const hasSameInRing = Number.isFinite(sameInRing)
+  const count = hasSameInRing ? sameInRing : Number(inner.inside ?? 0)
+  const scopeLabel = hasSameInRing ? `${inner.label ?? '内圈'}内同段` : `${inner.label ?? '内圈'}内全部品类`
   const sameType = data.dedupe?.same_type_count ?? data.dedupe?.effective ?? 0
   const otherType = data.dedupe?.other_type_count ?? 0
   const nearest = inner.nearest?.[0]
@@ -366,11 +426,20 @@ function verdict(data) {
       : count >= 4
         ? '建议结合现场客流判断'
         : 'POI 数量少不等于没需求，也不代表机会大小；建议现场核实'
-  const line = `${inner.label ?? '内圈'}内 ${count} 家（${level}）`
+  const line = `${scopeLabel} ${count} 家（${level}）`
     + `${nearest ? `，最近一家 ${nearest.distance_m} 米（距离越近，客群重叠概率越高）` : ''}`
     + `——${plain}。`
-  const split = sameType + otherType > 0
-    ? `全扫描范围内同段直接竞品 ${sameType} 家、异段 ${otherType} 家（协同或弱竞争）；上句 ${count} 家为${inner.label ?? '内圈'}圈内数量，两者范围不同，不要相加。`
+  // 补一句口径说明：圈内全品类 POI 与同段数不是一回事，两个数并列给读者看。
+  const totalInRing = Number(inner.inside ?? 0)
+  const splitParts = []
+  if (sameType + otherType > 0) {
+    splitParts.push(`全扫描范围内同段直接竞品 ${sameType} 家、异段 ${otherType} 家（协同或弱竞争）`)
+  }
+  if (hasSameInRing && Number.isFinite(totalInRing) && totalInRing !== sameInRing) {
+    splitParts.push(`${inner.label ?? '内圈'}内全部品类 POI ${totalInRing} 家，其中同段 ${sameInRing} 家`)
+  }
+  const split = splitParts.length
+    ? `${splitParts.join('；')}。上句 ${count} 家为${hasSameInRing ? `${inner.label ?? '内圈'}内同段` : `${inner.label ?? '内圈'}圈内`}数量，与全扫描范围不同，不要相加。`
     : ''
   return { line, split, level }
 }
@@ -689,7 +758,7 @@ function financeSection(md) {
     payback_static_months: '回本·现金口径（月） —— 按实进账算，多久把本钱挣回来',
     accounting_payback_months: '回本·会计口径（月） —— 把折旧摊进去算，账面多久回本（更保守）',
     max_rent_breakeven: '极限租金·保本（元/月） —— 租金涨到这个数就刚好不赚不亏',
-    max_rent_target: '极限租金·目标回本（元/月） —— 租金到顶到多少，仍能在目标月数内回本',
+    max_rent_target: '极限租金·基准回本（元/月） —— 租金到顶到多少，仍能在基准月数内回本',
     max_rent_ratio: '极限租金占营业额 —— 租金吃掉营业额几成',
   }
   // 只渲染标量指标；payback_verdict 这类对象字段单独成表，不能塞进三档表里显示「—」
@@ -718,7 +787,7 @@ function financeSection(md) {
         out.push('> 保本日营业额 = 固定成本 × 成本乘数 ÷ (毛利率 − 税费率) ÷ 30；三档保本额因此**不相同**，差异全部来自成本乘数。', '')
       }
     }
-    // E3：params 目标回本（粤菜 36 月）与基准库的高端中餐中位（108.7，区间 90.7~131.1）差 3.0 倍，必须并列披露。
+    // E3：params 基准回本（粤菜 36 月）与基准库的高端中餐中位（108.7，区间 90.7~131.1）差 3.0 倍，必须并列披露。
 // 基准值一律从 probe.json 的 benchmark 节点取，禁止硬编码——51.7 那个数当时无法从交付物回溯，已删
     {
       const tgt = (f.rent_ceiling ?? {}).target_payback_months ?? (f.space_model ?? {}).target_payback_months
@@ -733,7 +802,7 @@ function financeSection(md) {
         // v2.10.73：业态名不再硬编码「高端中餐酒楼」（曾出现「火锅报告引用中餐酒楼基准」）；
         // 「差 0.6 倍」语义含糊（10.8/19），改成「目标是中位的 X 倍、比常态多要 Y%」。
         const extraPct = Math.round((tgt / bmMed - 1) * 100)
-        out.push(`> 📐 **两套标尺**：本报告用的「目标回本 ${tgt} 个月」来自业态参数库；`
+        out.push(`> 📐 **两套标尺**：本报告用的「基准回本 ${tgt} 个月」来自业态参数库（行业实际观测中位）；`
           + `行业基准库里「**${bmk.matched_format ?? '该业态'}**」的 ${benchScale().cities} 城回本中位是 **${bmMed} 个月**`
           + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，${benchScale().cities} 城估算值）` : '（${benchScale().cities} 城估算值）')
           + `。目标是中位的 **${ratioTxt} 倍**（比行业常态多要 **${extraPct}%** 的月数）`
@@ -759,10 +828,10 @@ function financeSection(md) {
   }
   const ceiling = f.rent_ceiling
   if (ceiling) {
-    out.push(`**极限租金反推（${scenLabel(ceiling.scenario)}档｜目标回本 ${ceiling.target_payback_months} 个月）**`, '')
+    out.push(`**极限租金反推（${scenLabel(ceiling.scenario)}档｜基准回本 ${ceiling.target_payback_months} 个月）**`, '')
     out.push('| 项 | 值 |', '| --- | --- |')
     out.push(`| 净利=0 时的租金上限 | ${num(ceiling.rent_ceiling_breakeven)} 元/月 |`)
-    out.push(`| 目标回本时的租金上限 | ${num(ceiling.rent_ceiling_at_target)} 元/月 |`)
+    out.push(`| 基准回本时的租金上限 | ${num(ceiling.rent_ceiling_at_target)} 元/月 |`)
     out.push(`| 当前租金 | ${num(ceiling.current_rent)} 元/月 |`)
     out.push(`| 按目标口径需降 | ${ceiling.above_ceiling_at_target > 0 ? `${num(ceiling.above_ceiling_at_target)} 元/月` : `无需降（空间 ${num(Math.abs(ceiling.above_ceiling_at_target))} 元/月）`} |`)
     out.push(`| 当前租金 vs 保本租金上限 | 当前 ${num(ceiling.current_rent)} 元/月，上限 ${num(ceiling.rent_ceiling_breakeven)} 元/月${ceiling.above_ceiling_at_breakeven > 0 ? `，**超出 ${num(ceiling.above_ceiling_at_breakeven)} 元/月 → 按现租金签订本项目为亏损**` : `，**距上限还有 ${num(Math.abs(ceiling.above_ceiling_at_breakeven))} 元/月空间**`} |`)
@@ -833,7 +902,7 @@ function financeSection(md) {
         + '拿压力测试值出价等于按最坏情况要价，谈不成。', '')
     out.push('| 项 | 值 |', '| --- | --- |')
     if (rec.anchor_unreachable) {
-      out.push(`| 谈判锚点 | **不可达**（即便零租金，${scenLabel(rec.based_on_scenario)}档也达不到目标回本） |`)
+      out.push(`| 谈判锚点 | **不可达**（即便零租金，${scenLabel(rec.based_on_scenario)}档也达不到基准回本） |`)
     } else {
       out.push(`| 谈判锚点 | ${num(rec.target_rent)} 元/月（取自${scenLabel(rec.based_on_scenario)}档） |`)
     }
@@ -870,8 +939,8 @@ function financeSection(md) {
     out.push(`**租期现金流（${lm.term_years} 年合同）**`, '')
     out.push('| 项 | 值 |', '| --- | --- |')
     out.push(`| 租金年递增 | ${(lm.rent_escalation_pct * 100).toFixed(1)}% |`)
-    out.push(`| 目标回本 | ${lm.suggested_target_payback_months} 个月（${lm.suggested_target_label}${lm.target_explicit ? '，本次调用方指定' : '，业态默认'}） |`)
-    out.push(`| 容纳目标回本所需租期 | ≥${lm.required_term_years} 年（按**目标** ${lm.suggested_target_payback_months} 个月 × 2，含回本后等长赚钱期） |`)
+    out.push(`| 基准回本 | ${lm.suggested_target_payback_months} 个月（${lm.suggested_target_label}${lm.target_explicit ? '，本次调用方指定' : '，业态默认'}） |`)
+    out.push(`| 容纳基准回本所需租期 | ≥${lm.required_term_years} 年（按**基准** ${lm.suggested_target_payback_months} 个月 × 2，含回本后等长赚钱期） |`)
     out.push(`| 翻新 | 每 ${lm.renovation_cycle_years} 年 ${num(lm.renovation_cost)} 元 |`)
     out.push(`| 租期内回本 | ${lm.payback_month > 0 ? `${lm.payback_month} 个月（${lm.payback_year} 年）` : '未回本'} → **${verdict}**（**现金流**口径，与上一行「目标口径」不同：目标 ${lm.suggested_target_payback_months} 个月，实际按当前收益是 ${lm.payback_month > 0 ? lm.payback_month + ' 个月' : '回不来'}） |`)
     out.push(`| 累计付租 | ${num(lm.total_rent_paid)} 元 |`)
@@ -1160,7 +1229,7 @@ export function buildReport(data, profile) {
   md.push('')
   md.push('## 参考判断（估算 · 仅供参考）', '')
   md.push(`**${v.line}**`, '')
-  md.push('> 依据：高德 POI 检索（腾讯交叉校验如启用）；「势力份额」是距离归属，不是营业额份额。'
+  md.push('> 依据：高德 POI 检索（腾讯交叉校验如启用）；「覆盖范围占比」是距离归属，不是营业额份额。'
     + '数据来源等级见第 7 节《哪些数是估算》。', '')
   md.push('> 边界：本报告提供数据参考，**不构成经营决策依据**；'
     + '是否进入请结合现场客流、租金与自身经营判断。', '')
@@ -1184,7 +1253,7 @@ export function buildReport(data, profile) {
   const _topList = inner.top ?? []
   const _tieMark = () => ""
   const _nTop = _topList.length
-  const _topTitle = _nTop > 20 ? '势力份额 Top20' : `势力份额（共 ${_nTop} 家）`
+  const _topTitle = _nTop > 20 ? '覆盖范围占比 Top20' : `覆盖范围占比（共 ${_nTop} 家）`
   if (_nTop === 0) {
     // 0 家时不打印空表头与「无数据」：直接给一句能读的结论
     const _sameType = data.dedupe?.same_type_count ?? 0
@@ -1200,6 +1269,7 @@ export function buildReport(data, profile) {
     md.push(`### ${inner.label ?? '内圈'}（${_topTitle}）`, '')
   md.push('> **「份额」是本系统自算的势力覆盖占比**：把圈内切成网格，每格归给最近的一家店，该店分到的格子数 ÷ 总格子数。')
   md.push('> 它衡量「这块地方谁离得最近」——**不是营业额份额，也不是市占率**。')
+  md.push('> 榜单按**全品类** POI 算（谁离得近谁拿格子），不只看同段；同段竞品数见「竞争分段」表。')
   md.push('> 列表里可能含紧邻圈外、但抢走了圈边网格的店，所以家数会略多于「圈内竞品」那个数。', '')
   // 左右两栏：Top1–10 ｜ Top11–20
   const _l = _topList.slice(0, 10)
@@ -1244,9 +1314,14 @@ export function buildReport(data, profile) {
       item.eligible_as_default ? '本次可作业务模型默认值' : '仅作校验，未用作默认值',
     ])
     if (marketRows.length === 0) {
+      // format_code 是引擎内部业态码（noodle / hotpot-small），不能直接印给客户。
+      // 有中文名就用中文名，没有就只说「该业态未命中」。
+      const fmtName = data.scene_label || data.benchmark?.matched_format || ''
       marketRows.push([
         'A 级市场数据',
-        market.city ? `${market.city} / ${market.format_code} 未命中` : '本次未匹配',
+        market.city
+          ? `${market.city} · ${fmtName ? `${fmtName} ` : '该业态'}未命中`
+          : '本次未匹配',
         '继续使用 B 级行业估算或 C 级模型参数',
       ])
     }
@@ -1352,13 +1427,18 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
           : _t3 >= 15 ? '较分散：头部优势弱，差异化空间较大'
             : '极度分散：没有真正的头部，谁都能切一块，但也谁都不占优'
       md.push('### 竞争集中度', '', '| 指标 | 值 |', '| --- | --- |')
-      md.push(`| 圈内竞品（主圈） | ${_n} 家 —— 你正常做生意的那个范围里有多少家竞品 |`)
-      md.push(`| Top1 势力份额 | ${_t[0].share_pct}%（${_t[0].name}） |`)
+      const _nSame = Number(inner.inside_same_type)
+      md.push(`| ${Number.isFinite(_nSame) ? '圈内同段竞品（主圈）' : '圈内 POI（主圈，全部品类）'} | ${Number.isFinite(_nSame) ? _nSame : _n} 家 —— 你正常做生意的那个范围里有多少家${Number.isFinite(_nSame) ? '同段' : '竞品'} |`)
+      // 全品类 POI 数与同段数并列给读者，避免两个口径混着看（v2026-12-16）
+      if (Number.isFinite(_nSame) && _n !== _nSame) {
+        md.push(`| 圈内全部品类 POI（主圈） | ${_n} 家 —— 含异段（协同或弱竞争），覆盖范围占比按全品类算 |`)
+      }
+      md.push(`| Top1 覆盖范围占比 | ${_t[0].share_pct}%（${_t[0].name}） |`)
       md.push(`| Top3 合计 | ${_t3}% |`)
       md.push(`| Top10 合计 | ${_t10}% |`)
-      if (_restN > 0) md.push(`| 榜单之外 ${_restN} 家瓜分 | ${Number((100 - _t10).toFixed(1))}% |`)
+      if (_restN > 0) md.push(`| 榜单之外 ${_restN} 家瓜分（全品类 POI） | ${Number((100 - _t10).toFixed(1))}% |`)
       md.push(`| 集中度判读 | **${_verdict}** |`)
-      md.push('', '> 势力份额＝圈内网格中该店为最近店的比例，不是营业额份额。占比高只说明「离得近」，不代表「卖得多」。', '')
+      md.push('', '> 覆盖范围占比＝圈内网格中该店为最近店的比例，不是营业额份额。占比高只说明「离得近」，不代表「卖得多」。', '')
     }
   }
   if (outer.distance_bands?.length) {
@@ -1430,8 +1510,8 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
         : comp.level === 'moderate' || comp.level === 'medium' ? '周围有对手，但还没到抢客的程度'
           : '附近没什么人跟你抢同一批客人'} |`)
     md.push(`| 圈内最近竞品（**全品类**） | ${comp.nearestName} ${comp.nearestM} m —— 距离上贴脸，但**是否同段对手要看上面的分段表**：贴脸只说明人流会从它门口过，不等于抢同一批客 |`)
-    md.push(`| Top1 势力份额 | ${comp.top1Name} ${comp.top1Pct}% —— 这块地盘它占了 ${comp.top1Pct}%（按"谁离得近"算，不是营业额） |`)
-    md.push(`| Top3 合计势力份额 | ${comp.top3Pct}% —— 前三名加起来占了 ${comp.top3Pct}% 的地盘，剩下的人分剩下的 |`)
+    md.push(`| Top1 覆盖范围占比 | ${comp.top1Name} ${comp.top1Pct}% —— 这块地盘它占了 ${comp.top1Pct}%（按"谁离得近"算，不是营业额） |`)
+    md.push(`| Top3 合计覆盖范围占比 | ${comp.top3Pct}% —— 前三名加起来占了 ${comp.top3Pct}% 的地盘，剩下的人分剩下的 |`)
     md.push(`| Voronoi 归属 | 本点位落在「${comp.centerCell}」的势力范围内 —— 这是**距离归属**不是营业额归属；它离得最近，不代表它跟你同段 |`, '')
     md.push('触发理由：', '')
     for (const r of comp.reasons) md.push(`- ${r}`)
@@ -1535,6 +1615,8 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
       + `${bm.as_of ? `｜数据期 ${bm.as_of}` : ''}`,
       '',
     )
+    // 基准可信度块（v2026-12-16 从看板移到完整报告，与相关数据相邻）
+    md.push(benchCredibility(bm, 'md'))
     if (bm.fallback_reason) md.push(`> 回落说明：${bm.fallback_reason}`, '')
     // v2.10.73 P0-5：营收为估算时，偏离%会被「本项目坪效 vs 基准行隐含坪效」两套口径污染
     //（本例 1,632 vs 2,400，差 32%），不能再给「⚠️ 偏高/偏低」的确定判定。
@@ -1692,7 +1774,7 @@ ${data.veto.major_risks.map((r) => `<tr><td>风险 ${esc(r.rule_id)}</td><td>${e
           roi: '年化 ROI',
           breakeven_revenue_daily: '保本日营业额（元）', payback_static_months: '回本·现金口径（月）',
           accounting_payback_months: '回本·会计口径（月）',
-          max_rent_breakeven: '极限租金·保本（元/月）', max_rent_target: '极限租金·目标回本（元/月）',
+          max_rent_breakeven: '极限租金·保本（元/月）', max_rent_target: '极限租金·基准回本（元/月）',
           max_rent_ratio: '极限租金占营业额',
         }
         const sfHtml = data.finance.scenario_factors
@@ -1722,10 +1804,10 @@ ${keys.map((key) => `<tr><td>${esc(metric[key] ?? key)}</td>${order.map((k) => {
           return `<td${neg}>${num(v)}</td>`
         }).join('')}</tr>`).join('')}</table>
 ${Array.isArray(data.finance.low_confidence_params) && data.finance.low_confidence_params.length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">⚠️ 低置信参数（${data.finance.low_confidence_params.length} 项）<span class="tt-body">低置信参数（<b>相关数值按【预估】看待，须现场核实</b>）：${esc(data.finance.low_confidence_params.join('、'))}</span></span></p>` : ''}
-${data.finance.rent_ceiling ? `<h3 id="sec-rentcap">极限租金反推（${esc(scenLabel(data.finance.rent_ceiling.scenario))}档｜目标回本 ${data.finance.rent_ceiling.target_payback_months} 个月）</h3>
+${data.finance.rent_ceiling && Number.isFinite(Number(data.finance.rent_ceiling.target_payback_months)) ? `<h3 id="sec-rentcap">极限租金反推（${esc(scenLabel(data.finance.rent_ceiling.scenario))}档｜基准回本 ${num(data.finance.rent_ceiling.target_payback_months)} 个月）</h3>
 <table class="kv"><tr><th>项</th><th>值</th></tr>
 <tr><td>净利=0 时的租金上限</td><td>${num(data.finance.rent_ceiling.rent_ceiling_breakeven)} 元/月</td></tr>
-<tr><td>目标回本时的租金上限</td><td>${num(data.finance.rent_ceiling.rent_ceiling_at_target)} 元/月</td></tr>
+<tr><td>基准回本时的租金上限</td><td>${num(data.finance.rent_ceiling.rent_ceiling_at_target)} 元/月</td></tr>
 <tr><td>当前租金</td><td>${num(data.finance.rent_ceiling.current_rent)} 元/月</td></tr>
 <tr><td>按目标口径需降</td><td>${data.finance.rent_ceiling.above_ceiling_at_target > 0 ? `${num(data.finance.rent_ceiling.above_ceiling_at_target)} 元/月` : `无需降（空间 ${num(Math.abs(data.finance.rent_ceiling.above_ceiling_at_target))} 元/月）`}</td></tr>
 <tr><td>当前租金 vs 保本租金上限</td><td>当前 ${num(data.finance.rent_ceiling.current_rent)} 元/月，上限 ${num(data.finance.rent_ceiling.rent_ceiling_breakeven)} 元/月${data.finance.rent_ceiling.above_ceiling_at_breakeven > 0 ? `，<b>超出 ${num(data.finance.rent_ceiling.above_ceiling_at_breakeven)} 元/月 → 按现租金签订本项目为亏损</b>` : `，<b>距上限还有 ${num(Math.abs(data.finance.rent_ceiling.above_ceiling_at_breakeven))} 元/月空间</b>`}</td></tr></table>` : ''}
@@ -1749,7 +1831,7 @@ ${(() => {
   if (typeof tgt !== 'number' || tgt <= 0 || bmMed === null) return ''
   const extraPctH = Math.round((tgt / bmMed - 1) * 100)
   return `<p style="color:var(--ink2);background:#f5f5f5;padding:8px 10px;border-left:3px solid #999;font-size:13px">`
-    + `📐 <b>两套标尺</b>：本报告用的「目标回本 ${tgt} 个月」来自业态参数库；`
+    + `📐 <b>两套标尺</b>：本报告用的「基准回本 ${tgt} 个月」来自业态参数库（行业实际观测中位）；`
     + `而行业基准库里「<b>${esc(bmkH.matched_format ?? '该业态')}</b>」的 ${benchScale().cities} 城回本中位是 <b>${bmMed} 个月</b>`
     + (bmMin !== null && bmMax !== null ? `（区间 ${bmMin}~${bmMax}，${benchScale().cities} 城估算值）` : '（${benchScale().cities} 城估算值）')
     + `。目标是中位的 <b>${ratioTxt} 倍</b>（比行业常态多要 <b>${extraPctH}%</b> 的月数）`
@@ -1772,7 +1854,7 @@ ${pvc && pvc.level !== pv.level ? `<tr><td>为什么两个数不一样</td><td>�
 ${data.finance.recommendation ? (() => {
   const rec = data.finance.recommendation
   const gapCell = rec.anchor_unreachable
-    ? '<b>不可达</b>（零租金也达不到目标回本）'
+    ? '<b>不可达</b>（零租金也达不到基准回本）'
     : rec.gap_to_target > 0
       ? `需降 ${num(rec.gap_to_target)} 元/月`
       : `<b>无需降</b>，尚有余量 ${num(Math.abs(rec.gap_to_target))} 元/月`
@@ -1783,7 +1865,7 @@ ${data.finance.recommendation ? (() => {
   return `<h3 id="sec-refcalc">参考测算值（估算 · 仅供参考）</h3>
 <p class="ttline"><span class="tt" tabindex="0">边界<span class="tt-body">边界：以下数字随输入变化，敏感度中标「会翻转」的参数需先实测；<b>不是出价建议</b>，谈多少由你决定。</span></span></p>
 <table class="kv"><tr><th>项</th><th>值</th></tr>
-<tr><td>谈判锚点</td><td>${rec.anchor_unreachable ? '<b>不可达</b>（即便零租金，压力测试档也达不到目标回本）' : `<b>${num(rec.target_rent)}</b> 元/月（取自${scenLabel(rec.based_on_scenario)}档）`}</td></tr>
+<tr><td>谈判锚点</td><td>${rec.anchor_unreachable ? '<b>不可达</b>（即便零租金，压力测试档也达不到基准回本）' : `<b>${num(rec.target_rent)}</b> 元/月（取自${scenLabel(rec.based_on_scenario)}档）`}</td></tr>
 <tr><td>保本红线</td><td>${num(rec.ceiling_rent)} 元/月</td></tr>
 ${typeof rec.target_rent_conservative === 'number' ? `<tr><td>压力下限（保守档）</td><td>锚点 ${num(rec.target_rent_conservative)} 元/月 ｜ 保本 ${num(rec.ceiling_rent_conservative)} 元/月 —— 「营收降 15% 且成本涨 5%」时的最坏情况，<b>不作为谈判出价</b></td></tr>` : ''}
 <tr><td>距锚点</td><td>${gapCell}</td></tr>
@@ -1892,21 +1974,30 @@ ${rest ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:v
     ? `<h3 id="sec-capture">截流定级与势力归属</h3><table>
 <tr><td>截流定级</td><td><b>${esc(comp.label)}</b>（${esc(comp.level)}）</td></tr>
 <tr><td>圈内最近竞品（<b>全品类</b>）</td><td>${esc(comp.nearestName)} ${comp.nearestM} m —— 距离上贴脸，但是否同段对手要看上面的分段表：贴脸只说明人流会从它门口过，不等于抢同一批客</td></tr>
-<tr><td>Top1 势力份额</td><td>${esc(comp.top1Name)} ${comp.top1Pct}%</td></tr>
-<tr><td>Top3 合计势力份额</td><td>${comp.top3Pct}%</td></tr>
+<tr><td>Top1 覆盖范围占比</td><td>${esc(comp.top1Name)} ${comp.top1Pct}%</td></tr>
+<tr><td>Top3 合计覆盖范围占比</td><td>${comp.top3Pct}%</td></tr>
 <tr><td>Voronoi 归属</td><td>本点位落在「${esc(comp.centerCell)}」的势力范围内</td></tr></table>
 <p style="color:var(--ink2)">${comp.reasons.map((r) => esc(r)).join('；')}</p>`
     : ''
 
   const leaseLm = data.finance?.lease_model
-  const leaseHtml = leaseLm
+  // 租期段依赖 6 个字段，任何一个缺失都会在模板里印成 undefined。
+  // 引擎在某些业态（capacity_mode=none 且没有租期参数）下不产出完整 lease_model，
+  // 所以这里要求字段齐备才渲染，缺就整段不出。
+  const leaseReady = leaseLm
+    && Number.isFinite(Number(leaseLm.term_years))
+    && Number.isFinite(Number(leaseLm.rent_escalation_pct))
+    && Number.isFinite(Number(leaseLm.renovation_cycle_years))
+    && Number.isFinite(Number(leaseLm.required_term_years))
+    && Number.isFinite(Number(leaseLm.suggested_target_payback_months))
+  const leaseHtml = leaseReady
     ? (() => {
         const verdict = { healthy: '回本充分', tight: '回本偏晚', fail: '租期内收不回投资' }[leaseLm.verdict] ?? leaseLm.verdict
         return `<h3 id="sec-lease">租期现金流（${leaseLm.term_years} 年合同）</h3>
 <table class="kv"><tr><th>项</th><th>值</th></tr>
 <tr><td>租金年递增</td><td>${(leaseLm.rent_escalation_pct * 100).toFixed(1)}%</td></tr>
 <tr><td>翻新</td><td>每 ${leaseLm.renovation_cycle_years} 年 ${num(leaseLm.renovation_cost)} 元</td></tr>
-<tr><td>容纳目标回本所需租期</td><td>≥${leaseLm.required_term_years} 年（按<b>目标</b> ${leaseLm.suggested_target_payback_months} 个月 × 2，含回本后等长赚钱期）</td></tr>
+<tr><td>容纳基准回本所需租期</td><td>≥${leaseLm.required_term_years} 年（按<b>基准</b> ${leaseLm.suggested_target_payback_months} 个月 × 2，含回本后等长赚钱期）</td></tr>
 <tr><td>租期内回本</td><td><b>${leaseLm.payback_month > 0 ? `${leaseLm.payback_month} 个月（${leaseLm.payback_year} 年）` : '未回本'}</b> → ${esc(verdict)}<br><span style="color:var(--ink3);font-size:13px">这是<b>现金流</b>口径，与上一行「目标口径」不同：目标 ${leaseLm.suggested_target_payback_months} 个月，按当前收益实际是 ${leaseLm.payback_month > 0 ? `${leaseLm.payback_month} 个月` : '租期内回不来'}</span></td></tr>
 <tr><td>累计付租</td><td>${num(leaseLm.total_rent_paid)} 元</td></tr>
 <tr><td>累计翻新</td><td>${num(leaseLm.total_renovation)} 元</td></tr>
@@ -2028,7 +2119,7 @@ ${(() => {
 ${spLm.breakeven_customers_daily >= 0 ? `<tr><td>保本客单量</td><td>${spLm.breakeven_customers_daily} 单/日</td></tr>` : ''}</table>
 ${(spLm.not_evaluated_items ?? []).length > 0 ? `<p><b>未计算项及原因</b>（营业额为坪效基准估算，非实测）：${(spLm.not_evaluated_items ?? []).map((it) => esc(it.item) + '—' + esc(it.reason)).join('；')}。填入实测营业额后重算。</p>` : ''}
 ${(spLm.defaults_used ?? []).length > 0 ? `<p class="ttline"><span class="tt" tabindex="0">空间模型缺省系数（${spLm.defaults_used.length} 项）<span class="tt-body">空间模型缺省系数：${esc(spLm.defaults_used.join('、'))}</span></span></p>` : ''}
-${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`).join('')}`
+${(spLm.warnings ?? []).map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`).join('')}`
     : (spaceNoneHtml || spacePerSqmHtml || (spLm ? `<h3 id="sec-space">空间容量</h3><p style="color:var(--ink3)">未计算（${esc(spLm.note)}）</p>` : ''))
 
   const bmRows = data.benchmark?.matched ? data.benchmark : null
@@ -2072,6 +2163,7 @@ ${spLm.warnings.map((w) => `<p style="color:var(--danger)">⚠️ ${esc(w)}</p>`
 <p>数据来源：<b>${esc(bmRows.source_grade ?? 'B')} 级</b>｜${esc(bmRows.source_label ?? '行业基准估算库')}｜范围 ${esc(bmRows.scope ?? 'citywide')}${Number(bmRows.sample_n) > 0 ? `｜最大样本 n=${bmRows.sample_n}` : ''}${bmRows.as_of ? `｜数据期 ${esc(bmRows.as_of)}` : ''}</p>
 <p style="color:var(--ink3);font-size:13px">回落说明：${esc(bmRows.fallback_reason ?? '')}</p>
 <p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城｜该业态 ${benchScale().cities} 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）</p>
+${benchCredibility(bmRows, 'html')}
 <table><tr><th>指标</th><th>本项目</th><th>行业基准</th><th>偏离</th><th>判定</th></tr>
 ${body}${unitRow}</table>
 ${estNote}${dualNote}
@@ -2137,7 +2229,9 @@ ${spaceSensRows.length > 0 ? `<h3 id="sec-sens-space">空间侧敏感度：各�
 ${spaceSensRows.map((s) => `<tr><td>${esc(s.param)}</td><td>${s.seats_low}</td><td>${s.seats_base}</td><td>${s.seats_high}</td><td>${num(s.revenue_low)}</td><td>${num(s.revenue_base)}</td><td>${num(s.revenue_high)}</td><td>${s.conclusion_flips ? '<b style="color:var(--danger)">会翻转</b>' : '不变'}</td></tr>`).join('')}</table>` : ''}`
     : ''
 
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>选址报告 · ${esc(data.address)}</title>
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>选址报告 · ${esc(data.address)}</title>
 <style>
 :root{
   --ink:#1f2328; --ink2:#5f6368; --ink3:#9aa0a6; --line:#e8eaed;
@@ -2147,7 +2241,7 @@ ${spaceSensRows.map((s) => `<tr><td>${esc(s.param)}</td><td>${s.seats_low}</td><
   --info-bg:#e8f0fe;   --info-bd:#1565c0;   --info-ink:#0f4c9c;
   --danger:#c62828;    --ink-strong:#2f3944;
 }
-body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;max-width:1100px;margin:28px auto;padding:0 20px;color:var(--ink);line-height:1.75;font-size:14px}
+body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;max-width:1100px;margin:28px auto;padding:0 20px;color:var(--ink);line-height:1.75;font-size:14px;position:relative}
 h1{font-size:22px;color:#111;border-bottom:1px solid var(--line);padding-bottom:12px;letter-spacing:.2px}
 h2{font-size:18px;margin-top:34px;color:#111;border-left:3px solid #94a3b8;padding-left:10px;letter-spacing:.2px}
 h3{font-size:16px;margin:22px 0 6px;color:var(--ink-strong);font-weight:600}
@@ -2218,11 +2312,16 @@ blockquote{background:var(--note-bg);border-left:3px solid var(--note-bd);margin
 .weak{color:var(--ink3)}
 .sec{color:var(--ink2)}
 iframe{width:100%;height:520px;border:1px solid #ddd;margin:10px 0}
-.toolbar{position:fixed;right:18px;top:18px;display:flex;gap:8px;align-items:center;z-index:99}
+/* 保存入口统一在顶栏（由 report-dashboard 注入的 #rpt-topbar 提供）：
+   「存为 PDF / 另存为 / 怎么发」三个按钮都在顶栏右侧，两个视图共用同一位置。
+   这里的 .toolbar 只作为**无看板时的兜底**（例如报告被单独嵌入某个页面、
+   顶栏不存在时仍能操作）。有顶栏时由 html.has-topbar 隐藏。 */
+.toolbar{position:fixed;right:18px;top:108px;display:flex;gap:8px;align-items:center;z-index:30}
+html.has-topbar .toolbar{display:none !important}
 .toolbar button{border:1px solid #1565c0;background:#1565c0;color:#fff;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px}
 .toolbar button.ghost{background:#fff;color:#1565c0}
 .toolbar button:hover{opacity:.88}
-.savehint{position:fixed;right:18px;top:58px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:12px 14px;max-width:320px;font-size:12px;color:#444;line-height:1.6;display:none;z-index:99}
+.savehint{position:fixed;right:18px;top:152px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:12px 14px;max-width:320px;font-size:12px;color:#444;line-height:1.6;display:none;z-index:99}
 .savehint b{color:#1565c0}
 .savehint code{background:#f2f4f7;padding:1px 5px;border-radius:3px;font-size:12px}
 button{padding:7px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;cursor:pointer}
@@ -2286,10 +2385,29 @@ button{padding:7px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;
   .staticmap svg{width:100%;height:auto}
   #glback{left:12px;bottom:12px}
 }
+/* 手机竖屏（微信内置浏览器）：正文页信息密度高，窄屏压留白而不是压字号。
+   表格改成「容器内横向滚动」而不是换行压扁 —— 财务表列多，压实了数字会串行。 */
+@media (max-width:520px){
+  body{padding:12px 10px 40px;font-size:14px}
+  h1{font-size:19px}
+  h2{font-size:16px;margin-top:22px}
+  h3{font-size:14px}
+  .toolbar{gap:6px;padding:8px 0}
+  .toolbar button{font-size:12px;padding:6px 10px}
+  table{font-size:12.5px}
+  th,td{padding:6px 7px}
+  /* 宽表横向滚动，保住每一列可读（财务表 3~6 列，压扁会串行） */
+  table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table thead,table tbody{display:table;width:100%;min-width:400px}
+  .concl{font-size:13.5px}
+  .tip{padding:10px 12px;font-size:12.5px}
+  pre,code{font-size:11.5px;word-break:break-all}
+  .sharecols{grid-template-columns:1fr}
+}
 </style></head><body>
 <div class="toolbar">
   <button onclick="window.print()">🖨 存为 PDF</button>
-  <button class="ghost" onclick="__saveHtml()">💾 下载这份报告</button>
+  <button class="ghost" onclick="__saveHtml()">💾 另存为</button>
   <button class="ghost" onclick="document.getElementById('savehint').style.display='block'">? 怎么发</button>
 </div>
 <div class="savehint" id="savehint">
@@ -2306,7 +2424,7 @@ button{padding:7px 14px;border:1px solid #ccc;background:#fff;border-radius:6px;
      商用场景下抬头带工具名不合适，故整行删除。需要时可在报告页脚自行加回。 -->
 <p>业态档案：<b>${esc(profile?.name ?? '未指定')}</b>${data.site_mode === 'area' ? '' : `｜坐标 ${data.center?.lat?.toFixed(6)}, ${data.center?.lng?.toFixed(6)}`}｜${esc(now)}</p>
 ${isoNoticeHtml(data.isochrone_notice)}
-<details class="disclaimer" open style="margin:14px 0;border:1px solid #e0b4b4;border-radius:6px;background:#fff8f8">
+<details class="disclaimer" style="margin:14px 0;border:1px solid #e0b4b4;border-radius:6px;background:#fff8f8">
 <summary style="cursor:pointer;padding:10px 14px;font-weight:600;color:#8a2f2f">⚠️ 重要声明（请先读这一段再用本报告）</summary>
 <div style="padding:0 14px 12px;font-size:13px;line-height:1.75;color:var(--ink2)">
 ${DISCLAIMER_LINES.map((l) => `<p style="margin:0 0 8px">${esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>`).join('')}
@@ -2344,7 +2462,7 @@ ${data._staticMapSvg
       <span style="color:var(--ink3)">圈内没对手≠没需求，但也意味着没有同行在附近验证过这条需求。</span>
     </div>`
       }
-      return `<div style="font-weight:600;font-size:13px;margin:0 0 4px">${esc((data.rings?.[0]?.label) ?? '内圈')} · ${top.length > 20 ? '势力份额 Top20' : `势力份额（共 ${top.length} 家）`}</div>
+      return `<div style="font-weight:600;font-size:13px;margin:0 0 4px">${esc((data.rings?.[0]?.label) ?? '内圈')} · ${top.length > 20 ? '覆盖范围占比 Top20' : `覆盖范围占比（共 ${top.length} 家）`}</div>
     <div style="font-size:12px;color:var(--ink3);margin:0 0 8px;line-height:1.5">份额＝圈内网格中该店为最近店的比例，<b>不是营业额份额</b>。</div>`
     })()}
     ${(() => {
@@ -2435,16 +2553,20 @@ ${(() => {
   else if (t3 >= 30) verdict = '中度集中：有头部但没垄断，还有切入口'
   else if (t3 >= 15) verdict = '较分散：头部优势弱，差异化空间较大'
   else verdict = '极度分散：没有真正的头部，谁都能切一块，但也谁都不占优'
+  const insideSame = Number(data.rings?.[0]?.inside_same_type)
   const rows = [
-    ['圈内竞品（主圈）', `${insideN} 家`],
-    ['Top1 势力份额', `${top[0].share_pct}%（${esc(top[0].name)}）`],
+    [Number.isFinite(insideSame) ? '圈内同段竞品（主圈）' : '圈内 POI（主圈，全部品类）', `${Number.isFinite(insideSame) ? insideSame : insideN} 家`],
+    Number.isFinite(insideSame) && insideN !== insideSame
+      ? ['圈内全部品类 POI（主圈）', `${insideN} 家（含异段，覆盖范围占比按全品类算）`]
+      : null,
+    ['Top1 覆盖范围占比', `${top[0].share_pct}%（${esc(top[0].name)}）`],
     ['Top3 合计', `${t3}%`],
     ['Top10 合计', `${top10}%`],
-    restN > 0 ? [`榜单之外 ${restN} 家瓜分`, `${restShare}%`] : null,
+    restN > 0 ? [`榜单之外 ${restN} 家瓜分（全品类 POI）`, `${restShare}%`] : null,
     ['集中度判读', `<b>${verdict}</b>`],
   ].filter(Boolean)
   return `<h3 id="sec-conc">竞争集中度</h3><table class="kv">${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
-<p style="color:var(--ink2);font-size:12px;margin:6px 0 0">势力份额＝圈内网格中该店为最近店的比例，不是营业额份额。占比高只说明「离得近」，不代表「卖得多」。<br>列表可能含紧邻圈外、但抢走了圈边网格的店，所以家数会略多于「圈内竞品」那个数。</p>`
+<p style="color:var(--ink2);font-size:12px;margin:6px 0 0">覆盖范围占比＝圈内网格中该店为最近店的比例，不是营业额份额。占比高只说明「离得近」，不代表「卖得多」。<br>榜单按全品类 POI 算（谁离得近谁拿格子），不只看同段；同段竞品数见「竞争分段」表。<br>列表可能含紧邻圈外、但抢走了圈边网格的店，所以家数会略多于「圈内竞品」那个数。</p>`
 })()}
 ${outer.distance_bands?.length ? `<h3>${esc(outer.label ?? '外圈')}（不报份额，只报距离带${outer.source === 'cloud' ? ' · 云端真实路网' : (outer.source === 'valhalla' || outer.source === 'osrm') ? ' · 本地路网' : ' · 直线估算【估算】'}）</h3><table><tr><th>距离带</th><th>家数</th></tr>${outer.distance_bands.map((b) => `<tr><td>${esc(b.label)}</td><td>${b.count}</td></tr>`).join('')}</table>` : ''}
 ${compHtml}
@@ -2519,6 +2641,22 @@ function __saveHtml(){
     var clone = document.documentElement.cloneNode(true);
     var hint = clone.querySelector('#savehint');
     if(hint) hint.style.display = 'none';
+    /* 剥掉看板相关的东西：正文视图另存时不需要
+       · ECharts 库（1 MB，正文没有图表）
+       · 看板 DOM 与图表配置（不剥会存出两份内容、体积翻倍）
+       · 顶栏切换器与另存按钮（静态文件里点了也没用） */
+    var drop = clone.querySelectorAll('#view-dash, #rpt-topbar .sw, #btn-save');
+    for(var i=0;i<drop.length;i++) drop[i].remove();
+    var repView = clone.querySelector('#view-report');
+    if(repView) repView.hidden = false;
+    var scripts = clone.querySelectorAll('script');
+    for(var j=0;j<scripts.length;j++){
+      // 只删看板挂载脚本（含 echarts / CHART_OPTIONS / __setView），
+      // 正文自己的地图缩放脚本要留着
+      var t = scripts[j].textContent || '';
+      if(t.indexOf('echarts') >= 0 || t.indexOf('CHART_OPTIONS') >= 0
+         || t.indexOf('__setView') >= 0) scripts[j].remove();
+    }
     var html = '<!DOCTYPE html>' + clone.outerHTML;
     var blob = new Blob([html], {type:'text/html;charset=utf-8'});
     var a = document.createElement('a');
@@ -2527,7 +2665,7 @@ function __saveHtml(){
     a.download = name + '.html';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
-  }catch(e){ alert('下载失败：' + e.message + '；可改用 Ctrl+S 另存为'); }
+  }catch(e){ alert('另存失败：' + e.message + '；可改用 Ctrl+S'); }
 }
 (function(){
   var svg = document.querySelector('.staticmap svg');
@@ -2646,7 +2784,13 @@ function __saveHtml(){
 </script>
 </body></html>`
 
-  return { markdown, html }
+  // 看板视图：同一份 data 的另一种排布（KPI 卡 + 图 + 表），与正文同一份 HTML，
+  // 顶部切换。渲染层不做再计算，所有数字仍来自引擎输出。
+  // DISCLAIMER_LINES 一并传入，保证两个视图的声明文字同源，不会各写一套而漂移。
+  const htmlOut = attachDashboard(html, data, profile, {
+    esc, num, n2, scenLabel, roundHalfUp, disclaimerLines: DISCLAIMER_LINES,
+  })
+  return { markdown, html: htmlOut }
 }
 
 /** 多方案对比 */
@@ -2684,7 +2828,9 @@ export function buildCompare(results, profile) {
   md.push('')
   md.push('> 排序逻辑：同段竞品越少越靠前；同分时比较最近竞品距离与地铁距离。仅为初筛排序，最终决策需结合租金与硬件条件。')
 
-  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>多方案对比</title>
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>多方案对比</title>
 <style>body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;max-width:1100px;margin:28px auto;padding:0 20px}
 h1{font-size:22px}table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
 td,th{border:1px solid #e8eaed;padding:7px 12px;text-align:left;vertical-align:top;line-height:1.55}th{background:#f8f9fa;font-weight:600}

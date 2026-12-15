@@ -250,15 +250,21 @@ async function runOne(address, surveyPath) {
   if (hasRent) probeArgs.push('--dual-source')
   if (!reusedProbe) run(`② 采集与分析（${address}）`, 'guangzhou-probe.mjs', probeArgs)
 
-  const jsons = readdirSync(OUT)
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => ({ f, t: statSync(new URL(f, OUT)).mtimeMs }))
-    .sort((a, b) => b.t - a.t)
-  if (jsons.length === 0) {
-    console.error('❌ 没找到 probe 输出')
-    process.exit(1)
+  // --reuse 时直接钉住刚复制的那份，不要靠 mtime 扫描 out 根目录：
+  // out/ 里堆着历史 reuse 临时文件（58 个），mtime 比本次新就会被选中，
+  // 把别的点位数据写进本目录（实测 huntun-望京SOHO 被 large-yuecai 覆盖）。
+  let latest = reusedProbe
+  if (!latest) {
+    const jsons = readdirSync(OUT)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => ({ f, t: statSync(new URL(f, OUT)).mtimeMs }))
+      .sort((a, b) => b.t - a.t)
+    if (jsons.length === 0) {
+      console.error('❌ 没找到 probe 输出')
+      process.exit(1)
+    }
+    latest = jsons[0].f
   }
-  const latest = jsons[0].f
   // 输出目录必须带点位标识，否则同一业态换个地址就会覆盖上一份报告
   const addrSlug = String(address)
     .replace(/[（(].*?[)）]/g, '')
@@ -274,13 +280,21 @@ async function runOne(address, surveyPath) {
     .replace(/[\\/]+/g, '-')
     .replace(/[:*?"<>|]/g, '')
     .trim() || slug
-  const briefName = `${addrSlug}-${_shortLabel}`
+  // --out-name：显式指定输出目录名。历史目录（如 huntun-望京SOHO）与
+  // 「地址-品类」推导名不一致，--reuse 重建时按推导名落盘会新建重复目录
+  // 或覆盖别的点位（三元里大道501号 → 正佳广场-市井小火锅）。
+  const outNameArg = args.get('out-name')
+  const briefName = outNameArg || `${addrSlug}-${_shortLabel}`
   const dir = new URL(`${briefName}/`, OUT)
   mkdirSync(dir, { recursive: true })
   const probeCopy = new URL('probe.json', dir)
   copyFileSync(toPath(new URL(latest, OUT)), toPath(probeCopy))
   const reviewSrc = new URL(latest.replace(/\.json$/, '-review.csv'), OUT)
   if (existsSync(toPath(reviewSrc))) copyFileSync(toPath(reviewSrc), toPath(new URL('segments-review.csv', dir)))
+  // --reuse 的临时副本用完即删，避免 out/ 根目录越堆越多
+  if (reusedProbe && latest === reusedProbe) {
+    try { rmSync(toPath(new URL(latest, OUT)), { force: true }) } catch { /* 删不掉不影响结果 */ }
+  }
   console.log(`\n📁 归档：${toPath(dir)}`)
 
   const data = JSON.parse(readFileSync(toPath(probeCopy), 'utf8'))
@@ -590,7 +604,7 @@ async function runOne(address, surveyPath) {
               return Object.keys(spaceRaw).length > 0 ? { space: spaceRaw } : {}
             })()),
             ...(termVal !== undefined ? { lease: { term_years: termVal } } : {}),
-            // 目标回本周期按业态默认（粤菜 36 / 茶楼 27）；
+            // 基准回本周期按业态默认（粤菜 36 / 茶楼 27）；
             // 做「只换业态」的对照测试时，用调研表显式锁定它，避免业态差异混进锚点
             ...(() => {
               const tp = numField('target_payback_months')
@@ -779,10 +793,10 @@ function conclusionLine(data) {
   const parts = []
   const rent = data.finance?.recommendation
   if (rent) {
-    // 锚点为负 / 引擎标了 anchor_unreachable → 说明「零租金也达不到目标回本」，
+    // 锚点为负 / 引擎标了 anchor_unreachable → 说明「零租金也达不到基准回本」，
     // 此时报一个负数「建议锚点」会被下游读成「出价 -10062 元」，必须换成定性描述。
     const unreachable = rent.anchor_unreachable === true || Number(rent.target_rent) <= 0
-    if (unreachable) parts.push('锚点不可达（零租金仍达不到目标回本）')
+    if (unreachable) parts.push('锚点不可达（零租金仍达不到基准回本）')
     else parts.push(`锚点 ${Math.round(rent.target_rent).toLocaleString('zh-CN')} 元/月`)
     const gap = Math.round(rent.gap_to_target)
     // 不可达时「距租金需降」无意义（降到 0 也不达标），一并抑制
@@ -856,6 +870,20 @@ if (batch) {
       console.log((d.stdout ?? '').split('\n')
         .filter((l) => l.includes('仅 MD') || l.includes('仅 HTML'))
         .map((l) => '      ' + l.trim()).join('\n'))
+    }
+    // 看板成品审查：结构配对 / 数据与 probe 一致 / 排版 / 数值自洽。
+    // 退出码 1 只在有 ❌ 级问题时；⚠️ 级不中断（历史 out/ 里的旧报告可能有告警）。
+    const a = spawnSync(process.execPath, [scriptPath('audit-dashboard.mjs'), dirPath], {
+      encoding: 'utf-8', errors: 'replace',
+    })
+    console.log(`   ${a.status === 0 ? '✅' : '⚠️'} 看板成品审查（结构 / 数据 / 排版 / 自洽）`)
+    {
+      const lines = (a.stdout ?? '').split('\n')
+      const summary = lines.find((l) => l.includes('检查 ') && l.includes('项'))
+      if (summary) console.log(`      ${summary.trim()}`)
+      if (a.status !== 0) {
+        console.log(lines.filter((l) => /^\s*\[/.test(l)).map((l) => '      ' + l.trim()).join('\n'))
+      }
     }
   }
 }

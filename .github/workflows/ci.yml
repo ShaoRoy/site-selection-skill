@@ -73,6 +73,21 @@ jobs:
       - name: 空间参数自洽门禁（19 条规则 · 强制阻断）
         run: python tools/check-space-params.py --enforce
 
+      # 基准来源分层三份数据一致性（v2026-12-15）：
+      # ① benchmarks.json 行级 source_tier/data_quality/anchored（Python 侧读）
+      # ② dsh/benchmark-data.ts 的 BENCH_PROVENANCE（TS 侧读，22 键业态级映射）
+      # ③ data/benchmark-provenance.json 映射表（规则源）
+      # 三者漂移会让渲染与审计给出不同判定。parity 测试只比财务字段，不覆盖这四字段。
+      # 另校验 _payback_reference 的 bm_format 能命中 benchmarks format（步骤 3 依赖）。
+      - name: 基准来源分层一致性
+        run: node tools/check-benchmark-provenance.mjs
+
+      # 业态物理约束（v2026-12-15）：daily_customers 是输入，坪效/回本/租售比是结果。
+      # 反推翻台 = 日客 × 堂食占比 ÷ 座位，与 space-presets.turn × 0.6 的告警线比对。
+      # 四档：ok / near_warn(<20%) / below_warn(20-40%) / far_below(>=40%)。
+      - name: 业态物理约束校验
+        run: node tools/check-format-constraints.mjs
+
       - name: 基准库与参数文件为合法 JSON
         run: python tools/ci-json-valid.py
 
@@ -96,6 +111,9 @@ jobs:
       # 全部用本地 fixture，不碰网络。13 项。
       - name: 渲染链冒烟（32 项，不联网）
         run: node tools/test-tools-smoke.mjs
+
+      - name: 看板审查器自检（4 项，不联网）
+        run: node tools/audit-dashboard.mjs --self-test
 
       - name: 等时圈坐标与插值（16 项，不联网）
         run: node tools/test-isochrone.mjs

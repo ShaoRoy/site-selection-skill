@@ -50,12 +50,19 @@ const STEPS = [
   { name: 'WorldPop 坐标换算', cmd: ['python', 'tools/test-worldpop.py'], slow: true },
   { name: '业态规则可加载', cmd: ['python', 'scripts/site_core.py', 'formats'] },
   { name: '空间参数自洽门禁（19 条）', cmd: ['python', 'tools/check-space-params.py', '--enforce'] },
+  // 基准来源分层三份数据（benchmarks 行级 / TS BENCH_PROVENANCE / 映射表）的一致性；
+  // 另校验 _payback_reference 的 bm_format 能命中 benchmarks format（步骤 3 三口径并列依赖它）
+  { name: '基准来源分层一致性', cmd: ['node', 'tools/check-benchmark-provenance.mjs'] },
+  // 业态物理约束校验：日客数 × 堂食占比 ÷ 座位 = 反推翻台 vs 告警线（turn × 0.6）。
+  // 告警线是项目内部阈值（space-presets._risk_grade_note），非外部锚点。
+  { name: '业态物理约束校验', cmd: ['node', 'tools/check-format-constraints.mjs'] },
   { name: '基准库与参数文件为合法 JSON', cmd: ['python', 'tools/ci-json-valid.py'] },
   { name: '调研表 CSV 解析（12 例）', cmd: ['node', 'tools/test-survey-csv.mjs'] },
   // 财务口径回归与多城市支持已抽成独立脚本，CI 与本脚本共用同一份
   { name: '财务口径回归（关键数字）', cmd: ['python', 'tools/ci-finance-regression.py'], ciKey: '财务口径回归' },
   { name: '多城市支持（无数据不兜底）', cmd: ['python', 'tools/ci-multicity.py'], ciKey: '多城市支持' },
   { name: '渲染链冒烟（32 项）', cmd: ['node', 'tools/test-tools-smoke.mjs'] },
+  { name: '看板审查器自检（4 项）', cmd: ['node', 'tools/audit-dashboard.mjs', '--self-test'] },
   { name: '等时圈坐标与插值（16 项）', cmd: ['node', 'tools/test-isochrone.mjs'] },
   { name: '本地数据位结构校验', cmd: ['node', 'tools/local-data.mjs', '--check'] },
   { name: 'TS 市场数据生成文件新鲜度', cmd: ['node', 'tools/build-market-data.mjs', '--check'] },

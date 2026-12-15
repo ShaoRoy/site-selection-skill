@@ -11,7 +11,7 @@
 - **全链路可审计**：结论、证据、财务逐层附公式与代入值，附录列字段来源；缺省值与估算值进《待确认的假设》台账。
 - **纯 Python 计算内核**：`scripts/site_core.py` 只用标准库，6 个核心工具零第三方依赖；Node / TypeScript 只承担 HTML 渲染与 DSH 原生插件。
 - **多宿主接入**：三种装法共用同一套引擎与口径——WorkBuddy 导入技能包；DeepSeek Harness 走 `install.ps1` + 原生插件；Claude Code / claude.ai 按 Agent Skills 目录规范安装（见 [INSTALL-CLAUDE.md](INSTALL-CLAUDE.md)）；其余 Agent 有 shell 即可直接调 `scripts/*.py`。
-- **13 组门禁 + 25 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
+- **13 组门禁 + 28 步 CI**：每次 push 全跑，不设 `continue-on-error`、不设 `|| true`；2 条缺 GDAL 的用例显式跳过，不计入通过数。
 
 **适用人群**
 
@@ -284,8 +284,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.79.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，48 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.79.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，237 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.80.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，48 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.80.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，262 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -305,7 +305,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.79.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.80.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -349,7 +349,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.79.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.80.zip，不要自己打包
 ```
 
 
@@ -627,7 +627,7 @@ python scripts/export-geojson.py --probe probe.json --out gis --crs wgs84
 
 ### CI 流程
 
-CI 共 25 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
+CI 共 28 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job），每次 push 必跑；**不设 `continue-on-error`、不设 `|| true`**，任一步非零即整次失败。
 
 ### 跨引擎契约校验
 
@@ -639,7 +639,7 @@ CI 共 25 个检查步骤（`.github/workflows/ci.yml`，含独立契约 job）�
 
 > 想自己验一遍：`npm test` 跑快速段（文本 + 32 项渲染冒烟 + 393 项契约，约 4 秒）。
 > **注意**：契约段（`test-parity.mjs`）需要本机已装 `@deepseek-ai/dsh-tools` 运行时；干净解压的源码包里没有它，会以退出码 1 结束并提示缺依赖——这属于环境前置条件，不是测试失败。
-> 完整门禁以 `.github/workflows/ci.yml` 为准：25 个检查步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
+> 完整门禁以 `.github/workflows/ci.yml` 为准：28 个检查步骤逐条照跑（两条装依赖步骤可跳过，按本机已装处理）。
 
 
 ## 附录：目录结构 · 跨城市适配 · 报告说明
@@ -692,15 +692,19 @@ site-selection-skill/
 │   ├── README.md         # 字段说明与示例
 │   ├── _template.json    # 城市数据模板（不计入计算）
 │   └── guangzhou.json    # 示例城市（已脱敏，不参与计算）
-├── tools/                # 54 个 Node / Python 工具（采集、渲染、门禁、测试）
+├── tools/                # 75 个 Node / Python 工具（采集、渲染、门禁、测试）
 │   ├── report.mjs           # 唯一报告渲染器（MD + 自包含 HTML）
+│   ├── report-labels.mjs    # 中文译名表（正文与看板共用）
+│   ├── report-dashboard/    # 数据看板视图（按区块分文件：index/css/model/charts + kpi…src）
+│   ├── vendor/echarts.min.js # ECharts 5.5.1（内联进报告，零外链的代价是 +1 MB）
+│   ├── audit-dashboard.mjs  # 看板成品审查（结构/数据/图表/排版/自洽；--self-test 自检）
 │   ├── run-site.mjs         # 全流程编排器
 │   ├── guangzhou-probe.mjs  # 竞品采集（双源 + 缓存 + 等时圈）
-│   ├── preflight-ci.mjs     # 本地预演 CI 全部 22 步
+│   ├── preflight-ci.mjs     # 本地预演 CI 全部 28 步
 │   ├── audit-formulas.mjs   # 93 项公式独立反算
 │   ├── ci-*.py              # CI 内联断言（与 ci.yml 共用同一份）
 │   └── test-*.mjs / check-*.mjs / check-*.py
-├── docs/                 # 文档（19 篇）
+├── docs/                 # 文档（22 篇）
 │   ├── FEATURES.md
 │   ├── GRID.md
 │   ├── COMPLIANCE-CHECKLIST.md
@@ -773,7 +777,7 @@ site-selection-skill/
 
 <table>
 <tr>
-<td width="50%"><img width="100%" alt="地图与竞品排名" src="assets/report-01-map-competitors.jpg" /><br/><sub><b>地图与竞品排名</b>：等时圈多边形 + 势力份额 Top20（网格 Voronoi，不是营业额份额）</sub></td>
+<td width="50%"><img width="100%" alt="地图与竞品排名" src="assets/report-01-map-competitors.jpg" /><br/><sub><b>地图与竞品排名</b>：等时圈多边形 + 覆盖范围占比 Top20（网格 Voronoi，不是营业额份额）</sub></td>
 <td width="50%"><img width="100%" alt="竞争集中度与截流定级" src="assets/report-02-concentration.jpg" /><br/><sub><b>竞争集中度</b>：Top1/Top3/Top10 合计占比 + 截流定级 + Voronoi 势力归属</sub></td>
 </tr>
 <tr>
@@ -790,7 +794,7 @@ site-selection-skill/
 |---|---|
 | **结论** | 一句话事实概述 + 支撑数字（**只陈述推断，不输出裁决性判词**）；下方附**术语白话速查表** |
 | **数据质量** | 原始/去重/剔除条数、双源覆盖率、**数据源模式（单源还是双源）** |
-| **竞品分布** | 势力份额 Top20（上限 20 家，不足按实际家数）、截流两轴、三级分层 |
+| **竞品分布** | 覆盖范围占比 Top20（上限 20 家，不足按实际家数）、截流两轴、三级分层 |
 | **交通可达** | 最近地铁、停车场 |
 | **需求侧** | POI 代理指标 + WorldPop 人口交叉校验 |
 | **场地核查** | 待核实清单（**提醒，不裁决**） |
@@ -850,4 +854,3 @@ The "Powered by site-selection-skill" mark on the HTML report is a friendly attr
   <br />
   <strong>Keywords</strong>: site selection · store location · location analysis · trade area analysis · geomarketing · POI analysis · GIS · Python · unit economics · AI agent skill · auditable computation
 </p>
-

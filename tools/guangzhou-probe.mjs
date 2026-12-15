@@ -26,7 +26,7 @@ import { clampToRadius } from './isochrone.mjs'
 // 注意：category_pattern 匹配的是**平台类目字段**（高德 type / 腾讯 category），不是店名。
 // 品牌词（茶颜悦色/海底捞/广州酒家）必须放 keyword 检索，不能放白名单。
 // 商圈口径（用户行业经验）：步行 10 分钟 ≈ 一个商圈的极限，再远就是另一个商圈——餐饮只跑步行圈
-/** 势力份额榜长度：报告里 W1–W10 + W11–W20 两段展示 */
+/** 覆盖范围占比榜长度：报告里 W1–W10 + W11–W20 两段展示 */
 const TOP_N = 20
 
 const SCENES = {
@@ -607,6 +607,10 @@ for (const ring of rings) {
   const mLngD = 111320 * Math.cos((center.lat * Math.PI) / 180)
   const distOf = (p) => Math.round(Math.hypot((p.lng - center.lng) * mLngD, (p.lat - center.lat) * mLatD))
   const insidePois = dedupe.kept.filter((p) => (iso ? pointInRing(p.lng, p.lat, iso) : distOf(p) <= ringRadius))
+  // 圈内「同段」竞品数：insideCount 是全品类 POI 数，报告里曾被误标成「同段竞品」。
+  // 用 poisFinal（已按人均重判分段并重算 same_type）而不是 dedupe.kept，避免两套口径。
+  const insideSameCount = poisFinal.filter((p) => p.same_type
+    && (iso ? pointInRing(p.lng, p.lat, iso) : distOf(p) <= ringRadius)).length
 
   if (isPrimaryRing) {
     top = result.voronoi.slice(0, TOP_N)
@@ -623,7 +627,7 @@ for (const ring of rings) {
           let best
           let bestD = Infinity
           // 只在「圈内店」之间分配格子。用全部 kept 会让圈外店抢走圈边网格，
-          // 造成地图上点在圈外、却算进「内圈势力份额」的怪象（2026-11-09 修）
+          // 造成地图上点在圈外、却算进「内圈覆盖范围占比」的怪象（2026-11-09 修）
           for (const poi of insidePois) {
             const dx = (poi.lng - lng) * mLngD
             const dy = (poi.lat - lat) * mLatD
@@ -667,6 +671,7 @@ for (const ring of rings) {
         - ((x2 - center.lng) * mLngIso) * ((y - center.lat) * mLatIso)
     }, 0) / 2) / 1e6).toFixed(2)) : Number((result.coverage.total_area_sqm / 1000000).toFixed(2)),
     inside: insideCount,
+    inside_same_type: insideSameCount,
     inside_circle: inside.length,
     source,
     iso,
@@ -693,7 +698,7 @@ for (const ring of rings) {
   if (result.isochrone.straight_radius_m >= radius * 0.95) {
     console.log(`  ⚠️ 圈层半径接近采集上限（${radius}m）→ 该圈内竞品可能不全，需扩大采集半径或拆扫描`)
   }
-  console.log(`  圈内竞品 ${insideCount} 家${iso ? `（按路网多边形；按直线圆算是 ${inside.length} 家）` : ''}`)
+  console.log(`  圈内 POI ${insideCount} 家（其中同段 ${insideSameCount} 家）${iso ? `（按路网多边形；按直线圆算是 ${inside.length} 家）` : ''}`)
   console.log(`  最近：${inside.slice(0, 3).map((r) => `${r.name}(${r.distance_m}m)`).join('、') || '无'}`)
   if (isPrimaryRing) {
     console.log(`  份额 Top3：${top.slice(0, 3).map((v) => `${v.name} ${v.share_pct}%`).join('｜') || '无'}`)
@@ -780,7 +785,11 @@ writeFileSync(
   dumpFile,
   JSON.stringify(
     {
+      // scene 保留档案 slug（程序标识，run-site 靠它做后续判断）；
+      // scene_label 单独存人类可读名，供单独跑 report.mjs（不带 --profile）
+      // 时抬头显示 —— 否则会印出 hotpot-small 这类机器标识。
       scene: profile ? profileArg : sceneKey,
+      scene_label: profile?.name ?? '',
       address,
       center,
       scan_radius: radius,

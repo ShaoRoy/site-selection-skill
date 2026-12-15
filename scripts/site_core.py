@@ -76,6 +76,11 @@ SCENARIOS = {"base": (1.0, 1.0), "pessimistic": (0.85, 1.05), "optimistic": (1.1
 PARAM_KEYS = ["daily_revenue", "gross_margin", "monthly_rent", "monthly_labor",
               "monthly_other_fixed", "initial_investment", "tax_rate", "amortization_months"]
 POLICY_KEYS = {"tax_rate", "amortization_months"}
+# 物理上不可能为 0 或负数的参数。用户填 0 通常表示「没这项」或「还没查」，
+# 不是「成本精确为零」—— 遇到非正值一律按「未提供」处理，回落业态默认值并披露。
+# monthly_other_fixed 不在此列：物业费/水电杂费确实可能由房东承担，精确为 0 合法。
+POSITIVE_ONLY_PARAMS = {"daily_revenue", "monthly_rent", "monthly_labor",
+                        "initial_investment", "gross_margin"}
 GENERIC_DEFAULTS = {"daily_revenue": 8000, "gross_margin": 0.25, "monthly_rent": 25000,
                     "monthly_labor": 18000, "monthly_other_fixed": 6000,
                     "initial_investment": 350000, "tax_rate": 0.045, "amortization_months": 60}
@@ -481,7 +486,7 @@ def compute_scenario(p, key, target):
 
 
 def target_revenue_daily(p, target):
-    """按目标回本期反推「日营业额要做到多少」，与 TS 引擎同一条式子。
+    """按基准回本期反推「日营业额要做到多少」，与 TS 引擎同一条式子。
 
         月营业额 ×（毛利率 − 税率）= 月固定成本 + 月摊销 + 投资 ÷ 回本月
 
@@ -558,7 +563,7 @@ def simulate_lease(p, area, lease, target, code, target_explicit):
     return {
         "term_years": term, "rent_escalation_pct": r2(esc, 4), "renovation_cycle_years": cycle,
         "renovation_cost": r2(reno), "base_rent": r2(base_rent),
-        # 报告里「目标回本 X 个月（某业态，业态默认）」这两格之前是 undefined——
+        # 报告里「基准回本 X 个月（某业态，业态默认）」这两格之前是 undefined——
         # Python 侧没输出建议值，只有 TS 输出。补上，避免客户看到 "undefined 个月"。
         "suggested_target_payback_months": suggested,
         "suggested_target_label": suggested_label,
@@ -1169,6 +1174,12 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
             v = None
         if v is None:
             defaulted.append(k)
+        elif k in POSITIVE_ONLY_PARAMS and v <= 0:
+            # 物理上不可能为 0 或负数 → 按「未提供」处理，回落业态默认值并披露。
+            # 用户填 0 通常表示「没这项」或「还没查」，不是「成本精确为零」。
+            # 放行会算出荒唐结论：实测茶饮店 monthly_other_fixed=0 且 avg_ticket=0，
+            # 营收 24 万 / 投入 10 万 → 回本 1 个月、年 ROI 1146%。
+            defaulted.append(k)
         else:
             p[k] = v
     if overrides.get("tax_rate") is not None:
@@ -1286,8 +1297,8 @@ def finance(params_raw, area=None, lease=None, space=None, target=None, catchmen
         {"group": "财务", "metric": "回本（现金·月）", "formula": "初始投入 ÷ 现金净流", "substituted": f"{p['initial_investment']} ÷ {base['monthly_cash_flow']}", "result": str(base["payback_static_months"])},
         {"group": "财务", "metric": "回本（会计·月）", "formula": "初始投入 ÷ 会计净利", "substituted": f"{p['initial_investment']} ÷ {base['net_profit']}", "result": str(base["accounting_payback_months"])},
         {"group": "租金", "metric": "极限租金·保本", "formula": "(毛利 − 税费) ÷ 成本因子 − 人力 − 其他", "substituted": "见上", "result": str(base["max_rent_breakeven"])},
-        {"group": "租金", "metric": "极限租金·目标回本", "formula": "(毛利 − 税费 − 投入÷目标月数) ÷ 成本因子 − 人力 − 其他", "substituted": f"目标 {target} 月", "result": str(base["max_rent_target"])},
-        {"group": "租金", "metric": "建议锚点", "formula": "基准档的极限租金·目标回本（保守档另列作压力下限，不参与取值）", "substituted": f"基准档 {tgt_rents['base']:.2f}；保守档 {tgt_rents['pessimistic']:.2f} 仅作压力下限，不参与取值", "result": str(target_rent)},
+        {"group": "租金", "metric": "极限租金·基准回本", "formula": "(毛利 − 税费 − 投入÷目标月数) ÷ 成本因子 − 人力 − 其他", "substituted": f"目标 {target} 月", "result": str(base["max_rent_target"])},
+        {"group": "租金", "metric": "建议锚点", "formula": "基准档的极限租金·基准回本（保守档另列作压力下限，不参与取值）", "substituted": f"基准档 {tgt_rents['base']:.2f}；保守档 {tgt_rents['pessimistic']:.2f} 仅作压力下限，不参与取值", "result": str(target_rent)},
         {"group": "租金", "metric": "租售比", "formula": "月租金 ÷ 月营业额", "substituted": f"{p['monthly_rent']} ÷ {r2(rev)}", "result": f"{r2(cur_ratio*100,1)}%"},
     ]
 
@@ -1655,6 +1666,12 @@ def benchmark(city, fmt, **kw):
     return {"matched": True, "city": city, "matched_format": best, "sample_size": len(allrows),
             "payback_median": med, "payback_min": pbs[0] if pbs else 0, "payback_max": pbs[-1] if pbs else 0,
             "benchmark": effective, "compares": compares,
+            # 基准来源分层（v2026-12-15 步骤 1）：行级字段随 effective 带上来，
+            # 这里再提到顶层，与 TS 侧 BenchmarkResult 对称。
+            "source_tier": effective.get("source_tier", "project_estimate"),
+            "source_ref": effective.get("source_ref", ""),
+            "data_quality": effective.get("data_quality", "base_ok"),
+            "anchored": effective.get("anchored", False),
             "source_grade": grade, "source_label": source_label, "scope": scope,
             "sample_n": sample_n, "as_of": as_of, "fallback_reason": fallback_reason,
             "market_data_version": market_data_version,

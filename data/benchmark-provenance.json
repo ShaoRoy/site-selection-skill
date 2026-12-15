@@ -1,0 +1,383 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-12-15",
+  "_doc": "业态 → 基准来源分层映射。打标脚本与报告渲染层只读这张表，不解析 benchmarks.json 的 note 自由文本。benchmarks.json 的 6174 行本身不改值，只按本表追加 source_tier / source_ref / data_quality 三个字段。",
+  "_why": "benchmarks.json 的 data_basis_note 已如实写明「1 列行业基数 × 城市系数缩放得到的估算值」，但那是文件级定性，不是记录级。本表把定性拆成两条正交的轴：①source_tier = 这个数从哪来；②data_quality = 这个数的量级对不对。两者必须分开——茶饮的基数量级对（base_ok）但来源是估算，太二的来源是券商模型（broker_model）但基数量级错（base_error）。",
+  "source_tiers": {
+    "association": {
+      "label": "协会统计",
+      "desc": "协会年度调查统计的基数",
+      "trust": "最高——可直接作行业对标锚点",
+      "instances": "CCFA×毕马威便利店、中国饭店协会餐饮净利率"
+    },
+    "listed_company": {
+      "label": "上市公司披露",
+      "desc": "直接来自上市公司定期报告/公告的一手披露值，不经券商量化换算",
+      "trust": "高——口径明确可复算",
+      "instances": "老百姓药房坪效 37 元/㎡/天（若补药店业态）"
+    },
+    "broker_model": {
+      "label": "券商单店模型",
+      "desc": "券商基于上市公司数据做的单店测算模型（非一手披露）",
+      "trust": "方向可信、样本偏乐观——可作参照，不作主基准",
+      "instances": "太二/海底捞/九毛九派生行（招商证券 2022）、瑞幸 9.3–11.2 月"
+    },
+    "project_estimate": {
+      "label": "项目估算",
+      "desc": "1 列行业基数 × 城市系数缩放，无外部直接来源",
+      "trust": "低——只看偏离方向，不作绝对水位",
+      "instances": "绝大多数（缩放生成的行）"
+    }
+  },
+  "data_quality": {
+    "_doc": "量级判定。判据：与该业态有出处的外部坪效锚点比对，取双向差距倍数（≥1）。无外部锚点时按坪效绝对值兜底判定。",
+    "base_ok": {
+      "label": "量级吻合",
+      "criteria": "与外部锚点差距 < 2 倍；无外部锚点时按坪效 ≥ 20 元/㎡/天（项目内部阈值，非外部统计值）兜底",
+      "disclosure": "有锚点时可直接对标；无锚点时只表示项目内部量级自洽",
+      "_anchored_split": "base_ok 必须按 anchored 字段拆两行呈现，见 _anchored_note",
+      "anchored_true": {
+        "label": "外部锚点验证",
+        "disclosure": "可与外部基准直接对标",
+        "count_formats": 10,
+        "instances": "便利店、鲜果茶饮、新式茶饮、平价茶饮、面馆/粉面"
+      },
+      "anchored_false": {
+        "label": "仅内部自洽",
+        "disclosure": "无外部对照，只看项目内偏离，不作绝对水位",
+        "count_formats": 4,
+        "count_default": "100+（落 _default 的业态全部）"
+      }
+    },
+    "base_suspect": {
+      "label": "量级可疑",
+      "criteria": "差距 2–5 倍",
+      "disclosure": "该业态日客数可能低估，坪效仅供参考；结论需现场客流实测校核"
+    },
+    "base_error": {
+      "label": "量级错误",
+      "criteria": "与外部锚点差距 > 5 倍，或坪效 < 20 元/㎡/天。注意：20 元/㎡/天是**项目内部阈值**（低于此连餐饮物理下限都到不了），不是外部统计值，不得当成有出处的锚点传播。",
+      "disclosure": "该业态基准不可靠，连偏离方向都不可信；报告中该行对标结论应标注不可用"
+    }
+  },
+  "_scaled_note": "所有 source_tier = association 的行，其数值仍是「协会基数 × 城市系数缩放」，不是纯协会实测。报告分层说明块必须带上这句限定，否则 association 标签会制造新的误读（把缩放后的估算当成 CCFA 原值）。",
+  "formats": {
+    "便利店": {
+      "source_tier": "association",
+      "source_ref": "CCFA×毕马威《2026中国便利店发展报告》（坪效 55.1 元/㎡/天、房租 5.6%、净利率 2.7%、日均销售 4,453 元）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目广州行坪效 55.08 vs CCFA 55.1，差 1.00 倍，精确吻合",
+      "anchored": true,
+      "anchor": "CCFA 2025 坪效 55.1 元/㎡/天",
+      "gap_decomposition": {
+        "_doc": "项目值 60.6 月 vs CCFA 反推 112.0 月的差距归因（逐项验证，因营收一致，差距 100% 来自净利率）",
+        "revenue_multiple": 1,
+        "investment_multiple": 1,
+        "net_margin_multiple": 1.85,
+        "payback_multiple": 1.85,
+        "rent_ratio_multiple": 6.5,
+        "conclusion": "营收端吻合（坪效 55.08 vs CCFA 55.1），投资额一致（40 万），回本差 1.85 倍**完全等于**净利率差 1.85 倍。房租占比 36.3% 是另一处独立偏差（6.5 倍），但它不进入净利率差距的归因——两者是同一个「成本被低估」问题的两个侧面。",
+        "ccfa_benchmark_rps": 55.1,
+        "ccfa_benchmark_net_margin": 0.027,
+        "ccfa_benchmark_area_sqm": 80,
+        "ccfa_source": "CCFA×毕马威《2026中国便利店发展报告》",
+        "derivation_template": "坪效 {rps} 元/㎡/天 × {area}㎡ × 30 天 = {ccfa_revenue} 元/月营收（本报告基准行 {project_revenue} 万{rev_match}）；× 净利率 {margin}% = {ccfa_np} 元/月净利；初始投资 {invest} 万 ÷ {ccfa_np} = {ccfa_payback} 月",
+        "boundary_template": "本对照仅解释 {project_payback} 与 {ccfa_payback} 的差异来源，不修改 benchmarks.json 的 {project_payback}，不将 {ccfa_payback} 作为替代基准。两数均为各自假设下的结果，差异 {payback_multiple} 倍来自{diff_source}。",
+        "contradiction_template": "本项目房租占比 {rent_ratio}%（CCFA 口径 {ccfa_rent_ratio}%），按街铺基准 {street_rent} 元/㎡/天重算后净利率会升到 {recalc_nm}%（CCFA {margin}% 的 {recalc_mult} 倍）——房租偏贵的店不该有这么高的净利率，说明人工与其他成本项同样被低估。成本结构是整体偏离，不是单点 rent 偏贵。注意：{recalc_nm}% 是「房租修正后、其他成本不变」的假设值，用于揭示成本结构偏离，不代表该点位实际净利率。",
+        "ccfa_rent_ratio": 0.056,
+        "difference_breakdown_template": [
+          {
+            "item": "净利率",
+            "project": "{net_margin_pct}",
+            "ccfa": "{ccfa_nm_pct}",
+            "ratio": "{net_margin_multiple}",
+            "role": "进归因链，解释回本差距"
+          },
+          {
+            "item": "房租占比",
+            "project": "{rent_ratio_pct}",
+            "ccfa": "{ccfa_rent_pct}",
+            "ratio": "{rent_ratio_multiple}",
+            "role": "独立偏差，不进归因"
+          },
+          {
+            "item": "店型",
+            "project": "{area}㎡",
+            "ccfa": "{ccfa_area}㎡ 社区店",
+            "ratio": null,
+            "role": "口径差异，非误差"
+          }
+        ],
+        "ccfa_reference_area_sqm": 30,
+        "conclusion_template": "营收端{rev_match_desc}（项目坪效 {project_rps} vs CCFA {rps}）；投资基数（反推与项目共用）= {invest} 万，非差异来源；回本差 {payback_multiple} 倍，其中净利率差 {net_margin_multiple} 倍{rev_factor_note}。房租占比 {rent_ratio}% 是另一处独立偏差（{rent_ratio_multiple} 倍），不进入回本差距的归因——两者是同一个「成本被低估」问题的两个侧面。"
+      },
+      "rent_assumption_template": "项目月租 {rent} 万 ÷ {area}㎡ = {rent_per_sqm} 元/㎡/月，是该城街铺基准 {street_rent} 元/㎡/天的 {rent_multiplier} 倍。但这不是唯一问题：把房租按街铺基准重算后（{rent_at_street} 万，省 {rent_saved} 万），净利率反而升到 {recalc_nm}%（CCFA {margin}% 的 {recalc_mult} 倍）——房租偏贵的店不该有这么高的净利率，说明人工与其他成本项同样被低估。成本结构是整体偏离，不是单点 rent 偏贵。"
+    },
+    "便利店(连锁)": {
+      "source_tier": "association",
+      "source_ref": "同上（连锁品牌档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "坪效同标准档；投资 58 万 vs 40 万导致回本 87.9 vs 60.6 月",
+      "anchored": true,
+      "anchor": "CCFA 2025 坪效 55.1 元/㎡/天",
+      "gap_decomposition": {
+        "_doc": "项目值 87.9 月 vs CCFA 反推 162.4 月的差距归因（逐项验证，因营收一致，差距 100% 来自净利率）",
+        "revenue_multiple": 1,
+        "investment_multiple": 1,
+        "net_margin_multiple": 1.85,
+        "payback_multiple": 1.85,
+        "rent_ratio_multiple": 6.5,
+        "conclusion": "营收端吻合（坪效 55.08 vs CCFA 55.1），投资额一致（40 万），回本差 1.85 倍**完全等于**净利率差 1.85 倍。房租占比 36.3% 是另一处独立偏差（6.5 倍），但它不进入净利率差距的归因——两者是同一个「成本被低估」问题的两个侧面。",
+        "ccfa_benchmark_rps": 55.1,
+        "ccfa_benchmark_net_margin": 0.027,
+        "ccfa_benchmark_area_sqm": 80,
+        "ccfa_source": "CCFA×毕马威《2026中国便利店发展报告》",
+        "derivation_template": "坪效 {rps} 元/㎡/天 × {area}㎡ × 30 天 = {ccfa_revenue} 元/月营收（本报告基准行 {project_revenue} 万{rev_match}）；× 净利率 {margin}% = {ccfa_np} 元/月净利；初始投资 {invest} 万 ÷ {ccfa_np} = {ccfa_payback} 月",
+        "boundary_template": "本对照仅解释 {project_payback} 与 {ccfa_payback} 的差异来源，不修改 benchmarks.json 的 {project_payback}，不将 {ccfa_payback} 作为替代基准。两数均为各自假设下的结果，差异 {payback_multiple} 倍来自{diff_source}。",
+        "contradiction_template": "本项目房租占比 {rent_ratio}%（CCFA 口径 {ccfa_rent_ratio}%），按街铺基准 {street_rent} 元/㎡/天重算后净利率会升到 {recalc_nm}%（CCFA {margin}% 的 {recalc_mult} 倍）——房租偏贵的店不该有这么高的净利率，说明人工与其他成本项同样被低估。成本结构是整体偏离，不是单点 rent 偏贵。注意：{recalc_nm}% 是「房租修正后、其他成本不变」的假设值，用于揭示成本结构偏离，不代表该点位实际净利率。",
+        "ccfa_rent_ratio": 0.056,
+        "difference_breakdown_template": [
+          {
+            "item": "净利率",
+            "project": "{net_margin_pct}",
+            "ccfa": "{ccfa_nm_pct}",
+            "ratio": "{net_margin_multiple}",
+            "role": "进归因链，解释回本差距"
+          },
+          {
+            "item": "房租占比",
+            "project": "{rent_ratio_pct}",
+            "ccfa": "{ccfa_rent_pct}",
+            "ratio": "{rent_ratio_multiple}",
+            "role": "独立偏差，不进归因"
+          },
+          {
+            "item": "店型",
+            "project": "{area}㎡",
+            "ccfa": "{ccfa_area}㎡ 社区店",
+            "ratio": null,
+            "role": "口径差异，非误差"
+          }
+        ],
+        "ccfa_reference_area_sqm": 30,
+        "conclusion_template": "营收端{rev_match_desc}（项目坪效 {project_rps} vs CCFA {rps}）；投资基数（反推与项目共用）= {invest} 万，非差异来源；回本差 {payback_multiple} 倍，其中净利率差 {net_margin_multiple} 倍{rev_factor_note}。房租占比 {rent_ratio}% 是另一处独立偏差（{rent_ratio_multiple} 倍），不进入回本差距的归因——两者是同一个「成本被低估」问题的两个侧面。"
+      },
+      "rent_assumption_template": "项目月租 {rent} 万 ÷ {area}㎡ = {rent_per_sqm} 元/㎡/月，是该城街铺基准 {street_rent} 元/㎡/天的 {rent_multiplier} 倍。但这不是唯一问题：把房租按街铺基准重算后（{rent_at_street} 万，省 {rent_saved} 万），净利率反而升到 {recalc_nm}%（CCFA {margin}% 的 {recalc_mult} 倍）——房租偏贵的店不该有这么高的净利率，说明人工与其他成本项同样被低估。成本结构是整体偏离，不是单点 rent 偏贵。"
+    },
+    "平价茶饮(蜜雪冰城型)": {
+      "source_tier": "broker_model",
+      "source_ref": "券商/第三方单店模型（蜜雪日均坪效 91 元/㎡/天）；payback 13–16 月为头部品牌口径",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目坪效 120.0 vs 蜜雪 91，差 1.32 倍，量级吻合",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "蜜雪日均坪效 91 元/㎡/天"
+    },
+    "平价茶饮(蜜雪冰城型)(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "蜜雪日均坪效 91 元/㎡/天"
+    },
+    "新式茶饮(霸王茶姬/茶百道)": {
+      "source_tier": "broker_model",
+      "source_ref": "券商单店模型（茶百道日均坪效 132 元/㎡/天）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目坪效 112.5 vs 茶百道 132，差 1.17 倍",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "茶百道日均坪效 132 元/㎡/天"
+    },
+    "新式茶饮(霸王茶姬/茶百道)(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "茶百道日均坪效 132 元/㎡/天"
+    },
+    "鲜果茶饮": {
+      "source_tier": "broker_model",
+      "source_ref": "券商单店模型（古茗日均坪效 114 元/㎡/天）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目坪效 112.5 vs 古茗 114，差 1.01 倍",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "古茗日均坪效 114 元/㎡/天"
+    },
+    "鲜果茶饮(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "古茗日均坪效 114 元/㎡/天"
+    },
+    "高端直营茶饮(奈雪型)": {
+      "source_tier": "broker_model",
+      "source_ref": "券商单店模型（茶饮头部 91–132 元/㎡/天区间上沿）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目 120㎡ 坪效落在头部品牌区间内，但样本偏乐观",
+      "rent_assumption_multiplier": null,
+      "anchored": false
+    },
+    "高端直营茶饮(奈雪型)(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": false
+    },
+    "瑞幸/库迪咖啡联营": {
+      "source_tier": "broker_model",
+      "source_ref": "招商证券单店模型（投资回收期 9.3–11.2 月、纯租金占比 8.2%–8.5%）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "回本 36.5 月是广泛样本中位，与券商 9.3–11.2 月（头部品牌极限）差 3.3–4 倍，属口径差异不是数据错误；报告须并列披露",
+      "rent_assumption_multiplier": null,
+      "anchored": false
+    },
+    "瑞幸/库迪咖啡联营(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": false
+    },
+    "酸菜鱼专门店(太二型)": {
+      "source_tier": "broker_model",
+      "source_ref": "招商证券 2022 单店模型（太二 250㎡：日 354 人 × 客单 80 → 月营收 85 万 → 坪效 113 元/㎡/天）",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "daily_customers 31.9 vs 太二实测 354，差 11.1 倍；项目坪效 17.3 vs 113，差 6.54 倍。基数本身错了一个量级，不是城市系数缩放能解释的。该业态的对标结论（回本、坪效、房租占比）均不可用，报告中必须明确标注。",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "酸菜鱼专门店(太二型)(连锁)": {
+      "source_tier": "broker_model",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "同标准档：daily_customers 基数错了一个量级",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "中式正餐(川湘粤家常)": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数（净利率参照中国饭店协会 2026 抽样 3–8%）",
+      "scaled": true,
+      "data_quality": "base_suspect",
+      "quality_note": "项目坪效 30.0 vs 行业锚点 60（连锁 68 / 单体 52 取中），差 2.00 倍。处于可疑区间下沿，方向可能仍有效但需现场客流校核。",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "中式正餐(川湘粤家常)(连锁)": {
+      "source_tier": "project_estimate",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_suspect",
+      "quality_note": "同标准档",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "面馆/粉面": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "quality_note": "项目坪效 29.9 vs 单体餐饮 52，差 1.74 倍，量级吻合",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "单体餐饮 52 元/㎡/天"
+    },
+    "面馆/粉面(连锁)": {
+      "source_tier": "project_estimate",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_ok",
+      "rent_assumption_multiplier": null,
+      "anchored": true,
+      "anchor": "单体餐饮 52 元/㎡/天"
+    },
+    "轻食/沙拉健康餐": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "项目坪效 14.0 元/㎡/天，低于餐饮物理下限 20；日客 21.0 人（60㎡ 店）明显不合理。该业态对标结论不可用。",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "轻食/沙拉健康餐(连锁)": {
+      "source_tier": "project_estimate",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "同标准档",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "武汉热干面": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数（北京行为用户提供调研表实测，非缩放）",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "项目坪效 14.2 元/㎡/天，低于餐饮物理下限 20；日客数与真实热干面档口量级不符。注意：北京行来自用户实测调研表，不受此缺陷影响。",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "武汉热干面(连锁)": {
+      "source_tier": "project_estimate",
+      "source_ref": "同上（连锁档）",
+      "scaled": true,
+      "data_quality": "base_error",
+      "quality_note": "同标准档",
+      "rent_assumption_multiplier": null,
+      "anchored": null
+    },
+    "烤鱼店(探鱼/江边城外)": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数缩放",
+      "scaled": true,
+      "data_quality": "base_suspect",
+      "anchored": null,
+      "quality_note": "物理约束校验：反推翻台 1.76 vs 告警线 2.10（差 16%）。接近告警但未达数量级错误，可能来自外带比例/区域差异/座位密度假设偏差。坪效与日客数仅供参考，建议现场客流校核。"
+    },
+    "烤鱼店(探鱼/江边城外)(连锁)": {
+      "source_tier": "project_estimate",
+      "source_ref": "底稿 Excel 基数 × 城市系数缩放",
+      "scaled": true,
+      "data_quality": "base_suspect",
+      "anchored": null,
+      "quality_note": "物理约束校验：反推翻台 1.76 vs 告警线 2.10（差 16%）。接近告警但未达数量级错误，可能来自外带比例/区域差异/座位密度假设偏差。坪效与日客数仅供参考，建议现场客流校核。"
+    }
+  },
+  "_default": {
+    "source_tier": "project_estimate",
+    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
+    "scaled": true,
+    "data_quality": "base_ok",
+    "quality_note": "无外部坪效锚点可比对，按项目内部量级自洽性通过（坪效 ≥ 20 元/㎡/天）；量级未经外部验证",
+    "rent_assumption_multiplier": null,
+    "anchored": false
+  },
+  "_known_limits": [
+    "本表只覆盖广州 standard 档能查到外部锚点的 7 个业态（加连锁档共 15 个 format 键）；其余 100+ 业态落 _default。",
+    "base_ok 不等于实测：无锚点业态的 base_ok 只表示「项目内部量级自洽」，不是外部验证通过。",
+    "所有行（含 association）都是「基数 × 城市系数缩放」，例外仅北京三业态（热干面/小笼包/馄饨）来自用户实测调研表，但它们当前也被标成项目估算——待后续细分。",
+    "rent_assumption_multiplier 目前只有便利店有值（1.67），其余业态的单方租金是否偏高未逐一核查。"
+  ]
+}

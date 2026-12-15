@@ -1,3 +1,82 @@
+## 2.10.80
+
+**基准来源分层 + 租金红线图/基准可信度块修正 + 看板去重。**
+
+### 基准来源分层（新增）
+
+- `data/benchmark-provenance.json`（22+2 键）定义四档 `source_tier`、三档 `data_quality`、
+  `anchored`；`benchmarks.json` 行级补齐对应字段。
+- `dsh/benchmark-data.ts` 新增 `BENCH_PROVENANCE`（TS 侧读取）。
+- 新增门禁 `tools/check-benchmark-provenance.mjs`：校验映射表 / benchmarks 行级 /
+  TS 常量三处一致（parity 测试只比财务字段，不覆盖这四个字段）。
+- 报告新增「本次基准的可信度」块：判定 / 来源层级 / 影响范围 / 锚点 / 四档口径 /
+  覆盖率声明。样式按完整报告惯例（`h3` + `table.kv` + `ttline` 悬停层），
+  判定值用 ✅/⚠️/⛔ 前缀，不再用看板那套圆角 tag 胶囊。
+- `docs/benchmark-provenance.md` 新增第七节「外部数据源分层与引用纪律」。
+
+### 业态参数
+
+- **租售比分档 B**：21 个正餐/火锅业态健康线 `0.15` / 警戒线 `0.20`（confidence medium），
+  快餐保持 `0.10–0.12` / `0.15–0.18`。
+- TS 侧 `rentRatioLineFor()` 改读 `SPACE_PRESETS.rules`（删掉硬编码表），parity 393/393。
+- 新增门禁 `tools/check-format-constraints.mjs`：反推翻台 = 日客 × 堂食占比 ÷ 座位，
+  与 `space-presets.turn × 0.6` 告警线比对，四档 ok / near_warn / below_warn / far_below。
+
+### 报告与看板
+
+- **租金红线图重画**：色带改为「N 个月内回本」/「只能保本」语义（带宽文字移入图下色块图例）；
+  租售比健康线/警戒线作为虚线叠加；三条竖线标签错开三行（不再重叠）；
+  锚点不可达时整条带变保本区、表内写「不可达」；无财务参数的 probe 不再印 `NaN万`。
+- **看板删掉「参数敏感度」板块**（完整报告已有），删除 `tools/report-dashboard/sens.mjs`，
+  看板导航 11 → 10 项、图表 11 → 10 个。
+- 品牌集中度文案「本圈内」→「扫描范围内」（品牌分组统计的是 1km 扫描范围，不是等时圈）。
+- 回本判读四行口径 + 腾讯品类基准（按 `benchmark.category` 映射）。
+
+### 引擎
+
+- **圈内同段竞品口径**：`rings[].inside_same_type`（用 poisFinal 而非 dedupe.kept，
+  避免人均重判后两套口径）；报告竞争集中度改用该字段。
+- **`POSITIVE_ONLY_PARAMS`**：必填财务参数遇到 0/负值时按「未提供」处理，
+  回落业态默认并记入 `defaulted`，不让 0 冒充真实成本/营收进计算。
+- `run-site.mjs` 两个 `--reuse` 真 bug：`latest` 改为钉住被复用的 probe（原来扫 `out/`
+  根目录会选错文件覆盖别的点位）；新增 `--out-name=<目录名>` 显式指定输出目录。
+- 分段名英文 key：`report-labels.mjs` 的 `segmentLabel()` 补「按 key 拆分菜系/规模」，
+  `model.mjs` 改用它（原来只查 `SEG_FALLBACK_LABEL` 会直接印 `yuecai_mid` 这类 key）。
+
+### 验证
+
+- preflight-ci 29/29；test-parity 393/393；test-tools-smoke 32/32；
+  audit-dashboard 自检 16/16 + 31/31 份报告全绿；
+  check-dual-render 24 短语两侧一致；check-lockstep 全部通过。
+
+## 2.10.79
+
+**铺面类型自动判断 + 业态参数校正 + 扩至 49 城。**
+
+### 新功能
+
+- **铺面类型自动判断**：地址解析出的高德 POI type 决定实用率，替代「按面积猜」。
+  POI type 含「商场/购物中心/百货」→ mall（实用率 0.57）；含「写字楼/楼宇/产业园区」→ mall；
+  其他一切（道路名、住宅区、地铁站、无结果）→ street（实用率 0.80）。
+  优先级：调研表 `property_type` > 地址 POI type > A 级市场实测 > 预设。
+
+### 数据校正
+
+- **翻台率按行业基准平均数重校**（32 个 seat_turnover 业态），取值优先级：
+  上市公司年报/招股书实测 > 行业区间中位 > 原始底稿反推。营收改为翻台链派生：
+  座位 × turn × 堂食占比 × 客单 × 30。
+- **烘焙面包改 per_sqm**（rps 2750）：80㎡ 按座位仅 11 座 → 坪效 150 元/㎡/月
+  （行业 2000~3500），差 13 倍。面包店产能来自货架+后厨，客流不经过座位。
+- **剔除高端中餐酒楼**：跨城回本 90~131 月无稳定基准；粤菜（large_yuecai）对标基准
+  改指向「大型酒楼/宴会」。
+
+### 城市扩充 20 → 49
+
+- 一线 4 + 新一线 15（含佛山）+ 二线 30；新增 29 城按 GDP 分档映射现有城市系数；
+  benchmarks 2560 → 6174 行。
+- `ticket-reference` 20 → 49 城；`catchment-matrix` 50 → 63 业态；
+  新增 29 城的社零增速与核心商圈按公开统计公报补齐。
+
 ## 2.10.78
 
 **数据源与公式审计 + 报告渲染合规。**
