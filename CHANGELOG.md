@@ -1,3 +1,27 @@
+## 2.10.84
+
+**README 分层：易变数字下沉 docs/审计输出，README 只留入口与指向。**
+
+### README（三处副本同改）
+
+- `行业基准说明` 末尾补一段「口径与数据质量」：
+  - 口径定义一句话 + 链接 `docs/benchmark-provenance.md`（存活口径 / revenue 月口径 /
+    daily_customers 全口径 / 连锁档头部口径）；
+  - 数据质量分布与行级审计指向 `node tools/audit-benchmarks.mjs`，不写死计数；
+  - 两句行为说明：默认标准档解析、未命中返回 `resolution_method=default_standard_fallback`；
+    `base_error` 业态不计算回本中位。
+- 行级统计、分位数、行业参照数字（737/478/930、chain IQR、百胜/海底捞）不进 README，
+  只留在 `docs/benchmark-provenance.md` 与审计脚本运行时输出。
+
+### 门禁
+
+- `tools/check-readme-numbers.mjs` 移除易变数字校验：删除「基准库离群行（回本>48月）」检查项
+  与 `benchOutlierPb()` 测量函数。README 硬数字门禁回到只校验稳定事实（版本号、文件数、路径）。
+
+### 验证
+
+- preflight-ci 30/30；check-readme-numbers 25 处 / 偏差 0；check-lockstep 全部通过。
+
 ## 2.10.83
 
 **基准库口径披露 P1.5：daily_customers 口径、租售比分层、存活口径、chain 分布、档位解析显式化。**
