@@ -6261,6 +6261,8 @@ export const BENCH_PROVENANCE: Readonly<Record<string, BenchProvenance>> = {
   "新式茶饮(霸王茶姬/茶百道)(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": true},
   "武汉热干面": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数（北京行为用户提供调研表实测，非缩放）", "data_quality": "base_error", "anchored": null},
   "武汉热干面(连锁)": {"source_tier": "project_estimate", "source_ref": "同上（连锁档）", "data_quality": "base_error", "anchored": null},
+  "烤鱼店(探鱼/江边城外)": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数缩放", "data_quality": "base_suspect", "anchored": null},
+  "烤鱼店(探鱼/江边城外)(连锁)": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数缩放", "data_quality": "base_suspect", "anchored": null},
   "瑞幸/库迪咖啡联营": {"source_tier": "broker_model", "source_ref": "招商证券单店模型（投资回收期 9.3–11.2 月、纯租金占比 8.2%–8.5%）", "data_quality": "base_ok", "anchored": false},
   "瑞幸/库迪咖啡联营(连锁)": {"source_tier": "broker_model", "source_ref": "同上（连锁档）", "data_quality": "base_ok", "anchored": false},
   "轻食/沙拉健康餐": {"source_tier": "project_estimate", "source_ref": "底稿 Excel 基数 × 城市系数", "data_quality": "base_error", "anchored": null},

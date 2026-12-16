@@ -1,3 +1,36 @@
+## 2.10.81
+
+**基准来源审查修复：gap 静态字段清理、烤鱼行级同步、门禁 4 项扩到 13 项。**
+
+### 基准来源映射表
+
+- `data/benchmark-provenance.json` 便利店两档的 `gap_decomposition` 删掉静态 `conclusion`
+  （写死「约 40 万」）与 5 个静态倍数（`revenue_multiple` / `investment_multiple` /
+  `net_margin_multiple` / `payback_multiple` / `rent_ratio_multiple`）。渲染层早已改为
+  用 `bench.mjs` 的 `gapVars` 动态计算，静态副本全是广州标准档的写死值，换城市或换档位即错。
+- 烤鱼店两键的 `provenance` 标 `base_suspect`，但 `benchmarks.json` 行级仍写 `base_ok` /
+  `anchored: false`，且 TS 映射表缺这两个键。已同步 98 行的 `data_quality` / `anchored`
+  （`_patches/fix-kaoyu-rows-20261216.py`），并重跑 `build-benchmark-ts.py`（22 → 24 键）。
+
+### 门禁 `tools/check-benchmark-provenance.mjs`（4 → 13 项）
+
+- 解析方式从逐行正则改为字符串感知的括号配对 `scanObject()`：多行条目不再被静默跳过。
+- 新增 `gap_decomposition` 字段校验：不许同时存在静态 `conclusion` 与 `conclusion_template`；
+  不许残留静态倍数；模板占位符必须能在 `bench.mjs` 的 `gapVars` 里找到。
+- 新增 `data_quality.base_ok` 计数声明与实际一致（10 / 4）；`_default.anchored` 必须为 false。
+- 新增腾讯 `by_format_category` 覆盖全部 12 个 category；`_payback_reference.bm_format`
+  经 category 可命中腾讯品类组。
+- 注入测试 8/8 通过：静态 conclusion、静态倍数、未知占位符、pv 与行级不一致、
+  TS 多行条目、TS 缺键、恢复基线均能被抓到。
+
+### 文档
+
+- `docs/benchmark-provenance.md` 第六节「已知限制」补 3 条。
+
+### 验证
+
+- check-benchmark-provenance 13/13；preflight-ci 29/29；check-lockstep 全部通过。
+
 ## 2.10.80
 
 **基准来源分层 + 租金红线图/基准可信度块修正 + 看板去重。**

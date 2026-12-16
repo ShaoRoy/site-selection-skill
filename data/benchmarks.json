@@ -943,8 +943,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "上海",
@@ -964,8 +964,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "上海",
@@ -3043,8 +3043,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "东莞",
@@ -3064,8 +3064,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "东莞",
@@ -5143,8 +5143,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "佛山",
@@ -5164,8 +5164,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "佛山",
@@ -7243,8 +7243,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "北京",
@@ -7264,8 +7264,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "北京",
@@ -9343,8 +9343,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南京",
@@ -9364,8 +9364,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南京",
@@ -11443,8 +11443,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "合肥",
@@ -11464,8 +11464,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "合肥",
@@ -13543,8 +13543,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "天津",
@@ -13564,8 +13564,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "天津",
@@ -15643,8 +15643,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "宁波",
@@ -15664,8 +15664,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "宁波",
@@ -17743,8 +17743,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "广州",
@@ -17764,8 +17764,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "广州",
@@ -19843,8 +19843,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "成都",
@@ -19864,8 +19864,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "成都",
@@ -21943,8 +21943,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "昆明",
@@ -21964,8 +21964,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "昆明",
@@ -24043,8 +24043,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "杭州",
@@ -24064,8 +24064,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "杭州",
@@ -26143,8 +26143,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "武汉",
@@ -26164,8 +26164,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "武汉",
@@ -28243,8 +28243,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "深圳",
@@ -28264,8 +28264,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "深圳",
@@ -30343,8 +30343,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "苏州",
@@ -30364,8 +30364,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "苏州",
@@ -32443,8 +32443,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "西安",
@@ -32464,8 +32464,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "西安",
@@ -34543,8 +34543,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "郑州",
@@ -34564,8 +34564,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "郑州",
@@ -36643,8 +36643,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "重庆",
@@ -36664,8 +36664,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "重庆",
@@ -38743,8 +38743,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "长沙",
@@ -38764,8 +38764,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "长沙",
@@ -40843,8 +40843,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "青岛",
@@ -40864,8 +40864,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "青岛",
@@ -53863,8 +53863,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "济南",
@@ -53884,8 +53884,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "济南",
@@ -56509,8 +56509,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "无锡",
@@ -56530,8 +56530,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "无锡",
@@ -59155,8 +59155,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "沈阳",
@@ -59176,8 +59176,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "沈阳",
@@ -61801,8 +61801,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "福州",
@@ -61822,8 +61822,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "福州",
@@ -64447,8 +64447,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "厦门",
@@ -64468,8 +64468,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "厦门",
@@ -67093,8 +67093,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "温州",
@@ -67114,8 +67114,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "温州",
@@ -69739,8 +69739,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "石家庄",
@@ -69760,8 +69760,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "石家庄",
@@ -72385,8 +72385,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "大连",
@@ -72406,8 +72406,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "大连",
@@ -75031,8 +75031,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "哈尔滨",
@@ -75052,8 +75052,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "哈尔滨",
@@ -77677,8 +77677,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "金华",
@@ -77698,8 +77698,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "金华",
@@ -80323,8 +80323,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "泉州",
@@ -80344,8 +80344,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "泉州",
@@ -82969,8 +82969,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南宁",
@@ -82990,8 +82990,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南宁",
@@ -85615,8 +85615,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "长春",
@@ -85636,8 +85636,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "长春",
@@ -88261,8 +88261,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "常州",
@@ -88282,8 +88282,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "常州",
@@ -90907,8 +90907,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南昌",
@@ -90928,8 +90928,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南昌",
@@ -93553,8 +93553,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南通",
@@ -93574,8 +93574,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "南通",
@@ -96199,8 +96199,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "贵阳",
@@ -96220,8 +96220,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "贵阳",
@@ -98845,8 +98845,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "嘉兴",
@@ -98866,8 +98866,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "嘉兴",
@@ -101491,8 +101491,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "徐州",
@@ -101512,8 +101512,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "徐州",
@@ -104137,8 +104137,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "惠州",
@@ -104158,8 +104158,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "惠州",
@@ -106783,8 +106783,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "太原",
@@ -106804,8 +106804,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "太原",
@@ -109429,8 +109429,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "烟台",
@@ -109450,8 +109450,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "烟台",
@@ -112075,8 +112075,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "临沂",
@@ -112096,8 +112096,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "临沂",
@@ -114721,8 +114721,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "保定",
@@ -114742,8 +114742,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "保定",
@@ -117367,8 +117367,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "台州",
@@ -117388,8 +117388,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "台州",
@@ -120013,8 +120013,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "绍兴",
@@ -120034,8 +120034,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "绍兴",
@@ -122659,8 +122659,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "珠海",
@@ -122680,8 +122680,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "珠海",
@@ -125305,8 +125305,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "洛阳",
@@ -125326,8 +125326,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "洛阳",
@@ -127951,8 +127951,8 @@
    "tier": "standard",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "潍坊",
@@ -127972,8 +127972,8 @@
    "tier": "chain",
    "source_tier": "project_estimate",
    "source_ref": "底稿 Excel 基数 × 城市系数缩放",
-   "data_quality": "base_ok",
-   "anchored": false
+   "data_quality": "base_suspect",
+   "anchored": null
   },
   {
    "city": "潍坊",
