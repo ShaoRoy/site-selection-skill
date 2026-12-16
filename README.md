@@ -1,4 +1,4 @@
-# site-selection-skill —— 实体门店选址分析框架（双源 POI · 可审计计算 · Python）
+﻿# site-selection-skill —— 实体门店选址分析框架（双源 POI · 可审计计算 · Python）
 
 <p align="center"><a href="https://github.com/ShaoRoy/site-selection-skill/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ShaoRoy/site-selection-skill/ci.yml?style=flat-square&label=CI"></a>&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>&nbsp;<img alt="deps · 0 runtime" src="https://img.shields.io/badge/deps-0%20runtime-2ea44f?style=flat-square">&nbsp;<a href="https://github.com/ShaoRoy/site-selection-skill#覆盖范围支持国内所有城市所有业态"><img alt="支持 全国城市·全业态" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81-%E5%85%A8%E5%9B%BD%E5%9F%8E%E5%B8%82%C2%B7%E5%85%A8%E4%B8%9A%E6%80%81-2ea44f?style=flat-square"></a></p>
 <p align="center"><img alt="GIS 采集" src="https://img.shields.io/badge/GIS%20%E9%87%87%E9%9B%86-3776ab?style=flat-square">&nbsp;<img alt="城市网格扫描" src="https://img.shields.io/badge/%E5%9F%8E%E5%B8%82%E7%BD%91%E6%A0%BC%E6%89%AB%E6%8F%8F-3776ab?style=flat-square">&nbsp;<img alt="POI 空间聚合" src="https://img.shields.io/badge/POI%20%E7%A9%BA%E9%97%B4%E8%81%9A%E5%90%88-3776ab?style=flat-square">&nbsp;<img alt="竞品格局分析" src="https://img.shields.io/badge/%E7%AB%9E%E5%93%81%E6%A0%BC%E5%B1%80%E5%88%86%E6%9E%90-6f42c1?style=flat-square">&nbsp;<img alt="动线阻断分析" src="https://img.shields.io/badge/%E5%8A%A8%E7%BA%BF%E9%98%BB%E6%96%AD%E5%88%86%E6%9E%90-6f42c1?style=flat-square">&nbsp;<img alt="ROI 分析" src="https://img.shields.io/badge/ROI%20%E5%88%86%E6%9E%90-6f42c1?style=flat-square"></p>
@@ -284,8 +284,8 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 | 你的需要 | 选哪个包 | 包内差异 |
 |---|---|---|
-| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.81.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，48 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
-| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.81.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，262 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
+| 导入现成技能（WorkBuddy / Claude / DSH / 其他支持 `SKILL.md` 的宿主） | [`site-selection-workbuddy-v2.10.82.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（01，48 条目） | 引擎 + 方法论 + 文档；报告由宿主按 `SKILL.md` 结构组织 |
+| 改代码 / 出 HTML 报告 / 挂 DSH 原生插件 / 跑测试 | [`site-selection-dsh-v2.10.82.zip`](https://github.com/ShaoRoy/site-selection-skill/releases/latest)（03，263 条目） | 额外含 `tools/report.mjs`、`tools/run-site.mjs`、`dsh/`、`install.ps1`、CI 配置 |
 
 > ⚠️ 别用 GitHub 网页的「Code → Download ZIP」：会多套一层 `site-selection-skill-main/`，导入时报「未找到 SKILL.md」。
 
@@ -305,7 +305,7 @@ python scripts/site_core.py formats   # 查系统当前认的全部业态与基�
 
 #### 方式 A：一键脚本（推荐，Windows）
 
-> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.81.zip`）里；
+> `install.ps1` 在**源码包**（`site-selection-dsh-v2.10.82.zip`）里；
 > 本技能包不含它，如果你只拿了技能包，用下面的「方式 B：手动安装」。
 
 ```powershell
@@ -349,7 +349,7 @@ python3 scripts/site_core.py selftest
 
 ```bash
 git clone https://github.com/ShaoRoy/site-selection-skill.git
-# 直接用 Release 里的 site-selection-workbuddy-v2.10.81.zip，不要自己打包
+# 直接用 Release 里的 site-selection-workbuddy-v2.10.82.zip，不要自己打包
 ```
 
 
@@ -692,7 +692,7 @@ site-selection-skill/
 │   ├── README.md         # 字段说明与示例
 │   ├── _template.json    # 城市数据模板（不计入计算）
 │   └── guangzhou.json    # 示例城市（已脱敏，不参与计算）
-├── tools/                # 75 个 Node / Python 工具（采集、渲染、门禁、测试）
+├── tools/                # 76 个 Node / Python 工具（采集、渲染、门禁、测试）
 │   ├── report.mjs           # 唯一报告渲染器（MD + 自包含 HTML）
 │   ├── report-labels.mjs    # 中文译名表（正文与看板共用）
 │   ├── report-dashboard/    # 数据看板视图（按区块分文件：index/css/model/charts + kpi…src）

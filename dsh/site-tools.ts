@@ -14,7 +14,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_PROVENANCE, BENCH_PROVENANCE_DEFAULT, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
+import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_PROVENANCE, BENCH_PROVENANCE_DEFAULT, BENCH_REVENUE_BASIS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
 import { MARKET_DATA_VERSION, MARKET_FACTS } from './market-data.ts'
 import { SPACE_PRESETS } from './space-presets.ts'
 
@@ -5457,6 +5457,10 @@ export interface BenchmarkResult {
   category: string
   /** 该业态在库里覆盖的城市数（样本量） */
   sample_size: number
+  /** 回本中位/区间实际采用的行数（只计 data_quality=base_ok 的行；v2.10.82） */
+  payback_sample_size: number
+  /** revenue_wan 的口径（来自 benchmarks.json 文件级 revenue_basis，恒为 monthly） */
+  revenue_basis: string
   /** 库里所有城市的回本月数区间与中位 */
   payback_median: number
   payback_min: number
@@ -5698,6 +5702,8 @@ export function checkBenchmark(input: {
     matched_format: '',
     category: '',
     sample_size: 0,
+    payback_sample_size: 0,
+    revenue_basis: 'monthly',
     payback_median: 0,
     payback_min: 0,
     payback_max: 0,
@@ -5739,7 +5745,13 @@ export function checkBenchmark(input: {
     .map((x) => x.f)
 
   const all = rows.filter((r) => r.format === hit.format)
-  const paybacks = all.map((r) => r.payback_months).filter((v): v is number => typeof v === 'number' && v > 0)
+  // 中位/区间只用 data_quality=base_ok 的行：base_error 业态的基数与外部实测差一个量级，
+  // 把它们算进中位会产出假基准（v2.10.82）。base_suspect 保留（量级可疑但方向可用）。
+  // TS 的行级 quality 存在 BENCH_PROVENANCE（按 format 键），BENCH_ROWS 是数字列数组。
+  const hitQuality = BENCH_PROVENANCE[hit.format]?.data_quality ?? BENCH_PROVENANCE_DEFAULT.data_quality
+  const paybacks = (hitQuality === 'base_error' ? [] : all)
+    .map((r) => r.payback_months)
+    .filter((v): v is number => typeof v === 'number' && v > 0)
   const sameCity = all.find((r) => r.city === input.city) ?? all[0]
   if (sameCity === undefined) return empty('基准库中该业态没有可用行')
 
@@ -5812,10 +5824,15 @@ export function checkBenchmark(input: {
   add('会计口径回本', input.accounting_payback_months, effective.payback_months, '月')
   add('净利率', input.net_margin !== undefined ? roundTo(input.net_margin * 100, 1) : undefined, effective.net_margin !== null && effective.net_margin > 0 ? roundTo(effective.net_margin * 100, 1) : null, '%')
 
+  // base_error 业态：基数与外部实测差一个量级，逐项偏离与判定都不可用 —— 清空 compares，
+  // 只保留 benchmark 单行原值供追溯（渲染层按 data_quality 显示「不判定」说明）。
+  if (hitQuality === 'base_error') compares.length = 0
   const flagged = compares.filter((c) => c.verdict !== 'ok')
-  const note = flagged.length === 0
-    ? `各项均在「${effective.city}·${hit.format}」${sourceGrade} 级基准 ±${deviation_pct}% 内`
-    : `有 ${flagged.length} 项偏离基准超过 ${deviation_pct}%：${flagged.map((c) => `${c.item} ${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`).join('、')}`
+  const note = hitQuality === 'base_error'
+    ? `该业态基准行 data_quality=base_error，基数与外部实测差一个量级：不输出回本中位/区间，偏离与判定均不可用`
+    : flagged.length === 0
+      ? `各项均在「${effective.city}·${hit.format}」${sourceGrade} 级基准 ±${deviation_pct}% 内`
+      : `有 ${flagged.length} 项偏离基准超过 ${deviation_pct}%：${flagged.map((c) => `${c.item} ${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`).join('、')}`
 
   return {
     matched: true,
@@ -5824,7 +5841,9 @@ export function checkBenchmark(input: {
     matched_format: hit.format,
     category: effective.category ?? '',
     sample_size: all.length,
-    payback_median: roundTo(median(paybacks), 1),
+    payback_sample_size: paybacks.length,
+    revenue_basis: BENCH_REVENUE_BASIS,
+    payback_median: paybacks.length > 0 ? roundTo(median(paybacks), 1) : 0,
     // 空数组时 Math.min(...[]) = Infinity、Math.max(...[]) = -Infinity，
     // 会直接写进 JSON（JSON 不支持 Infinity → 序列化失败）。先判空。
     payback_min: paybacks.length > 0 ? roundTo(Math.min(...paybacks), 1) : -1,
@@ -5881,7 +5900,9 @@ function formatBenchmarkReport(r: BenchmarkResult): string {
   lines.push(`行业基准对标：${r.city} · ${r.matched_format}（${r.category}）｜样本 ${r.sample_size} 城`)
   lines.push(`来源等级：${r.source_grade}｜${r.source_label}${r.sample_n > 0 ? `｜最大样本 n=${r.sample_n}` : ''}`)
   lines.push(`回落说明：${r.fallback_reason}`)
-  lines.push(`该业态回本月数：中位 ${r.payback_median}｜区间 ${r.payback_min}~${r.payback_max}`)
+  lines.push(r.payback_sample_size > 0
+    ? `该业态回本月数：中位 ${r.payback_median}｜区间 ${r.payback_min}~${r.payback_max}（n=${r.payback_sample_size}，只计 data_quality≠base_error 的行）`
+    : '该业态基准行 data_quality=base_error，不输出回本中位/区间')
   lines.push(
     `本城市基准行：面积 ${r.benchmark.area_sqm}㎡｜投资 ${r.benchmark.investment_wan} 万`
     + `｜租金 ${r.benchmark.rent_wan} 万｜客单 ${r.benchmark.avg_ticket}`
@@ -5939,6 +5960,8 @@ export const benchmarkCheckTool = defineTool({
         matched_format: { type: 'string', required: true },
         category: { type: 'string', required: true },
         sample_size: { type: 'number', required: true },
+        payback_sample_size: { type: 'number', required: true },
+        revenue_basis: { type: 'string', required: true },
         payback_median: { type: 'number', required: true },
         payback_min: { type: 'number', required: true },
         payback_max: { type: 'number', required: true },

@@ -1570,7 +1570,9 @@ def benchmark(city, fmt, **kw):
     if not os.path.exists(path):
         return {"matched": False, "note": "未找到 data/benchmarks.json，先跑 import-benchmarks.py 生成"}
     with open(path, encoding="utf-8-sig") as f:
-        rows = json.load(f)["rows"]
+        bench_doc = json.load(f)
+    rows = bench_doc["rows"]
+    revenue_basis = bench_doc.get("revenue_basis", "monthly")
     market_code = kw.get("market_format_code") or fmt
     _alias = resolve_alias(fmt)
     if _alias:
@@ -1596,13 +1598,23 @@ def benchmark(city, fmt, **kw):
                 "available_count": len(avail),
                 "hint": "python -c \"import json;d=json.load(open('data/benchmarks.json',encoding='utf-8'));print(chr(10).join(sorted({r['format'] for r in d['rows']})))\""}
     allrows = [r for r in rows if r["format"] == best]
-    pbs = sorted([r["payback_months"] for r in allrows if r.get("payback_months")])
-    med = pbs[len(pbs) // 2] if pbs else 0
+    # 中位/区间只用非 base_error 的行：base_error 业态的基数与外部实测差一个量级，
+    # 把它们算进中位会产出假基准（v2.10.82）。base_suspect 保留（量级可疑但方向可用）。
+    qualified = [r for r in allrows if r.get("data_quality", "base_ok") != "base_error"]
+    pbs = sorted([r["payback_months"] for r in qualified if r.get("payback_months")])
+    if pbs:
+        _m = len(pbs) // 2
+        med = pbs[_m] if len(pbs) % 2 == 1 else (pbs[_m - 1] + pbs[_m]) / 2
+    else:
+        med = 0
+    payback_sample_size = len(pbs)
     same = next((r for r in allrows if r["city"] == city), None)
     if same is None:
         avail = sorted({r["city"] for r in allrows})
         return {"matched": True, "city": city, "city_in_benchmark": False,
                 "matched_format": best, "sample_size": len(allrows),
+                "revenue_basis": revenue_basis,
+                "payback_sample_size": payback_sample_size,
                 "available_cities": avail,
                 "note": (f"基准库没有「{city}」的数据，已覆盖城市：{'、'.join(avail)}。"
                          f"为避免误导，不自动套用其他城市——请补录该城市基准，"
@@ -1662,9 +1674,16 @@ def benchmark(city, fmt, **kw):
     add("会计口径回本", kw.get("payback"), effective.get("payback_months"), "月")
     add("净利率", r2(kw["margin"] * 100, 1) if kw.get("margin") is not None else None,
         r2(effective["net_margin"] * 100, 1) if effective.get("net_margin") else None, "%")
+    # base_error 业态：基数与外部实测差一个量级，逐项偏离与判定都不可用 —— 清空 compares，
+    # 只保留 benchmark 单行原值供追溯（渲染层按 data_quality 显示「不判定」说明）。
+    if effective.get("data_quality") == "base_error":
+        compares = []
     flagged = [c for c in compares if c["verdict"] != "ok"]
     return {"matched": True, "city": city, "matched_format": best, "sample_size": len(allrows),
-            "payback_median": med, "payback_min": pbs[0] if pbs else 0, "payback_max": pbs[-1] if pbs else 0,
+            "revenue_basis": revenue_basis,
+            "payback_sample_size": payback_sample_size,
+            "payback_median": r2(med, 1) if pbs else 0,
+            "payback_min": pbs[0] if pbs else 0, "payback_max": pbs[-1] if pbs else 0,
             "benchmark": effective, "compares": compares,
             # 基准来源分层（v2026-12-15 步骤 1）：行级字段随 effective 带上来，
             # 这里再提到顶层，与 TS 侧 BenchmarkResult 对称。
@@ -1675,8 +1694,11 @@ def benchmark(city, fmt, **kw):
             "source_grade": grade, "source_label": source_label, "scope": scope,
             "sample_n": sample_n, "as_of": as_of, "fallback_reason": fallback_reason,
             "market_data_version": market_data_version,
-            "note": (f"各项均在基准 ±30% 内" if not flagged else
-                     f"有 {len(flagged)} 项偏离基准超过 30%：" + "、".join(f"{c['item']} {c['deviation_pct']:+.1f}%" for c in flagged))}
+            "note": (
+                "该业态基准行 data_quality=base_error，基数与外部实测差一个量级：不输出回本中位/区间，偏离与判定均不可用"
+                if effective.get("data_quality") == "base_error"
+                else (f"各项均在基准 ±30% 内" if not flagged else
+                      f"有 {len(flagged)} 项偏离基准超过 30%：" + "、".join(f"{c['item']} {c['deviation_pct']:+.1f}%" for c in flagged)))}
 
 
 # ───────────────────────── 自测 ─────────────────────────

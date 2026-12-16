@@ -1,3 +1,51 @@
+## 2.10.82
+
+**基准库口径修复：base_error 业态不再输出假回本中位；revenue_basis 元数据；连锁档口径标注；审计脚本。**
+
+### 引擎（TS ↔ Python 两侧同改）
+
+- **`payback_median` / `payback_min` / `payback_max` 不再统计 `data_quality=base_error` 的行**：
+  6 个 base_error 业态（武汉热干面、轻食/沙拉健康餐、酸菜鱼专门店(太二型) 及各自连锁档）
+  基数与外部实测差一个量级，算进中位会产出假基准。这些业态 `payback_median=0`、
+  `payback_sample_size=0`、`compares=[]`。`base_suspect`（中式正餐川湘粤家常、烤鱼店）保留参与中位。
+- **中位数两侧统一为真中位**（偶数样本取中间两数平均）：此前 Python `pbs[len//2]` 取上中位、
+  TS `median()` 取平均，49 城偶数样本下两边不一致。
+- **新增输出字段 `payback_sample_size`**（实际参与中位/区间的行数）与 `revenue_basis`。
+- **`compares` 清空**：base_error 业态逐项偏离与判定不可用，只保留 `benchmark` 单行原值供追溯；
+  两侧 `note` 改写为「该业态基准行 data_quality=base_error……不输出回本中位/区间」。
+
+### 口径元数据
+
+- `data/benchmarks.json` 文件级新增 `revenue_basis: "monthly"`（`revenue_wan` 是万元/月；
+  字段名不含「月」是历史命名，25 处消费点均按万元/月使用，不改名）。
+- `dsh/benchmark-data.ts` 由 `_patches/build-benchmark-ts.py` 重生成，新增 `BENCH_REVENUE_BASIS`。
+- 3087 行 `chain` 行加 `tier_caveat`：连锁档净利率/客流为头部或理想口径
+  （全库 chain 中位 13%、正餐茶饮火锅 14~16%，行业头部连锁 5~10%），不等同于加盟商实际净利率；
+  `BENCH_FORMAT_MAP` 无「连锁」映射，默认走 standard 档。只标注，不收缩数值。
+
+### 渲染层
+
+- `report.mjs`（MD + HTML）、`report-dashboard/bench.mjs`、`payback.mjs`：
+  base_error 业态不再印 `payback_median=0`，改印「回本中位不计算（该业态基准行 data_quality=base_error）」；
+  偏离列与判定列一律 `— 不判定`，并补一段「本段只列原值，不作偏离判定」说明。
+- 「两套标尺」段与单行基准注：`payback_median` 为 0 时不渲染（原来会印 `0 个月` 并算倍数）。
+
+### 审计脚本（只报告，不改值）
+
+- 新增 `tools/audit-benchmarks.mjs`：三条恒等式 / data_quality 分布 / 离群行标记
+  （回本>48 月 930 行、租售比>30% 248 行、坪效<20 元 400 行）/ note 回本月数与数据矛盾 273 行 /
+  note 含非本城城市名+数字 288 行 / 「未扣平台抽成与折旧」口径 294 行 / 连锁档净利率对比。
+  恒等式 0 处不成立。已接入 `preflight-ci`（恒 exit 0，不阻断）。
+- `check-benchmark-provenance.mjs` 新增 3 项：`revenue_basis=monthly`、`chain` 行 `tier_caveat` 齐全、
+  base_error 业态在 pv 中一致（16 项）。
+- `check-readme-numbers.mjs` 新增「基准库离群行（回本>48月）」实测核对。
+- `docs/benchmark-provenance.md` 第六节补 5 条已知限制（revenue_basis / base_error 过滤 /
+  离群不删 / 连锁档口径 / 未统一口径项）。
+
+### 验证
+
+- preflight-ci 30/30；check-benchmark-provenance 16/16；check-lockstep 全部通过。
+
 ## 2.10.81
 
 **基准来源审查修复：gap 静态字段清理、烤鱼行级同步、门禁 4 项扩到 13 项。**

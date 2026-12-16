@@ -53,6 +53,8 @@ const STEPS = [
   // 基准来源分层三份数据（benchmarks 行级 / TS BENCH_PROVENANCE / 映射表）的一致性；
   // 另校验 _payback_reference 的 bm_format 能命中 benchmarks format（步骤 3 三口径并列依赖它）
   { name: '基准来源分层一致性', cmd: ['node', 'tools/check-benchmark-provenance.mjs'] },
+  // 基准库数据质量审计（只报告，恒 exit 0）：恒等式 / 离群标记 / note 矛盾 / 口径标注
+  { name: '基准库数据质量审计（只报告）', cmd: ['node', 'tools/audit-benchmarks.mjs'] },
   // 业态物理约束校验：日客数 × 堂食占比 ÷ 座位 = 反推翻台 vs 告警线（turn × 0.6）。
   // 告警线是项目内部阈值（space-presets._risk_grade_note），非外部锚点。
   { name: '业态物理约束校验', cmd: ['node', 'tools/check-format-constraints.mjs'] },

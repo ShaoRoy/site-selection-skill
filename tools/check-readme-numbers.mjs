@@ -190,6 +190,14 @@ const MEASURE = {
     const ts = readFileSync(join(ROOT, 'dsh', 'site-tools.ts'), 'utf-8')
     return (ts.match(/defineTool\(/g) ?? []).length
   },
+
+  // 基准库审计实测（v2.10.82）：只读 audit-benchmarks 的 JSON 输出，不重复实现
+  benchOutlierPb() {
+    const out = run('node', ['tools/audit-benchmarks.mjs', '--json'])
+    try {
+      return JSON.parse(out).outliers.payback_gt_48
+    } catch { return NaN }
+  },
 }
 
 function zipCount(p) {
@@ -266,6 +274,8 @@ const CHECKS = [
   { name: '01 包条目', find: /（01，(\d+)\s*条目）/g, expect: 'zipEntries01' },
   { name: '03 包条目', find: /（03，(\d+)\s*条目）/g, expect: 'zipEntries03' },
   { name: 'tools 文件数', find: /(\d+)\s*个 Node \/ Python 工具/g, expect: 'toolsFiles' },
+  // 基准库审计（v2.10.82）：README 里若写「N 行回本>48月」必须与审计脚本实测一致
+  { name: '基准库离群行（回本>48月）', find: /回本\s*>\s*48\s*月[^0-9]{0,12}(\d+)\s*行/g, expect: 'benchOutlierPb' },
   { name: 'docs 篇数', find: /文档（(\d+)\s*篇）/g, expect: 'docsFiles' },
   { name: 'defineTool 数', find: /(\d+)\s*个 defineTool/g, expect: 'defineTools' },
 ]

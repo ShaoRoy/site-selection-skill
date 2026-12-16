@@ -331,5 +331,26 @@ function parseJsonLiteral(raw) {
   }
 }
 
+// ── 9. 口径字段与过滤规则（v2.10.82）
+{
+  if (bm.revenue_basis !== 'monthly') {
+    fail(`benchmarks.json 缺 revenue_basis=monthly（实际 ${JSON.stringify(bm.revenue_basis)}）——revenue_wan 是万元/月口径`)
+  } else {
+    ok('benchmarks.json revenue_basis=monthly（revenue_wan 为万元/月）')
+  }
+  // chain 行必须带 tier_caveat（头部/理想口径标注）
+  const chainMissing = bm.rows.filter((r) => r.tier === 'chain' && !r.tier_caveat)
+  if (chainMissing.length) fail(`chain 行缺 tier_caveat：${chainMissing.length} 行`)
+  else ok('chain 行 tier_caveat 齐全（头部/理想口径标注）')
+  // base_error 业态的行级 quality 必须与 TS 一致（防止只改一边导致过滤失效）
+  const errFmts = [...new Set(bm.rows.filter((r) => r.data_quality === 'base_error').map((r) => r.format))]
+  let errMismatch = 0
+  for (const f of errFmts) {
+    const q = (pv.formats || {})[f]?.data_quality
+    if (q !== 'base_error') { fail(`${f} 行级 base_error 但 pv.data_quality=${q}`); errMismatch++ }
+  }
+  if (!errMismatch) ok(`base_error 业态 ${errFmts.length} 个在 pv 中一致（引擎按它过滤中位/偏离）`)
+}
+
 console.log(problems === 0 ? '\n✅ 全部通过' : `\n❌ ${problems} 项不一致`)
 process.exit(problems === 0 ? 0 : 1)

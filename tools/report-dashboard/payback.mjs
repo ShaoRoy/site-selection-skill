@@ -60,6 +60,7 @@ export function renderPayback(m, h, ctx, spacePresets) {
   const acct = Number(base?.accounting_payback_months)
   const cash = Number(base?.payback_static_months)
   const med = Number(bmk?.payback_median)
+  const medOk = Number.isFinite(med) && med > 0
   const matchedFormat = bmk?.matched_format ?? ''
 
   // 若三口径全都没有数字，整段不渲染（空壳区块的原则）
@@ -108,8 +109,10 @@ export function renderPayback(m, h, ctx, spacePresets) {
   rows.push({
     label: '估算基准中位',
     value: fmtMonths(med),
-    how: `${esc(bmk?.sample_size ?? '—')} 城中位（区间 ${num(bmk?.payback_min)}~${num(bmk?.payback_max)} 月）。`
-      + `来源层级：${esc(pv.sourceColumn)}。`,
+    how: medOk
+      ? `${esc(bmk?.sample_size ?? '—')} 城中位（区间 ${num(bmk?.payback_min)}~${num(bmk?.payback_max)} 月）。`
+        + `来源层级：${esc(pv.sourceColumn)}。`
+      : '该业态基准行 data_quality=base_error，不输出回本中位/区间。',
     tier: pv.quality.label,
     cls: pv.quality.cls === 'ok' ? 'ok' : pv.quality.cls === 'warn' ? 'warn' : 'bad',
   })

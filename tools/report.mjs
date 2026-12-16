@@ -793,7 +793,8 @@ function financeSection(md) {
       const tgt = (f.rent_ceiling ?? {}).target_payback_months ?? (f.space_model ?? {}).target_payback_months
       // 基准值一律从 probe.json 取，禁止硬编码：payback_median/min/max 已在 benchmark 节点里
       const bmk = md.benchmark ?? {}
-      const bmMed = typeof bmk.payback_median === 'number' ? bmk.payback_median : null
+      // base_error 业态的 payback_median 为 0（引擎已过滤）——0 不是有效中位，按 null 处理
+      const bmMed = typeof bmk.payback_median === 'number' && bmk.payback_median > 0 ? bmk.payback_median : null
       const bmMin = typeof bmk.payback_min === 'number' ? bmk.payback_min : null
       const bmMax = typeof bmk.payback_max === 'number' ? bmk.payback_max : null
       const ratioTxt = (bmMed !== null && tgt > 0) ? (tgt / bmMed).toFixed(2) : '—'
@@ -1604,9 +1605,12 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
   md.push(`> ⚠️ **数据性质**：本库不是 ${benchScale().cities} 城实测样本——同业态跨城的净利率、面积、备注完全相同，`
     + '实质是「1 列行业基数 × 城市系数缩放」的估算值。对标结论只能看**偏离方向**，'
     + '不能当作该城市实测水位（审计 E4）。', '')
+    const bmMedValidMd = typeof bm.payback_median === 'number' && bm.payback_median > 0
     md.push(
       `对标业态：**${bm.matched_format}**（${bm.category}）｜样本 ${bm.sample_size} 城`
-      + `｜该业态 ${benchScale().cities} 城中位回本 **${bm.payback_median}** 月（区间 ${bm.payback_min}~${bm.payback_max}）`,
+      + (bmMedValidMd
+        ? `｜该业态 ${benchScale().cities} 城中位回本 **${bm.payback_median}** 月（区间 ${bm.payback_min}~${bm.payback_max}）`
+        : `｜回本中位不计算（该业态基准行 data_quality=base_error，不输出中位/区间）`),
       '',
     )
     md.push(
@@ -1622,12 +1626,13 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
     //（本例 1,632 vs 2,400，差 32%），不能再给「⚠️ 偏高/偏低」的确定判定。
     const bmIsEstimate = data.finance?.revenue_basis === 'benchmark_estimate'
     const areaForUnit = Number(data.finance?.space_model?.area_sqm)
+    const bmBaseErrorMd = bm.data_quality === 'base_error'
     md.push('| 指标 | 本项目 | 行业基准 | 偏离 | 判定 |', '| --- | --- | --- | --- | --- |')
     for (const c of bm.compares) {
-      const flag = bmIsEstimate
+      const flag = bmIsEstimate || bmBaseErrorMd
         ? '— 不判定'
         : (c.verdict === 'ok' ? '✅ 正常' : c.verdict === 'high' ? '⚠️ 偏高' : '⚠️ 偏低')
-      const dev = bmIsEstimate ? '—' : `${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`
+      const dev = bmIsEstimate || bmBaseErrorMd ? '—' : `${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`
       md.push(`| ${c.item} | ${c.ours}${c.unit} | ${c.benchmark}${c.unit} | ${dev} | ${flag} |`)
     }
     // P1-4：租金单价。两边面积不同（120 vs 150㎡），比总额会低估压力近一半。
@@ -1638,11 +1643,11 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
       const bmUnit = Math.round(Number(_rentRow.benchmark) * 10000 / _bmArea)
       if (ourUnit > 0 && bmUnit > 0) {
         const unitDev = Math.round((ourUnit / bmUnit - 1) * 1000) / 10
-        const unitFlag = bmIsEstimate
+        const unitFlag = bmIsEstimate || bmBaseErrorMd
           ? '— 不判定'
           : (unitDev > 30 ? '⚠️ 偏高' : unitDev < -30 ? '⚠️ 偏低' : '✅ 正常')
         md.push(`| 月租金（单价） | ${num(ourUnit)} 元/㎡/月 | ${num(bmUnit)} 元/㎡/月 | `
-          + `${bmIsEstimate ? '—' : `${unitDev > 0 ? '+' : ''}${unitDev}%`} | ${unitFlag} |`)
+          + `${bmIsEstimate || bmBaseErrorMd ? '—' : `${unitDev > 0 ? '+' : ''}${unitDev}%`} | ${unitFlag} |`)
       }
     }
     md.push('')
@@ -1655,12 +1660,17 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
         + '偏离度会把「口径差异」和「经营假设差异」混在一起，无法归因。'
         + '**拿到实测营业额后重跑，本段才会输出偏离判定。**', '')
     }
-    if (Number(bm.benchmark?.payback_months) > 0) {
+    if (bmBaseErrorMd) {
+      md.push('> **本段只列原值，不作偏离判定。** 该业态基准行 `data_quality=base_error`，'
+        + '基数与外部实测差一个量级，回本中位、偏离百分比与判定均不输出；'
+        + '上面的「单行基准」数值仅供追溯，不作为对标结论。', '')
+    }
+    if (Number(bm.benchmark?.payback_months) > 0 && bmMedValidMd) {
       md.push(`> 表内「会计口径回本」的基准取该业态**单行基准 ${bm.benchmark.payback_months} 月**；`
         + `上面表头写的 ${bm.payback_median} 月是 ${benchScale().cities} 城中位。两个数都披露，口径不同、不要混算。`, '')
     }
     const flagged = bm.compares.filter((c) => c.verdict !== 'ok')
-    if (!bmIsEstimate && flagged.length > 0) {
+    if (!bmIsEstimate && !bmBaseErrorMd && flagged.length > 0) {
       md.push('偏离说明：', '')
       for (const c of flagged) md.push(`- **${c.item}**：${c.note}`)
       md.push('')
@@ -1824,7 +1834,7 @@ ${(() => {
 ${(() => {
   const tgt = data.finance?.rent_ceiling?.target_payback_months ?? data.finance?.space_model?.target_payback_months
   const bmkH = data.benchmark ?? {}
-  const bmMed = typeof bmkH.payback_median === 'number' ? bmkH.payback_median : null
+  const bmMed = typeof bmkH.payback_median === 'number' && bmkH.payback_median > 0 ? bmkH.payback_median : null
   const bmMin = typeof bmkH.payback_min === 'number' ? bmkH.payback_min : null
   const bmMax = typeof bmkH.payback_max === 'number' ? bmkH.payback_max : null
   const ratioTxt = (bmMed !== null && tgt > 0) ? (tgt / bmMed).toFixed(2) : '—'
@@ -2141,10 +2151,12 @@ ${(spLm.warnings ?? []).map((w) => `<p style="color:var(--danger)">⚠️ ${esc(
         const devTxt = bmIsEstimateH ? '—' : `${dev > 0 ? '+' : ''}${dev}%`
         return `<tr><td>月租金（单价）</td><td>${num(ourUnit)} 元/㎡/月</td><td>${num(bmUnit)} 元/㎡/月</td><td>${devTxt}</td><td>${flagTxt}</td></tr>`
       })()
+      const bmBaseErrorH = bmRows.data_quality === 'base_error'
+      const bmMedValidH = typeof bmRows.payback_median === 'number' && bmRows.payback_median > 0
       const body = (bmRows.compares || []).map((c) => {
-        const flag = bmIsEstimateH ? '— 不判定'
+        const flag = bmIsEstimateH || bmBaseErrorH ? '— 不判定'
           : (c.verdict === 'ok' ? '✅ 正常' : c.verdict === 'high' ? '⚠️ 偏高' : '⚠️ 偏低')
-        const dev = bmIsEstimateH ? '—' : `${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`
+        const dev = bmIsEstimateH || bmBaseErrorH ? '—' : `${c.deviation_pct > 0 ? '+' : ''}${c.deviation_pct}%`
         return `<tr><td>${esc(c.item)}</td><td>${c.ours}${esc(c.unit)}</td><td>${c.benchmark}${esc(c.unit)}</td><td>${dev}</td><td>${flag}</td></tr>`
       }).join('')
       const estNote = bmIsEstimateH
@@ -2155,18 +2167,21 @@ ${(spLm.warnings ?? []).map((w) => `<p style="color:var(--danger)">⚠️ ${esc(
 而行业基准行的回本周期是按它自己那套口径推出来的——两者不同源，偏离度会把「口径差异」和「经营假设差异」混在一起，无法归因。
 <b>拿到实测营业额后重跑，本段才会输出偏离判定。</b></p>`
         : ''
-      const dualNote = Number(bmRows.benchmark?.payback_months) > 0
+      const dualNote = Number(bmRows.benchmark?.payback_months) > 0 && bmMedValidH
         ? `<p style="color:var(--ink3);font-size:13px">表内「会计口径回本」的基准取该业态<b>单行基准 ${bmRows.benchmark.payback_months} 月</b>；上面写的 ${bmRows.payback_median} 月是 ${benchScale().cities} 城中位。两个数口径不同，不要混算。</p>`
+        : ''
+      const baseErrNote = bmBaseErrorH
+        ? `<p class="tip tip-note"><b>本段只列原值，不作偏离判定。</b>该业态基准行 data_quality=base_error，基数与外部实测差一个量级，回本中位、偏离百分比与判定均不输出；上面的「单行基准」数值仅供追溯，不作为对标结论。</p>`
         : ''
       return `<h3 id="sec-bench">行业基准对标（${benchScale().label}库）</h3>
 <p class="ttline"><span class="tt" tabindex="0">⚠️ 数据性质<span class="tt-body"><b>数据性质</b>：本库不是 ${benchScale().cities} 城实测样本——同业态跨城的净利率、面积、备注完全相同，实质是「1 列行业基数 × 城市系数缩放」的估算值。对标结论只能看<b>偏离方向</b>，不能当作该城市实测水位。</span></span></p>
 <p>数据来源：<b>${esc(bmRows.source_grade ?? 'B')} 级</b>｜${esc(bmRows.source_label ?? '行业基准估算库')}｜范围 ${esc(bmRows.scope ?? 'citywide')}${Number(bmRows.sample_n) > 0 ? `｜最大样本 n=${bmRows.sample_n}` : ''}${bmRows.as_of ? `｜数据期 ${esc(bmRows.as_of)}` : ''}</p>
 <p style="color:var(--ink3);font-size:13px">回落说明：${esc(bmRows.fallback_reason ?? '')}</p>
-<p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城｜该业态 ${benchScale().cities} 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）</p>
+<p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城${bmMedValidH ? `｜该业态 ${benchScale().cities} 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）` : '｜回本中位不计算（该业态基准行 data_quality=base_error，不输出中位/区间）'}</p>
 ${benchCredibility(bmRows, 'html')}
 <table><tr><th>指标</th><th>本项目</th><th>行业基准</th><th>偏离</th><th>判定</th></tr>
 ${body}${unitRow}</table>
-${estNote}${dualNote}
+${estNote}${baseErrNote}${dualNote}
 <p class="ttline"><span class="tt" tabindex="0">基准口径<span class="tt-body">基准为行业估算区间（单店实际 ±30%），<b>只作现实性校验，不替代单店实测</b>。</span></span></p>`
     })()
     : ''

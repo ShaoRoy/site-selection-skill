@@ -277,9 +277,10 @@ export function renderBench(m, h, ctx) {
       ` : ''}
     </div>` : ''
 
+  const medOk = Number(bmk.payback_median) > 0
   return `<section id="s-dash-bench">
     <div class="sec-h"><h2>行业对标</h2>
-      <em>${esc(bmk.matched_format ?? '未匹配')}｜样本 ${num(bmk.sample_size)} 城｜该业态中位回本 ${num(bmk.payback_median)} 月</em></div>
+      <em>${esc(bmk.matched_format ?? '未匹配')}｜样本 ${num(bmk.sample_size)} 城｜${medOk ? `该业态中位回本 ${num(bmk.payback_median)} 月` : '该业态基准行 data_quality=base_error，不输出回本中位'}</em></div>
     <div class="g2">
       <div class="card"><h3>各项偏离<em>0 = 与基准一致，越靠两端偏得越多</em></h3>
         ${comps.length ? ctx.slot('bench', chart, Math.max(180, comps.length * 30)) : '<div class="mut">未匹配到基准行</div>'}
