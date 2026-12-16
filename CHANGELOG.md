@@ -1,3 +1,49 @@
+## 2.10.83
+
+**基准库口径披露 P1.5：daily_customers 口径、租售比分层、存活口径、chain 分布、档位解析显式化。**
+
+### 口径元数据
+
+- `data/benchmarks.json` 文件级新增 `daily_customers_basis: "all_channel_daily_orders"` +
+  `daily_customers_basis_note`：`daily_customers` 是日均单量（全口径，含外带/外卖/堂食），
+  不是路过客流、不是堂食人数；由 `revenue_wan × 10000 ÷ 30 ÷ avg_ticket` 反推，不是实测进店客流。
+- `dsh/benchmark-data.ts` 由 `_patches/build-benchmark-ts.py` 重生成，新增
+  `BENCH_DAILY_CUSTOMERS_BASIS`。两引擎 `benchmark()` 输出透传 `daily_customers_basis`。
+
+### 档位解析显式化（TS ↔ Python 两侧同改）
+
+- 新增输出 `tier_resolved`（standard / chain）与 `resolution_method`
+  （`exact_map` / `fuzzy_match` / `default_standard_fallback`）。
+  输入含「连锁」但库内无对应连锁业态键时回退 standard 并标 `default_standard_fallback`，
+  不再静默。
+- 渲染层 `report.mjs`（MD + HTML）、`report-dashboard/bench.mjs`、`payback.mjs`：
+  `resolution_method !== 'exact_map'` 时输出一行档位解析提示（`tier_resolved` 动态插值）。
+
+### 审计脚本（只报告，不改值）
+
+- `tools/audit-benchmarks.mjs`：
+  - 恒等式输出注明「自洽性检查，非客流真实性验证——daily_customers 由营收÷客单反推」；
+  - 租售比分两层：>20% 行业警戒带 737 行 / >30% 极端离群 248 行；
+    >20% 按质量拆分 base_ok 478 / base_suspect 5 / base_error 254；
+  - chain 净利率分布：n=3087 p25=0.10 / p50=0.13 / p75=0.14 / IQR=0.04 / 区间 0.05~0.206；
+  - `daily_customers_basis` 声明状态。
+- `check-benchmark-provenance.mjs` 新增 1 项（共 17 项）：`daily_customers_basis=all_channel_daily_orders`
+  + note 须写明「不是路过客流」。
+
+### 文档
+
+- `docs/benchmark-provenance.md` 第六节补 4 条（14~17）：
+  - 14 `daily_customers` 是全口径日均单量，不可与「路过客流 × 进店率」直接比较；
+  - 15 `payback_median` 是「存活门店回本中位」，不是「新店期望回本」；
+  - 16 chain 净利率分布 IQR=0.04 是模型生成同质数据，不代表真实连锁层级分化小；
+    百胜 16.3%（餐厅利润率）与海底捞 9.35%（净利率）口径不同不可直接对标；
+  - 17 档位解析显式化说明。
+- 第 11 条补租售比分层与 base_ok 478 行高租金样本（方向偏保守）。
+
+### 验证
+
+- preflight-ci 30/30；check-benchmark-provenance 17/17；check-lockstep 全部通过。
+
 ## 2.10.82
 
 **基准库口径修复：base_error 业态不再输出假回本中位；revenue_basis 元数据；连锁档口径标注；审计脚本。**

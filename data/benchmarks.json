@@ -1,6 +1,8 @@
 {
  "source": "餐饮业态分城市GIS数据底稿.xlsx",
  "revenue_basis": "monthly",
+ "daily_customers_basis": "all_channel_daily_orders",
+ "daily_customers_basis_note": "daily_customers 是日均单量（全口径，含外带/外卖/堂食），不是路过客流，也不是堂食人数。库里由 营收 ÷ 客单 反推（daily_customers = revenue_wan × 10000 ÷ 30 ÷ avg_ticket），不是实测进店客流；不可与商圈报表里的「路过客流 × 进店率」直接比较。",
  "rows": [
   {
    "city": "上海",

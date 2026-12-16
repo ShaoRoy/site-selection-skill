@@ -1613,6 +1613,12 @@ ${estimateRows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${e
         : `｜回本中位不计算（该业态基准行 data_quality=base_error，不输出中位/区间）`),
       '',
     )
+    // v2.10.83：档位解析非精确命中时显式提示，避免「输入连锁、系统给标准档」静默
+    if (bm.resolution_method && bm.resolution_method !== 'exact_map') {
+      md.push(`> ⚠️ 档位解析：${bm.resolution_method === 'default_standard_fallback'
+        ? `输入含「连锁」但库内无对应连锁业态键，已按**标准档（${bm.tier_resolved}）**解析（method=default_standard_fallback）`
+        : `输入未精确命中库内业态名，按**${bm.tier_resolved}**档模糊匹配（method=${bm.resolution_method}）`}`, '')
+    }
     md.push(
       `数据来源：**${bm.source_grade ?? 'B'} 级**｜${bm.source_label ?? '行业基准估算库'}`
       + `｜范围 ${bm.scope ?? 'citywide'}${Number(bm.sample_n) > 0 ? `｜最大样本 n=${bm.sample_n}` : ''}`
@@ -2178,6 +2184,11 @@ ${(spLm.warnings ?? []).map((w) => `<p style="color:var(--danger)">⚠️ ${esc(
 <p>数据来源：<b>${esc(bmRows.source_grade ?? 'B')} 级</b>｜${esc(bmRows.source_label ?? '行业基准估算库')}｜范围 ${esc(bmRows.scope ?? 'citywide')}${Number(bmRows.sample_n) > 0 ? `｜最大样本 n=${bmRows.sample_n}` : ''}${bmRows.as_of ? `｜数据期 ${esc(bmRows.as_of)}` : ''}</p>
 <p style="color:var(--ink3);font-size:13px">回落说明：${esc(bmRows.fallback_reason ?? '')}</p>
 <p>对标业态：<b>${esc(bmRows.matched_format)}</b>（${esc(bmRows.category)}）｜样本 ${bmRows.sample_size} 城${bmMedValidH ? `｜该业态 ${benchScale().cities} 城中位回本 <b>${bmRows.payback_median}</b> 月（区间 ${bmRows.payback_min}~${bmRows.payback_max}）` : '｜回本中位不计算（该业态基准行 data_quality=base_error，不输出中位/区间）'}</p>
+${bmRows.resolution_method && bmRows.resolution_method !== 'exact_map'
+  ? `<p class="tip tip-note">⚠️ 档位解析：${bmRows.resolution_method === 'default_standard_fallback'
+    ? `输入含「连锁」但库内无对应连锁业态键，已按<b>标准档（${esc(bmRows.tier_resolved)}）</b>解析（method=default_standard_fallback）`
+    : `输入未精确命中库内业态名，按<b>${esc(bmRows.tier_resolved)}</b>档模糊匹配（method=${esc(bmRows.resolution_method)}）`}</p>`
+  : ''}
 ${benchCredibility(bmRows, 'html')}
 <table><tr><th>指标</th><th>本项目</th><th>行业基准</th><th>偏离</th><th>判定</th></tr>
 ${body}${unitRow}</table>

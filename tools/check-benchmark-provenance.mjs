@@ -338,6 +338,14 @@ function parseJsonLiteral(raw) {
   } else {
     ok('benchmarks.json revenue_basis=monthly（revenue_wan 为万元/月）')
   }
+  // daily_customers 口径（v2.10.83）：全口径日均单量，不是路过客流
+  if (bm.daily_customers_basis !== 'all_channel_daily_orders') {
+    fail(`benchmarks.json 缺 daily_customers_basis=all_channel_daily_orders（实际 ${JSON.stringify(bm.daily_customers_basis)}）`)
+  } else if (!String(bm.daily_customers_basis_note || '').includes('路过客流')) {
+    fail('daily_customers_basis_note 须写明「不是路过客流」口径（防止与商圈报表直接比较）')
+  } else {
+    ok('benchmarks.json daily_customers_basis=all_channel_daily_orders（全口径日均单量，非路过客流）')
+  }
   // chain 行必须带 tier_caveat（头部/理想口径标注）
   const chainMissing = bm.rows.filter((r) => r.tier === 'chain' && !r.tier_caveat)
   if (chainMissing.length) fail(`chain 行缺 tier_caveat：${chainMissing.length} 行`)

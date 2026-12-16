@@ -14,7 +14,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_FORMATS, BENCH_PROVENANCE, BENCH_PROVENANCE_DEFAULT, BENCH_REVENUE_BASIS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
+import { BENCH_CATEGORIES, BENCH_CITIES, BENCH_DAILY_CUSTOMERS_BASIS, BENCH_FORMATS, BENCH_PROVENANCE, BENCH_PROVENANCE_DEFAULT, BENCH_REVENUE_BASIS, BENCH_ROWS, CITY_BASELINES } from './benchmark-data.ts'
 import { MARKET_DATA_VERSION, MARKET_FACTS } from './market-data.ts'
 import { SPACE_PRESETS } from './space-presets.ts'
 
@@ -5461,6 +5461,12 @@ export interface BenchmarkResult {
   payback_sample_size: number
   /** revenue_wan 的口径（来自 benchmarks.json 文件级 revenue_basis，恒为 monthly） */
   revenue_basis: string
+  /** daily_customers 的口径（来自 benchmarks.json 文件级 daily_customers_basis） */
+  daily_customers_basis: string
+  /** 实际命中的档位（standard / chain），由 matched_format 是否带「(连锁)」决定 */
+  tier_resolved: string
+  /** 档位解析方式：exact_map=输入精确命中库内业态；fuzzy_match=模糊匹配命中；default_standard_fallback=输入含「连锁」但库内无连锁键，回退 standard */
+  resolution_method: string
   /** 库里所有城市的回本月数区间与中位 */
   payback_median: number
   payback_min: number
@@ -5704,6 +5710,9 @@ export function checkBenchmark(input: {
     sample_size: 0,
     payback_sample_size: 0,
     revenue_basis: 'monthly',
+    daily_customers_basis: 'all_channel_daily_orders',
+    tier_resolved: '',
+    resolution_method: '',
     payback_median: 0,
     payback_min: 0,
     payback_max: 0,
@@ -5745,6 +5754,14 @@ export function checkBenchmark(input: {
     .map((x) => x.f)
 
   const all = rows.filter((r) => r.format === hit.format)
+  // 档位解析显式化（v2.10.83）：输入含「连锁」但库内没有该连锁业态键时，系统会静默回退 standard。
+  // 输出 tier_resolved / resolution_method，让调用方能区分「我明确选了标准档」与「系统替我选了标准档」。
+  const tierResolved = hit.format.includes('(连锁)') ? 'chain' : 'standard'
+  const resolutionMethod = input.format.trim() === hit.format
+    ? 'exact_map'
+    : (input.format.includes('连锁') && tierResolved === 'standard'
+      ? 'default_standard_fallback'
+      : 'fuzzy_match')
   // 中位/区间只用 data_quality=base_ok 的行：base_error 业态的基数与外部实测差一个量级，
   // 把它们算进中位会产出假基准（v2.10.82）。base_suspect 保留（量级可疑但方向可用）。
   // TS 的行级 quality 存在 BENCH_PROVENANCE（按 format 键），BENCH_ROWS 是数字列数组。
@@ -5843,6 +5860,9 @@ export function checkBenchmark(input: {
     sample_size: all.length,
     payback_sample_size: paybacks.length,
     revenue_basis: BENCH_REVENUE_BASIS,
+    daily_customers_basis: BENCH_DAILY_CUSTOMERS_BASIS,
+    tier_resolved: tierResolved,
+    resolution_method: resolutionMethod,
     payback_median: paybacks.length > 0 ? roundTo(median(paybacks), 1) : 0,
     // 空数组时 Math.min(...[]) = Infinity、Math.max(...[]) = -Infinity，
     // 会直接写进 JSON（JSON 不支持 Infinity → 序列化失败）。先判空。
@@ -5897,7 +5917,7 @@ function formatBenchmarkReport(r: BenchmarkResult): string {
     if (r.candidates.length > 0) lines.push(`候选业态：${r.candidates.join('、')}`)
     return lines.join('\n')
   }
-  lines.push(`行业基准对标：${r.city} · ${r.matched_format}（${r.category}）｜样本 ${r.sample_size} 城`)
+  lines.push(`行业基准对标：${r.city} · ${r.matched_format}（${r.category}）｜样本 ${r.sample_size} 城｜档位 ${r.tier_resolved}（${r.resolution_method}）`)
   lines.push(`来源等级：${r.source_grade}｜${r.source_label}${r.sample_n > 0 ? `｜最大样本 n=${r.sample_n}` : ''}`)
   lines.push(`回落说明：${r.fallback_reason}`)
   lines.push(r.payback_sample_size > 0
@@ -5962,6 +5982,9 @@ export const benchmarkCheckTool = defineTool({
         sample_size: { type: 'number', required: true },
         payback_sample_size: { type: 'number', required: true },
         revenue_basis: { type: 'string', required: true },
+        daily_customers_basis: { type: 'string', required: true },
+        tier_resolved: { type: 'string', required: true },
+        resolution_method: { type: 'string', required: true },
         payback_median: { type: 'number', required: true },
         payback_min: { type: 'number', required: true },
         payback_max: { type: 'number', required: true },

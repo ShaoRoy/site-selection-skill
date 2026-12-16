@@ -1573,6 +1573,7 @@ def benchmark(city, fmt, **kw):
         bench_doc = json.load(f)
     rows = bench_doc["rows"]
     revenue_basis = bench_doc.get("revenue_basis", "monthly")
+    daily_customers_basis = bench_doc.get("daily_customers_basis", "all_channel_daily_orders")
     market_code = kw.get("market_format_code") or fmt
     _alias = resolve_alias(fmt)
     if _alias:
@@ -1598,6 +1599,16 @@ def benchmark(city, fmt, **kw):
                 "available_count": len(avail),
                 "hint": "python -c \"import json;d=json.load(open('data/benchmarks.json',encoding='utf-8'));print(chr(10).join(sorted({r['format'] for r in d['rows']})))\""}
     allrows = [r for r in rows if r["format"] == best]
+    # 档位解析显式化：输入含「连锁」但库内没有该连锁业态键时，系统会静默回退 standard。
+    # 输出 tier_resolved / resolution_method，让调用方能区分「明确选了标准档」与「系统替我选了标准档」。
+    tier_resolved = "chain" if "(连锁)" in best else "standard"
+    _raw_fmt = fmt.strip()
+    if _raw_fmt == best:
+        resolution_method = "exact_map"
+    elif "连锁" in _raw_fmt and tier_resolved == "standard":
+        resolution_method = "default_standard_fallback"
+    else:
+        resolution_method = "fuzzy_match"
     # 中位/区间只用非 base_error 的行：base_error 业态的基数与外部实测差一个量级，
     # 把它们算进中位会产出假基准（v2.10.82）。base_suspect 保留（量级可疑但方向可用）。
     qualified = [r for r in allrows if r.get("data_quality", "base_ok") != "base_error"]
@@ -1614,6 +1625,9 @@ def benchmark(city, fmt, **kw):
         return {"matched": True, "city": city, "city_in_benchmark": False,
                 "matched_format": best, "sample_size": len(allrows),
                 "revenue_basis": revenue_basis,
+                "daily_customers_basis": daily_customers_basis,
+                "tier_resolved": tier_resolved,
+                "resolution_method": resolution_method,
                 "payback_sample_size": payback_sample_size,
                 "available_cities": avail,
                 "note": (f"基准库没有「{city}」的数据，已覆盖城市：{'、'.join(avail)}。"
@@ -1681,6 +1695,9 @@ def benchmark(city, fmt, **kw):
     flagged = [c for c in compares if c["verdict"] != "ok"]
     return {"matched": True, "city": city, "matched_format": best, "sample_size": len(allrows),
             "revenue_basis": revenue_basis,
+            "daily_customers_basis": daily_customers_basis,
+            "tier_resolved": tier_resolved,
+            "resolution_method": resolution_method,
             "payback_sample_size": payback_sample_size,
             "payback_median": r2(med, 1) if pbs else 0,
             "payback_min": pbs[0] if pbs else 0, "payback_max": pbs[-1] if pbs else 0,

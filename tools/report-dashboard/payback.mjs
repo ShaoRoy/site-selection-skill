@@ -61,6 +61,11 @@ export function renderPayback(m, h, ctx, spacePresets) {
   const cash = Number(base?.payback_static_months)
   const med = Number(bmk?.payback_median)
   const medOk = Number.isFinite(med) && med > 0
+  const tierHint = bmk?.resolution_method && bmk.resolution_method !== 'exact_map'
+    ? (bmk.resolution_method === 'default_standard_fallback'
+      ? `输入含「连锁」但库内无对应连锁业态键，已按标准档（${bmk.tier_resolved}）解析（method=default_standard_fallback）`
+      : `输入未精确命中库内业态名，按 ${bmk.tier_resolved} 档模糊匹配（method=${bmk.resolution_method}）`)
+    : ''
   const matchedFormat = bmk?.matched_format ?? ''
 
   // 若三口径全都没有数字，整段不渲染（空壳区块的原则）
@@ -172,6 +177,6 @@ export function renderPayback(m, h, ctx, spacePresets) {
   return `<section id="s-dash-payback">
     <div class="sec-h"><h2>回本周期口径对照</h2>
       <em>各口径来自不同假设，不能互相替代</em></div>
-    <div class="card">${table}${verdict}</div>
+    <div class="card">${tierHint ? `<p class="note" style="color:#8a5a00">⚠️ 档位解析：${esc(tierHint)}</p>` : ''}${table}${verdict}</div>
   </section>`
 }

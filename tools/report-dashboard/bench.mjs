@@ -278,9 +278,15 @@ export function renderBench(m, h, ctx) {
     </div>` : ''
 
   const medOk = Number(bmk.payback_median) > 0
+  const tierHint = bmk.resolution_method && bmk.resolution_method !== 'exact_map'
+    ? (bmk.resolution_method === 'default_standard_fallback'
+      ? `输入含「连锁」但库内无对应连锁业态键，已按标准档（${bmk.tier_resolved}）解析（method=default_standard_fallback）`
+      : `输入未精确命中库内业态名，按 ${bmk.tier_resolved} 档模糊匹配（method=${bmk.resolution_method}）`)
+    : ''
   return `<section id="s-dash-bench">
     <div class="sec-h"><h2>行业对标</h2>
       <em>${esc(bmk.matched_format ?? '未匹配')}｜样本 ${num(bmk.sample_size)} 城｜${medOk ? `该业态中位回本 ${num(bmk.payback_median)} 月` : '该业态基准行 data_quality=base_error，不输出回本中位'}</em></div>
+    ${tierHint ? `<p class="note" style="color:#8a5a00">⚠️ 档位解析：${esc(tierHint)}</p>` : ''}
     <div class="g2">
       <div class="card"><h3>各项偏离<em>0 = 与基准一致，越靠两端偏得越多</em></h3>
         ${comps.length ? ctx.slot('bench', chart, Math.max(180, comps.length * 30)) : '<div class="mut">未匹配到基准行</div>'}
