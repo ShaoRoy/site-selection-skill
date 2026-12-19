@@ -1,3 +1,24 @@
+## 2.10.85
+
+**README 口径表述对齐：行业基准对标改为同业态同档 49 城中位，preflight 步数说明同步。**
+
+### README（三处副本同改）
+
+- 能力表「行业基准对标」：「同业态、同城市、同面积的行业均值对标」→
+  「同业态同档 49 城中位对标，逐项偏离；`base_error` 业态不参与中位计算」。
+- 已知局限：「行业基准为行业平均，单店实际 ±30%」→
+  「行业基准为业态典型值（同业态同档 49 城中位），单店实际 ±30%；`base_error` 业态不输出回本中位」。
+- 「单一真相源」段补半句：`benchmarks.json` 同时携带口径元数据
+  （`revenue_basis` / `daily_customers_basis` / `tier_caveat` / `resolution_method`），用于防止字段名误读。
+- 目录树 `preflight-ci.mjs` 注释：「本地预演 CI 全部 28 步」→
+  「本地预演 CI 全部 30 步（28 步 CI + README 硬数字 + 基准库审计）」。
+- 「13 组门禁 + 28 步 CI」与质量保障体系表保持不变：实测门禁表 13 行、ci.yml 检查步骤 28 个，
+  check-readme-numbers 26 处 / 偏差 0。
+
+### 验证
+
+- preflight-ci 30/30；check-readme-numbers 26 处 / 偏差 0；check-lockstep 全部通过。
+
 ## 2.10.84
 
 **README 分层：易变数字下沉 docs/审计输出，README 只留入口与指向。**
